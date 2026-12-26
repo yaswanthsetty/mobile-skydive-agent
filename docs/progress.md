@@ -4,7 +4,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 | Phase | Verified scope | Evidence still needed |
 | --- | --- | --- |
-| 1 · Local actions | Time budgets, required stops, per-run grants, approved app dispatch, interruption and local read-back | Credential lock, delivered obscuration flags and real Calendar or Maps outcomes |
+| 1 · Local actions | Time budgets, required stops, per-run grants, approved app dispatch, interruption and local read-back | Preview on API 34, delivered obscuration flags and real Calendar or Maps outcomes |
 | 2 · Perception and voice | Owned widget tree, offline vocabulary tests and Android permission denial | Authorized offline speech, interruption and microphone teardown. No streaming provider configured |
 | 3 · Guide and safety | Guide rendering, Stop, manual override and Back reversal on Android 14 and 16 | Physical displays and independent overlay delivery |
 | 4 · Integrations | Scoped intents and read-only AppFunctions availability | Caller eligibility and a cooperating provider with verifiable outcomes |
@@ -22,7 +22,11 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | Visible flow | `agent-ui` passed missing consent, Stop, outside touch, Back, fresh grants and one verified click. `agent-timeout` waited 62 seconds with no action and cleared grants. These tests used the owned app and an offline temporary emulator only. |
 | Remaining | No physical device, API 34 or 35 runtime evidence for this preview. No external tasks, screen capture, model, voice, overlay or credential entry in the preview. |
 
-**Targeted follow-up.** `7c98f59` passed the nonsecure `agent-sleep-review` rehearsal. A subsequent preview build refused an accessibility-hidden ancestor and retained the unverified warning across a second Stop after dispatch. All 14 instrumented cases passed, including those two checks. The separate `agent-compact` test confirmed actual clipping at 1080×1100, visible Stop, zero edits and clear grants. The display returned to 1080×2400. The host and SDK checks, 20 preview manifest negatives, DEX and signature checks passed again.
+**Targeted follow-up.** `7c98f59` passed the nonsecure `agent-sleep-review` rehearsal. Preview `2209714` refused an accessibility-hidden ancestor and retained the unverified warning across a second Stop after dispatch. All 14 instrumented cases passed, including those two checks. The separate `agent-compact` test confirmed actual clipping at 1080×1100, visible Stop, zero edits and clear grants. The display returned to 1080×2400. The host and SDK checks, 20 preview manifest negatives, DEX and signature checks passed again. The launcher-based `agent-ui` passed again on this revision. The 62-second preview timeout was exercised on `7c98f59`.
+
+**Credential-lock result on `2209714`.** After a failed setup attempt, Android reported no configured lock. A bounded random test PIN was then configured inside the disposable guest. During `agent-lock` Android reported a secure device, device lock, keyguard lock and noninteractive screen. Before ordinary expiry, the original enabled approval was gone with its listener removed. The test counted zero target clicks and no outgoing activities. This covers cancellation while locking the synthetic preview only. It does not establish which Android callback caused cancellation, behavior after unlock or the other variants' behavior under a credential lock.
+
+**Handoff.** The profile was shut down locked without an unlock attempt. Its scratch directory, test identities, logs and signed copies were removed. Only ignored unsigned builds and installed SDK resources remain. No account, mic grant, new download or deployment was needed. Both preview code milestones were pushed to private `origin/main`. Next, obtain approval for a fresh offline API 34 preview fixture and repeat `agent`, `agent-ui`, `agent-timeout` and `agent-compact` before expanding scope.
 
 **Reproduce locally.** With the installed tool paths in the environment, run the following from the project root. The build entry point is `build.ps1` at the root. Each full build includes JVM tests. The [preview instructions](../README.md#agent-preview--one-synthetic-click) cover installation, UI tests and the separate display and lock fixtures. Never point these tests at a physical device.
 
@@ -57,7 +61,7 @@ The ordinary app code is at `de07834`. The separate test pair landed in `dc30b60
 **Next acceptance decisions**
 
 1. The approved isolated receiver now verifies delivery and cancellation on Android 16. For real Google Calendar acceptance, obtain a supported account-free configuration that stays in the foreground, then repeat `calendar-return` on API 36. Do not sign in or interact with a redirected window.
-2. The authorized visible dialog tests focus loss and an attempted contact under a second window. Actual delivery of obscuration flags and credential lock remain separate acceptance criteria. Do not substitute synthetic MotionEvent flags or sleep for those results.
+2. The authorized visible dialog tests focus loss and an attempted contact under a second window. Actual delivery of obscuration flags remains unverified. The credential-lock result applies only to Agent Preview on API 36.
 3. Audio tests require an approved offline recognizer, an authorized device and separate microphone permission. Keep provider execution, screen capture and transmission disabled pending a justified task, authorization and independent outcome checks.
 
 **Reproduction.** Use the [offline build](../README.md#build-and-test-offline) and [isolated pair](../README.md#isolated-cross-app-delivery) instructions on an authorized temporary profile. Run `fixture`, `fixture-plan`, `fixture-interrupt`, `fixture-unavailable` and `fixture-dialog` separately. Retain the synthetic controls and account-free settings. For the unresolved Android 16 Calendar case, first confirm an approved configuration change. Repeating the same redirect cannot establish an external outcome.
@@ -198,7 +202,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 
 ## Next evidence needed
 
-1. **Runtime acceptance.** API 34, 35 and 36 images are installed. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring separate audio authorization or additional fixtures for a real overlay and credential-protected lock. Do not use real accounts.
+1. **Runtime acceptance.** API 34, 35 and 36 images are installed. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring separate audio authorization or additional fixtures for a real overlay or lock coverage outside the tested preview. Do not use real accounts.
 2. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
 
 ## Phase 1 · Local planning and scoped actions
@@ -231,7 +235,9 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [x] On Android 16 exercise both variants with real secure-window and accessibility sensitivity flags before and during packing. Verify hidden, transparent, clipped and sensitive Stop refusal and both obscured touch flags in-process.
 - [x] Recheck pending removal against the whole list, reject altered labels and require a fully visible target before a click. Two additional host cases exercise changes and new protection during review. Both Android 16 variants passed the 20-case safety suite. The default also passed targeted `packing`, `guide` and `interrupt` regressions including rotation.
 - [x] On Android 16 open a labeled dialog over an armed synthetic review. Require approval and grant revocation. Confirm the same uncovered checkbox responds before and after the dialog and remains unchanged while the dialog is present.
-- [ ] Prove actual receipt of Android obscuration flags on an authorized fixture. The tested Android 16 window did not list the sender as a touch target. Exercise credential lock separately. Validate actual Calendar or Maps outcomes independently.
+- [x] Lock the disposable API 36 profile during an enabled Agent Preview review and confirm revocation before expiry without clicking the target. Shut down while locked.
+- [ ] Prove actual receipt of Android obscuration flags on an authorized fixture. The tested Android 16 window did not list the sender as a touch target.
+- [ ] Validate actual Calendar or Maps outcomes independently. An account-free Android 16 Calendar handler that stays in the foreground is still needed.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
 - [x] Rechecked the linked Play target API and AccessibilityService rules and Android calendar intent guidance on 2026-12-26. API 36 is targeted and no AccessibilityService is present. This is a documentation check only.
 - [ ] Reassess distribution policy and the final package, disclosures and data handling before any release. No release is authorized.
