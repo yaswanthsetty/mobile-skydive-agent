@@ -4,8 +4,8 @@ param(
     [string]$Jdk = $env:JAVA_HOME,
     [string]$Kotlin = $env:KOTLIN_HOME,
     [string]$Sdk = $env:ANDROID_HOME,
-    [ValidateSet(35, 36)][int]$CompileSdk = 35,
-    [string]$BuildTools = "35.0.1"
+    [ValidateSet(35, 36)][int]$CompileSdk = 36,
+    [string]$BuildTools = "36.0.0"
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -69,7 +69,7 @@ try {
     Invoke-Checked "$tools\zipalign.exe" @('-f', '4', 'build/base.apk', $apk)
     Invoke-Checked "$tools\zipalign.exe" @('-c', '4', $apk)
     $tree = Invoke-Checked $aapt @('dump', 'xmltree', $apk, '--file', 'AndroidManifest.xml')
-    & .\tools\check-manifest.ps1 -Tree $tree -Voice:$VoicePreview
+    & .\tools\check-manifest.ps1 -Tree $tree -Voice:$VoicePreview -CompileSdk $CompileSdk
     $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $apk).Path)
     try {
         $dex = $archive.GetEntry('classes.dex').Open()

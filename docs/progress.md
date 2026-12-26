@@ -16,9 +16,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Next evidence needed
 
-1. **Compile check.** Platform 36 is absent. If authorized and installed, repeat both builds with `-CompileSdk 36 -BuildTools 36.0.0`. No SDK download or installation has been performed.
-2. **Runtime acceptance.** Deployment and device testing are currently excluded. The [device test matrix](scope.md#device-checks-still-pending) requires separate authorization for an isolated test profile, synthetic data and explicit permission before microphone use. Do not use real accounts.
-3. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
+1. **Runtime acceptance.** Deployment and device testing are currently excluded. The [device test matrix](scope.md#device-checks-still-pending) requires separate authorization for an isolated test profile, synthetic data and explicit permission before microphone use. Do not use real accounts.
+2. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
 
 ## Phase 1 · Local planning and scoped actions
 
@@ -27,7 +26,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 - [x] Show a single destination, package and outbound fields. Require fresh consent, one exact allowlist grant and a separate approval. Re-resolve the component and installation identity. Never fall back to an implicit chooser.
 - [x] Do not infer a saved event or successful search from launch. Recognize only a matching calendar result shape as an app report. Never retry or perform a follow-up based on it.
 - [ ] Verify Android interaction on authorized API 34 and 36 devices. Test interruption, obscured touches, lock, rotation, protected views, timeouts, missing handlers, actual field mapping and canceled results. Check outcomes independently with synthetic data.
-- [ ] Verify the build using API 36 compile stubs. Match the distribution target and review policy again before considering release.
+- [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
+- [ ] Review current distribution policies again before considering release.
 - [x] Validate local time-budget proposals independently. Reject unknown keys, refusals, incomplete proposals, stale schedules, reordering, duplicates, unselected stops and over-budget results. Read back the local schedule after approval.
 - [ ] Evaluate any future model adapter with the same tests plus provider-specific malformed and error responses. There is no model client. No model is authorized to execute a request or extend the allowlist. Live evaluation needs provider and data authorization.
 
@@ -52,4 +52,4 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Constraints
 
-Local PowerShell, JDK 21, Kotlin 1.9.24, Android 35 stubs and Build Tools 35.0.1 are present. No SDK installation, device access, signing, deployment or external account use except the authorized repository. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.
+Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Only Platform 36 was added with approval. No further installation, device access, signing, deployment or external account use except the authorized repository. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.

@@ -30,9 +30,9 @@ Use PowerShell 7 on Windows. Point the variables below to **existing** tool dire
 | --- | --- |
 | `JAVA_HOME` | JDK 21.0.5, Android Studio's `jbr` directory |
 | `KOTLIN_HOME` | Kotlin 1.9.24, Android Studio's `plugins\Kotlin\kotlinc` directory containing `lib\kotlin-compiler.jar` and `lib\kotlin-stdlib.jar` |
-| `ANDROID_HOME` for packaging | Android SDK with platform 35 and Build Tools 35.0.1 (AAPT2, D8 and zipalign) |
+| `ANDROID_HOME` for packaging | Android SDK Platform 36 revision 2 and Build Tools 36.0.0 (AAPT2, D8 and zipalign) |
 
-From the project root, run the commands below. The script accepts `-Jdk`, `-Kotlin`, `-Sdk` and `-BuildTools` overrides. Use absolute paths. The default is `-CompileSdk 35`. Use `-CompileSdk 36 -BuildTools 36.0.0` only when both are already present. Missing packages stop the build.
+From the project root, run the commands below. The script accepts `-Jdk`, `-Kotlin`, `-Sdk` and `-BuildTools` overrides. Use absolute paths. The defaults are `-CompileSdk 36 -BuildTools 36.0.0`. Missing packages stop the build without a download.
 
 ```powershell
 .\build.ps1 -TestOnly
@@ -41,7 +41,7 @@ From the project root, run the commands below. The script accepts `-Jdk`, `-Kotl
 
 The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with a fake panel, gateway and clock. The full build repeats them, compiles the Android code, packages `build/packlist-unsigned.apk` and checks DEX identity, alignment, target SDK, launcher, allowed components, package queries and permissions. The [manifest checks](tools/check-manifest.ps1) also run against deliberately altered copies in memory. No Gradle wrapper or dependency resolution step is involved.
 
-**Android 14+ (API 34)** is required for the sensitivity checks. The [manifest](app/src/main/AndroidManifest.xml) declares target 36. The local build compiles against API 35 stubs. A target declaration alone does not establish Android 16 compatibility or Play readiness. The APK is unsigned. Signing, installation and device testing are separate work.
+**Android 14+ (API 34)** is required for the sensitivity checks. The default build compiles against API 36. The packaged [manifest](app/src/main/AndroidManifest.xml) must match the selected compile SDK, minimum 34 and target 36. Both variants are unsigned. Android 16 runtime compatibility and Play readiness remain unverified.
 
 ## Optional voice preview
 
