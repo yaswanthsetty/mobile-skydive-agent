@@ -22,22 +22,46 @@ function Assert-DayplanManifest([string[]]$Lines) {
         'action=android.intent.action.MAIN', 'category=android.intent.category.LAUNCHER'
     )
     if ($Voice) { $expected += @('activity=.VoiceActivity', 'exported=false') }
+    # A matching activity list alone does not rule out task, lock-screen,
+    # process or visibility changes. Admit only reviewed attributes per element.
+    $allowed = @{
+        manifest = @('versionCode', 'versionName', 'compileSdkVersion', 'compileSdkVersionCodename',
+            'package', 'platformBuildVersionCode', 'platformBuildVersionName')
+        'uses-sdk' = @('minSdkVersion', 'targetSdkVersion')
+        'uses-permission' = @('name')
+        action = @('name')
+        category = @('name')
+        package = @('name')
+        application = @('theme', 'label', 'allowBackup', 'usesCleartextTraffic')
+        activity = @('name', 'exported')
+    }
+    $element = ''
     $actual = @()
     foreach ($line in $Lines) {
-        if ($line -cmatch '^\s*E:\s+(\S+)') { $actual += $Matches[1] }
-        elseif ($line -cmatch 'android:name\([^)]*\)="([^"]+)"') {
+        if ($line -cmatch '^\s*E:\s+(\S+)') {
+            $element = $Matches[1]
+            $actual += $element
+            continue
+        }
+        if ($line -cnotmatch '^\s*A:') { continue }
+        if ($line -cnotmatch '^\s*A:\s+(?:http://schemas\.android\.com/apk/res/android:)?(\w+)(?:\(0x[0-9a-f]+\))?=' -or
+            $Matches[1] -cnotin $allowed[$element]) {
+            throw "Unexpected attribute on $element."
+        }
+        if ($line -cmatch 'android:name\([^)]*\)="([^"]+)"') {
             $actual[-1] += '=' + $Matches[1]
         } elseif ($line -cmatch 'android:exported\([^)]*\)=(\S+)') {
             $actual += 'exported=' + $Matches[1]
         }
     }
     if (($actual -join '|') -cne ($expected -join '|') -or
+        !($Lines -cmatch '^\s*A:\s+package="dev\.local\.packlist"') -or
+        !($Lines -cmatch 'android:label\([^)]*\)="Dayplan"') -or
         !($Lines -cmatch ('android:compileSdkVersion\([^)]*\)=' + $CompileSdk + '$')) -or
         !($Lines -cmatch 'android:minSdkVersion\([^)]*\)=34$') -or
         !($Lines -cmatch 'android:targetSdkVersion\([^)]*\)=36$') -or
-        !($Lines -cmatch 'android:allowBackup\([^)]*\)=false') -or
-        !($Lines -cmatch 'android:usesCleartextTraffic\([^)]*\)=false') -or
-        ($Lines -match 'android:debuggable.*=true')) {
+        !($Lines -cmatch 'android:allowBackup\([^)]*\)=false$') -or
+        !($Lines -cmatch 'android:usesCleartextTraffic\([^)]*\)=false$')) {
         throw 'Unexpected packaged manifest surface.'
     }
 }
@@ -50,6 +74,9 @@ $mutations = @(
     @{ Match = 'com.google.android.apps.maps'; Value = 'com.example.other' }
     @{ Match = 'android:exported(0x01010010)=false'; Value = 'android:exported(0x01010010)=true' }
     @{ Match = 'android:allowBackup(0x01010280)=false'; Value = 'android:allowBackup(0x01010280)=true' }
+    @{ Match = 'android:usesCleartextTraffic(0x010104ec)=false'; Value = 'android:usesCleartextTraffic(0x010104ec)=true' }
+    @{ Match = 'package="dev.local.packlist"'; Value = 'package="dev.other.app"' }
+    @{ Match = 'android:label(0x01010001)="Dayplan"'; Value = 'android:label(0x01010001)=""' }
     @{ Match = 'E: queries '; Value = 'E: provider ' }
 )
 if ($Voice) {
@@ -64,4 +91,19 @@ foreach ($mutation in $mutations) {
 $rejected = $false
 try { Assert-DayplanManifest ($Tree + 'E: uses-permission (line=999)') } catch { $rejected = $true }
 if (!$rejected) { throw 'Guard missed an additional permission.' }
-Write-Output "Verified packaged manifest and $($mutations.Count + 1) negative checks."
+$unexpected = @('excludeFromRecents=true', 'showWhenLocked=true', 'allowTaskReparenting=true',
+    'taskAffinity="another.task"', 'enableOnBackInvokedCallback=false', 'debuggable=true')
+foreach ($attribute in $unexpected) {
+    $altered = foreach ($line in $Tree) {
+        $line
+        if (($attribute -eq 'debuggable=true' -and $line -cmatch '^\s*E: application ') -or
+            ($attribute -ne 'debuggable=true' -and $line -cmatch 'android:name\([^)]*\)="\.PlannerActivity"')) {
+            $key, $value = $attribute.Split('=')
+            "            A: http://schemas.android.com/apk/res/android:${key}(0x0101ffff)=$value"
+        }
+    }
+    $rejected = $false
+    try { Assert-DayplanManifest $altered } catch { $rejected = $true }
+    if (!$rejected) { throw "Guard missed an unexpected $attribute" }
+}
+Write-Output "Verified packaged manifest and $($mutations.Count + $unexpected.Count + 1) negative checks."

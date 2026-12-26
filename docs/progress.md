@@ -26,6 +26,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `cacc38c` | A fake panel reproduced Stop being lost during the initial checklist read. After the fix both builds passed 19 session cases, 23 planner cases, voice assertions, SDK interface checks and 17 manifest mutations across both builds. | The interruption inside a synchronous callback was simulated. |
 | `ff21d3e` | The Android 16 Back regression passed after the callback change. Rebuilt and signed both variants. Repeated all host tests including started, canceled, committed and stale callback transitions. | API 34 gesture behavior remains open. |
 | `5019dc3` | Added Android 16 gesture reversal, service permission, required-stop and clipped local result checks. | One Google APIs x86_64 fixture. |
+| `f3b5bc1` | Verified guide outline placement and removal on API 36 and tested refusal of Back on the wrong window. | Calendar left the expected foreground package. The return check stayed blocked. |
 
 ## Emulator evidence
 
@@ -113,7 +114,7 @@ All 13 suites passed across the two variants during this iteration. After the co
 - [x] Verify cancellation before releasing a Back gesture on Android 16, including reversal and idle navigation.
 - [ ] Repeat gesture-start, reversal and idle navigation checks on Android 14.
 - [x] Verify outline placement and removal, touch routing and Stop availability on the API 36 emulator. Other layouts and physical displays remain untested.
-- [x] Audit packaged permissions, components and visibility on every full build. Mutate the in-memory manifest dump to check rejection of extra permissions, substituted packages, changed export status, backups and providers. The voice build also rejects permission substitution.
+- [x] Audit packaged permissions, components and visibility on every full build. Check app ID, visible label and per-element attributes. Reject changes to backup, cleartext traffic, export status, task handling, lock-screen display and Back configuration. Verify 17 negative cases for the ordinary APK and 18 for the microphone preview.
 
 ## Phase 4 · Optional integrations
 

@@ -45,7 +45,7 @@ From the project root, run the commands below. The script accepts `-Jdk`, `-Kotl
 .\build.ps1
 ```
 
-The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with a fake panel, gateway and clock. The full build repeats them, compiles the Android code, packages `build/packlist-unsigned.apk` and checks DEX identity, alignment, target SDK, launcher, allowed components, package queries and permissions. The [manifest checks](tools/check-manifest.ps1) also run against deliberately altered copies in memory. No Gradle wrapper or dependency resolution step is involved.
+The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with a fake panel, gateway and clock. The full build repeats them, compiles the Android code, packages `build/packlist-unsigned.apk` and checks DEX identity, alignment, target SDK, launcher, allowed components, package queries and permissions. The [manifest checks](tools/check-manifest.ps1) also verify app identity, label and allowed attributes against deliberately altered copies in memory. No Gradle wrapper or dependency resolution step is involved.
 
 Full builds also run [host tests against Android SDK interfaces](app/src/platformTest/kotlin/dev/local/packlist/). These exercise the Back callback with a fake dispatcher. During a review or run, starting Back cancels work even if the swipe is abandoned. The callback stays registered through release so that a completed press cannot also navigate away. Idle Back follows Android navigation.
 
