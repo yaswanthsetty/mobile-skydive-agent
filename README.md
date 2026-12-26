@@ -118,6 +118,14 @@ python tools/emulator-check.py --serial $serial --profile "$profile" --account-f
 
 The runner matches installed APK hashes against the local copies before testing. The receiver accepts only Coffee at 09:00 on 15 January 2035, optionally followed by Study at 09:45 in the emulator’s time zone. It independently checks the delivered fields and displays the two epoch times for comparison with the sender preview. Cancel returns no data. The shared sender labels the save unverified. There is no event storage or Calendar access. See [test boundaries](docs/scope.md#isolated-delivery-test).
 
+Run these targeted suites instead of `fixture` with the same offline arguments and portrait locked at rotation 0. All actions apply only to the disposable pair.
+
+| Suite | Checks |
+| --- | --- |
+| `fixture-plan` | Start with Coffee, Study and Walk. Stop the first budget review. Keep Study within 120 minutes, approve the edit, verify its schedule, then give separate grants for delivery. Compare the received draft and verify cancellation preserves the local plan. |
+| `fixture-interrupt` | Exercise Back, force-stop the test receiver and rotate while it is foregrounded. Check no approval or positive receipt survives. Restore portrait. Recreation can discard the local plan. |
+| `fixture-unavailable` | After review temporarily disable only the hash-matched receiver on the disposable owner profile. Attempt approval, restore default state in cleanup and require fresh grants with no automatic retry. |
+
 ## Optional voice preview
 
 The ordinary build excludes the speech activity and requests no permissions. Run `.\build.ps1 -VoicePreview` with the same installed tools to package a separate unsigned `build/voice-preview-unsigned.apk`. This variant adds only `RECORD_AUDIO`, visibility for Android's speech service and a private voice activity. Both builds use the same package ID.

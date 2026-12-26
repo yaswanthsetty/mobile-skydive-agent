@@ -18,13 +18,15 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "privacy", "clipped", "maps-return", "calendar-return",
                                       "review-timeout", "interrupt", "sleep", "required",
                                       "clipped-plan", "back-gesture", "outline", "safety", "contracts",
-                                      "voice-results", "large-text", "split", "stale-window", "fixture"])
+                                      "voice-results", "large-text", "split", "stale-window",
+                                      "fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
-if args.suite == "fixture" and not args.account_free:
+isolated = args.suite.startswith("fixture")
+if isolated and not args.account_free:
     parser.error("Synthetic cross-app testing requires the isolated --account-free fixture")
-PKG = SENDER if args.suite == "fixture" else "dev.local.packlist"
+PKG = SENDER if isolated else "dev.local.packlist"
 LAUNCHER = ("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "
             f"-n {PKG}/dev.local.packlist.PlannerActivity")
 if args.suite.endswith("-return") and not args.account_free:
@@ -212,54 +214,168 @@ def expected_delivery(preview, two):
             f"{int(start.timestamp()) * 1000} to {int(end.timestamp()) * 1000} ms")
 
 
+CONSENT, GRANT = "I consent to this one handoff", "Allow only Test receiver for this run"
+CHECK, APPROVAL = "Check app and review", "Open Test receiver once"
+
+
+def fixture_review():
+    require(PKG == SENDER, "Expected test sender")
+    press("Review app options")
+    require(not matches("Find ") and not matches("Google ") and not matches("Samsung "),
+            "Ordinary destination present in isolated build")
+    press("Test receiver")
+    for label in (CONSENT, GRANT):
+        require(find(label)["checked"] == "false", "Grant survived")
+    require(not matches(APPROVAL), "Approval survived")
+
+
+def fixture_arm(two):
+    fixture_review()
+    press(CONSENT, GRANT, CHECK, delay=1)
+    find(RECEIVER + "\n" + RECEIVER + ".DraftActivity")
+    expected = expected_delivery(find("Insert  content://com.android.calendar/events")["text"], two)
+    check_target()
+    require(find(APPROVAL)["enabled"] == "true", "Expected enabled approval")
+    return expected
+
+
+def fixture_delivery(two):
+    expected = fixture_arm(two)
+    shell(tap(APPROVAL))
+    time.sleep(1.5)
+    read(receiver=True)
+    require(len(matches("Test receiver · Fields verified")) == 1 and
+            any(n["text"] == expected for n in nodes), "Receiver did not match preview")
+
+
 def fixture():
-    consent, grant = "I consent to this one handoff", "Allow only Test receiver for this run"
-    check, approval = "Check app and review", "Open Test receiver once"
-
-    def review():
-        press("Review app options")
-        require(not matches("Find ") and not matches("Google ") and not matches("Samsung "),
-                "Ordinary destination present in isolated build")
-        press("Test receiver")
-        for label in (consent, grant):
-            require(find(label)["checked"] == "false", "Grant survived")
-        require(not matches(approval), "Approval survived")
-
     find("Dayplan test")
     press("Coffee ·")
-    review()
-    press(check)
+    fixture_review()
+    press(CHECK)
     find("Both grants are required.")
-    press(consent, grant, check, delay=1)
-    find(approval)
+    press(CONSENT, GRANT, CHECK, delay=1)
+    find(APPROVAL)
     press("Stop")
     find("Stopped. No action pending.")
     print("PASS no grants refused, Stop before isolated dispatch")
     for two in (False, True):
         if two:
             press("Study ·")
-        review()
-        press(consent, grant, check, delay=1)
-        find(RECEIVER + "\n" + RECEIVER + ".DraftActivity")
-        expected = expected_delivery(find("Insert  content://com.android.calendar/events")["text"], two)
-        check_target()
-        shell(tap(approval))
-        time.sleep(1.5)
-        read(receiver=True)
-        require(len(matches("Test receiver · Fields verified")) == 1 and
-                any(n["text"] == expected for n in nodes), "Receiver did not match preview")
+        fixture_delivery(two)
         shell(tap("Cancel draft"))
         time.sleep(1)
         read()
         find("Save unverified. Check Calendar before trying again.")
-        review()
+        fixture_review()
         press("Stop")
         print("PASS", 2 if two else 1, "stop delivery, receiver read-back, cancellation and fresh grants")
     press("Walk ·")
-    review()
-    press(consent, grant, check)
+    fixture_review()
+    press(CONSENT, GRANT, CHECK)
     find("Stopped. App unavailable")
     print("PASS unsupported fixture data refused")
+
+
+def fixture_interrupt():
+    require(shell("wm user-rotation") == "lock 0", "Expected locked portrait")
+    press("Coffee ·")
+    for mode in ("back", "process stop", "rotation"):
+        fixture_delivery(False)
+        if mode == "rotation":
+            try:
+                shell("wm user-rotation lock 1")
+                time.sleep(2)
+                read()
+                require(int(re.findall(r"\d+", find("Stop")["bounds"])[2]) > 1080, "No landscape layout")
+                find("Build an outing")
+                require(not matches("Open Test receiver") and not matches("Calendar reported"),
+                        "Result or approval survived recreation")
+            finally:
+                shell("wm user-rotation lock 0")
+                time.sleep(2)
+        elif mode == "process stop":
+            check_target()
+            shell(guarded_input("am force-stop " + RECEIVER))
+            require(not shell("pidof " + RECEIVER + " || true"), "Receiver still running")
+        else:
+            shell(guarded_input("input keyevent BACK"))
+        time.sleep(1)
+        read()
+        find("Build an outing")
+        if mode == "rotation":
+            find("Plan locally · No app connected")
+            require(not matches("Review app options"), "Plan unexpectedly restored")
+            press("Coffee ·")
+        else:
+            find("Save unverified. Check Calendar before trying again.")
+        fixture_review()
+        press("Stop")
+        print("PASS", mode, "cleared authority without claiming a save")
+
+
+def fixture_plan():
+    for label in ("Coffee ·", "Study ·", "Walk ·"):
+        press(label)
+    original = "09:00–09:30  Coffee\n09:45–10:45  Study\n11:00–11:30  Walk"
+    find(original)
+    for accept in (False, True):
+        press("Fit to a time limit")
+        for label in ("Keep Study", "I consent to one local suggestion", "Allow only Dayplan"):
+            require(find(label)["checked"] == "false", "Local approval survived")
+        press("Keep Study", "I consent to one local suggestion", "Allow only Dayplan", "120 min", delay=1)
+        require(any("Required  Study" in n["text"] and "Leave out  Walk" in n["text"] for n in nodes),
+                "Wrong required or omitted stop")
+        if not accept:
+            press("Stop")
+            find(original)
+        else:
+            press("Use shorter plan")
+            find("Verified local plan.")
+            require(any(n["text"] == original.rsplit("\n", 1)[0] for n in nodes), "Local update mismatch")
+    print("PASS Stop kept all three stops, separate approval applied verified two-stop plan")
+    fixture_delivery(True)
+    shell(tap("Cancel draft"))
+    time.sleep(1)
+    read()
+    find("Save unverified. Check Calendar before trying again.")
+    require(any(n["text"] == original.rsplit("\n", 1)[0] for n in nodes), "Local plan changed on return")
+    fixture_review()
+    press("Stop")
+    print("PASS local grants did not transfer, exact shortened draft delivered, cancel preserved local plan")
+
+
+def receiver_state():
+    report = shell("dumpsys package " + RECEIVER + " | grep 'User 0:'")
+    states = re.findall(r"\benabled=(\d+)\b", report)
+    require(len(states) == 1, "Unknown receiver state")
+    return states[0]
+
+
+def fixture_unavailable():
+    # Change only our exact, hash-checked test APK on the disposable user 0.
+    # Refuse a preexisting override. Never change permission or grant settings.
+    require(PKG == SENDER and shell("am get-current-user") == "0", "Expected owner of test profile")
+    press("Coffee ·")
+    fixture_arm(False)
+    require(receiver_state() == "0", "Receiver was not in the default state")
+    try:
+        shell("pm disable-user --user 0 " + RECEIVER)
+        require(receiver_state() == "3", "Receiver did not become unavailable")
+        press(APPROVAL)
+        find("Stopped. Could not verify this handoff.")
+        require(not matches(APPROVAL), "Old approval still present")
+    finally:
+        check_target()
+        shell("pm default-state --user 0 " + RECEIVER)
+        require(receiver_state() == "0", "Failed to restore receiver")
+    time.sleep(1)
+    read()
+    find("Stopped. Could not verify this handoff.")
+    fixture_arm(False)
+    press("Stop")
+    find("Stopped. No action pending.")
+    print("PASS receiver unavailable on approval, restored with fresh grants, no automatic retry")
 
 
 def packed(expected):
@@ -777,4 +893,5 @@ if __name__ == "__main__":
      "review-timeout": review_timeout, "interrupt": interrupt, "sleep": sleep_interrupt,
      "required": required_stops, "clipped-plan": clipped_plan, "back-gesture": back_gesture,
      "outline": outline, "large-text": large_text, "stale-window": stale_window,
-     "fixture": fixture}[args.suite]()
+     "fixture": fixture, "fixture-interrupt": fixture_interrupt,
+     "fixture-unavailable": fixture_unavailable, "fixture-plan": fixture_plan}[args.suite]()

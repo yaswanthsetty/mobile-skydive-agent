@@ -12,14 +12,15 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-26
 
-The prior app revision was `b65d37b`. The emulator harness and evidence through `45c3c96` were pushed and checked against private `origin/main`. Rebuild with the [offline instructions](../README.md). The two signed copies from the same build were used on API 36 and API 34. The test runner has its own APK. No app was deployed. Both temporary profiles were stopped. Their scratch directory, disposable identities, signed copies and test artifacts were removed. The SDK images and ignored unsigned APKs remain local.
+The ordinary app code is at `de07834`. The separate test-only pair landed in `dc30b60`. Both commits were pushed to the private repository. Rebuild with the [offline instructions](../README.md). Neither app was deployed. The test-only pair has been exercised on API 36 only.
 
 | Evidence | Scope and result |
 | --- | --- |
-| Host | Both variants passed 21 session and 29 planner tests, voice assertions, Back and AppFunctions checks, and 18 default plus 19 preview manifest mutations. Signed content matched. Four separate Python harness tests passed. |
-| Android 16 | Both variants passed 12 intercepted contracts at `b65d37b`. The 20 protected-surface and control cases, larger text, guide, split screen, Maps return and voice denial ran at the specific revisions below. No claim of a full rerun on the final APK. |
+| Host | Both ordinary variants passed 21 session and 30 planner cases, voice, Back, AppFunctions and 37 negative manifest checks in total. Signed contents matched. Eight Python harness tests passed. Receiver accepted two fixed drafts and rejected 36 mutations. |
+| Android 16 | At `de07834`, both ordinary builds passed 12 intercepted handoff cases. Preview repeated the four synthetic voice results with the fixture installed. The protected-surface, larger text, guide, split screen, Maps and denial results below are revision-specific. |
 | Android 14 | On `b65d37b`, both variants passed 20 safety cases, 12 intercepted contracts and split-screen cancellation. Default passed Calendar return. Preview passed Maps return, microphone denial, four synthetic voice returns and the stale-window, packing, guide, sleep, Back and both 60-second expiry regressions. |
-| Actual external effects | Android 14 returned from Calendar and Maps with empty grants. Neither event insertion nor search results were verified. On Android 16, Calendar redirected to Google Play services. The runner withheld input. No sign-in or recipient content inspection. |
+| Actual external effects | Android 14 returned from Calendar and Maps with empty grants. Neither event insertion nor search results were verified. On Android 16, Calendar redirected to Google Play services. The runner withheld input. No sign-in or third-party UI inspection. |
+| Isolated cross-app tests | Actual Android 16 delivery, independent field checks and cancellation passed for both templates. The shortened schedule also passed the local budget → review → separate handoff → receiver → cancellation test. No save path exists. |
 
 **Next acceptance decisions**
 
@@ -69,6 +70,7 @@ The prior app revision was `b65d37b`. The emulator harness and evidence through 
 | `b65d37b` | Both builds passed 21 session and 29 planner cases, voice and platform assertions, 37 manifest mutations and signed comparisons. Both API 36 variants passed 12 intercepted handoffs. Default repeated `handoff`, preview repeated `split` and `voice-results`. | New warning and two-stop draft verified at the sender only. |
 | `45c3c96` | Four Python checks passed. API 34 accepted current-window input and refused stale input. Preview repeated packing, guide, sleep and real Maps return. The two 62-second waits cleared checklist approval and Maps authority. | The harness checks focus immediately before input. It cannot exclude a focus change inside Android dispatch. |
 | `de07834` | Production policy separation. Both builds passed 21 session and 30 planner cases, voice and platform checks, signed content comparison and 37 negative manifest checks. Both passed 12 intercepted handoffs on API 36. Preview also passed four voice results with the isolated pair installed. | Three ordinary destinations unchanged. |
+| `dc30b60` | New test-only pair. Independent Java receiver and shared Kotlin sender verified on Android 16. One and two stops passed actual delivery checks, Stop and fresh-grant checks. An unsupported template was refused. | This is not verification in Google or Samsung Calendar. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -173,6 +175,8 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [x] Do not infer a saved event or successful search from launch. Recognize only a matching calendar result shape as an app report. Never retry or perform a follow-up based on it.
 - [x] Compare the actual Android outbound objects with the preview and inject synthetic results without opening an external activity. Assert one dispatch, no follow-up and fresh grants in both variants.
 - [x] Deliver two exact synthetic drafts to an independently compiled signature-protected test receiver. Compare its field read-back with the sender preview, cancel, require an unverified notice and fresh grants, and reject a non-template request.
+- [x] Repeat with Back, receiver process termination and receiver recreation. Revoke pending authority on return. Refuse delivery when the test receiver becomes unavailable after review, then require fresh grants after restoration.
+- [x] Keep Study in a 120-minute budget for Coffee, Study and Walk. Stop preserves the original schedule. A fresh approved edit and local read-back produce a two-stop plan. Require new handoff consent and approval, compare fields in the receiver and verify that canceling leaves the local schedule intact.
 - [x] Disclose sign-in, synchronization and retry risks on the draft itself. Independently check the two-stop Android draft title, both schedule lines, the 15-minute gap, the 105-minute duration and the unverified nature of an insertion report.
 - [x] Consume a result code before reading its payload, isolate voice suggestions from external receipts, reject stale codes after Stop or recreation and fail closed on exhaustion. Reject Calendar IDs beyond the signed 64-bit range.
 - [x] Exercise local execution, Stop, override, expiry and handoff cancellation on the existing API 35 image with synthetic data.

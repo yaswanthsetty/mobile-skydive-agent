@@ -71,6 +71,36 @@ class WindowChecks(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 expected(invalid, False)
 
+    def test_fixture_modes_require_explicit_offline_confirmation(self):
+        path = Path(__file__).with_name("emulator-check.py")
+        for name in ("fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan"):
+            argv = [str(path), "--serial", "emulator-5554", "--profile", ".", name]
+            with patch.object(sys, "argv", argv), patch("sys.stderr"), self.assertRaises(SystemExit) as blocked:
+                runpy.run_path(str(path))
+            self.assertEqual(blocked.exception.code, 2)
+
+    def test_unavailable_case_restores_default_after_failed_approval(self):
+        scenario = self.api["fixture_unavailable"]
+        receiver = self.api["RECEIVER"]
+        calls = []
+
+        def command(value):
+            calls.append(value)
+            return "0"
+
+        def press(label):
+            if label == self.api["APPROVAL"]:
+                raise RuntimeError("lost focus")
+
+        states = iter(("0", "3", "0"))
+        with patch.dict(scenario.__globals__, PKG=self.api["SENDER"], shell=command,
+                        press=press, fixture_arm=lambda _: None, check_target=lambda: None,
+                        receiver_state=lambda: next(states)):
+            with self.assertRaisesRegex(RuntimeError, "lost focus"):
+                scenario()
+        self.assertEqual(calls, ["am get-current-user", "pm disable-user --user 0 " + receiver,
+                                 "pm default-state --user 0 " + receiver])
+
 
 if __name__ == "__main__":
     unittest.main()
