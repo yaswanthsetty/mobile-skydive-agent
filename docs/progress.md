@@ -14,6 +14,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `89c08bd` | Both APKs built with installed Build Tools 36.0.0 and Platform 35. 5 default and 6 voice negative manifest checks. Added explicit intent read-back. | Android intent code compiled, not executed. Build Tools 36 do not provide Platform 36. |
 | `a3a52c5` | 16 session and 16 planner JVM cases plus the voice assertion suite. Both APKs built with Build Tools 35.0.1, Platform 35 and target 36. All 11 negative manifest checks passed. Inspected both DEX files. Only the preview contained VoiceActivity. | The phrase → time limit → approved draft → unverified return scenario uses synthetic input and a fake gateway. |
 | `5870f25` | Rebuilt both variants with Platform 36 revision 2 and Build Tools 36.0.0. 32 JVM cases and voice assertions passed. Checked minimum, target and compile SDK values and rejected 8 default and 9 voice manifest mutations. | Unsigned APKs only. |
+| `c017407` | Both builds passed the SDK-interface test for predictive Back registration, interrupted gestures and late callbacks. | Fake dispatcher. No Android gesture was generated. |
 
 ## Next evidence needed
 
@@ -51,7 +52,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 ## Phase 4 · Optional integrations
 
 - [x] Evaluate a local constrained command route. Only preset stop names joined by “then” produce an editable plan. The launch review is separate.
-- [ ] Check AppFunctions support, caller eligibility and availability on API 36 before using a cooperating app. No generic cross-app interaction, OS protection bypass or credential collection.
+- [x] Add an on-demand local check for Android version, AppFunctions service presence and Dayplan’s own permission. Verify the public service and permission constants against Platform 36. Fail closed on unsupported versions, lookup failures or missing access.
+- [ ] Establish real caller eligibility, an approved provider and a verifiable result contract before considering AppFunctions calls. No provider is queried or invoked by the current check.
 
 ## Constraints
 

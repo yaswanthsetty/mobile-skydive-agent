@@ -16,6 +16,8 @@ Only the three named packages are eligible. The adapter checks for an exported m
 
 Plans and grants are transient. Recreation can lose the plan. The package identifier and APK filename retain their original names for continuity.
 
+**Privacy and connections** lists supported destinations without scanning installed apps. **Check on this device** reports the Android version, Dayplan’s microphone permission and AppFunctions availability. It cannot turn on the microphone, grant access or invoke a function. AppFunctions execution remains disabled even if Android reports the service and permission.
+
 ### Fit a plan to the time available
 
 With at least two stops, select **Fit to a time limit**, grant Dayplan one local suggestion and choose a budget. The planner checks every nonempty subset in visit order. It maximizes the stop count, preferring earlier choices on ties, and counts the gaps. It never adds a stop.

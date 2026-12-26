@@ -61,6 +61,7 @@ try {
     $platformClasses = "build/app.jar;$stdlib;$android"
     Compile-Kotlin @('app/src/platformTest/kotlin') 'build/platform-tests.jar' $platformClasses
     Invoke-Checked $java @('-cp', "build/platform-tests.jar;$platformClasses", 'dev.local.packlist.BackStopTestKt')
+    Invoke-Checked $java @('-cp', "build/platform-tests.jar;$platformClasses", 'dev.local.packlist.ConnectionChecksTestKt', "$CompileSdk")
     Invoke-Checked $aapt @('link', '-I', $android, '--manifest', $manifestPath,
         '-o', 'build/base.apk')
     Invoke-Checked $java @('-cp', "$tools\lib\d8.jar", 'com.android.tools.r8.D8',

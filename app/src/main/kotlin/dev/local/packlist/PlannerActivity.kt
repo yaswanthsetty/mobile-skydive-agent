@@ -5,6 +5,7 @@ import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
@@ -23,6 +24,7 @@ class PlannerActivity : GuardedActivity() {
     private var buffer = 15
     private var reviewing: Request? = null
     private var choosingBudget = false
+    private var showingConnections = false
     private var fitting: TimeBudget? = null
     private var renderedPlan: TextView? = null
     private var outstanding: Destination? = null
@@ -39,7 +41,7 @@ class PlannerActivity : GuardedActivity() {
 
     override fun cancel() {
         // A launch consumes all authority. A subsequent result can only update a notice.
-        if (reviewing != null || choosingBudget || running()) home("Stopped. No action pending.")
+        if (reviewing != null || choosingBudget || showingConnections || running()) home("Stopped. No action pending.")
     }
 
     private fun reset(message: String) {
@@ -47,6 +49,7 @@ class PlannerActivity : GuardedActivity() {
         handoff.stop()
         reviewing = null
         choosingBudget = false
+        showingConnections = false
         fitting = null
         renderedPlan = null
         handler.removeCallbacksAndMessages(null)
@@ -108,6 +111,37 @@ class PlannerActivity : GuardedActivity() {
         page.addView(action("Open local packing list", ink) {
             startActivity(Intent(this, MainActivity::class.java))
         })
+        page.addView(action("Privacy and connections", ink) { connections() })
+    }
+
+    private fun connections() {
+        reset("Local checks only")
+        showingConnections = true
+        backStop.watch(true)
+        head("App handoffs")
+        note("No standing grants. Each handoff needs approval for one app. " +
+            "These are supported destinations. This page does not check which are installed.")
+        Destination.entries.forEach { note(it.title + "\n" + it.pkg) }
+        head("Device capabilities")
+        note("Check Dayplan’s microphone permission and the Android AppFunctions service. " +
+            "This does not use the microphone, open apps or request permissions.")
+        val report = label("", 15)
+        val check = action("Check on this device", green) {
+            if (!showingConnections || !safePanel()) return@action cancel()
+            val availability = ConnectionChecks.inspect(Build.VERSION.SDK_INT,
+                { getSystemService(ConnectionChecks.SERVICE) != null },
+                { checkSelfPermission(ConnectionChecks.EXECUTE) == PackageManager.PERMISSION_GRANTED })
+            val mic = runCatching {
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED) "granted" else "not granted"
+            }.getOrDefault("unknown")
+            if (!safePanel()) return@action cancel()
+            report.text = "Android API ${Build.VERSION.SDK_INT} · Microphone permission $mic.\n\n" +
+                availability.explanation + " App function calls are disabled."
+        }
+        page.addView(check)
+        page.addView(report)
+        page.addView(action("Back to plan", ink) { home() })
     }
 
     @Suppress("DEPRECATION")

@@ -62,6 +62,7 @@ Use only the synthetic list on a separately authorized test device or emulator. 
 | Guide an empty list and then one with Map already checked | Only the next unchecked row is outlined. No automatic click. Check a row manually to advance. Stop removes the outline. |
 | Plan Coffee, Study, Walk at 09:00 with a 15-minute gap. Fit to 90 minutes. | Preview Coffee and Walk with Study omitted. Stop retains all three. Accepting updates only Dayplan and verifies the new 10:15 end. |
 | Open the local preview with a missing, disabled or unsupported handler | No chooser, fallback, install prompt or automatic retry. Approval is cleared. |
+| Open Privacy and connections and run the local check on Android 14 and 16 | Older Android versions skip the service probe. On API 36, missing service and missing permission have distinct messages. No permission prompt or external action occurs. Stop clears the report. |
 | Review a test search or event, then change focus, lock, wait a minute or tap outside approval | No launch. Returning requires both grants again. |
 | On a separately authorized isolated test profile, compare Maps and Calendar fields with the preview | Only the selected package receives the exact disclosed fields. Do not sign in or sync. A canceled event stays unverified. Inspect any saved synthetic event manually. |
 | In the optional voice variant deny permission, remove focus, or use a device without an installed offline language | No listening after refusal or interruption, no automatic download, no remote fallback and no plan change. |
