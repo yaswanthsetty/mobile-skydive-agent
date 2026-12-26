@@ -7,6 +7,7 @@
         <package android:name="com.samsung.android.calendar" />
     </queries>
     <application android:label="Dayplan" android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name=".MainActivity" android:exported="false" />

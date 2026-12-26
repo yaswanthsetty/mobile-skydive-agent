@@ -27,6 +27,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `ff21d3e` | The Android 16 Back regression passed after the callback change. Rebuilt and signed both variants. Repeated all host tests including started, canceled, committed and stale callback transitions. | API 34 gesture behavior remains open. |
 | `5019dc3` | Added Android 16 gesture reversal, service permission, required-stop and clipped local result checks. | One Google APIs x86_64 fixture. |
 | `f3b5bc1` | Verified guide outline placement and removal on API 36 and tested refusal of Back on the wrong window. | Calendar left the expected foreground package. The return check stayed blocked. |
+| `55abdb3` | A changed package ID initially passed the manifest guard. After hardening, both rebuilds passed 35 negative cases total. Signed and unsigned APK contents matched. | Checks the packaged surface only. |
 
 ## Emulator evidence
 
@@ -73,9 +74,15 @@ All 13 suites passed across the two variants during this iteration. After the co
 | `voice` | Android microphone permission denied, including the repeated prompt. Dayplan reported denial and cleared both pre-dialog grants. New in-app grants alone failed to start listening or create a proposal. No microphone or recognition service test with granted access. |
 | `clipped` | Reproduced enabled approval at 1080×1300 and 420 dpi. The updated preview canceled the review before offering approval. This conservative rule may prevent handoffs on small screens or with larger fonts. |
 
+### Android 14 · API 34
+
+The separately approved Google APIs x86_64 revision 14 image matched Google’s published size and checksum. A fresh offline profile used the same display and radio settings as the API 36 test. The original signed default APK passed the local capability check, packing, time-budget review and required-stop cases. The capability check reported the Android 16 minimum and left AppFunctions disabled.
+
+An interrupted edge gesture left the original pre-approval handoff screen open. The revised builds explicitly opt into Android Back callbacks and clear pre-approval grants on a canceled touch stream. With standard system settings, the revised default APK stopped the review before finger release. Reversing the swipe did not restore authority. An idle swipe navigated normally. This checks the observed outcome without attributing it to a specific OS callback.
+
 ## Next evidence needed
 
-1. **Runtime acceptance.** API 35 and 36 images are installed. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring an API 34 image, separate audio authorization or other fixtures for obscured touches, secure windows and sensitive rows. Do not use real accounts.
+1. **Runtime acceptance.** API 34, 35 and 36 images are installed. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring separate audio authorization or other fixtures for obscured touches, secure windows and sensitive rows. Do not use real accounts.
 2. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
 
 ## Phase 1 · Local planning and scoped actions
@@ -112,9 +119,9 @@ All 13 suites passed across the two variants during this iteration. After the co
 - [x] Implement a highlight in an owned view without synthesizing clicks. Advance only on matching user changes. Exit on ambiguity or override.
 - [x] Cancel active work on predictive Back callbacks and interrupted touch streams. Host tests cover dispatcher registration, commit, cancellation, stale callbacks and release.
 - [x] Verify cancellation before releasing a Back gesture on Android 16, including reversal and idle navigation.
-- [ ] Repeat gesture-start, reversal and idle navigation checks on Android 14.
+- [x] Repeat gesture interruption, reversal and idle navigation checks on Android 14.
 - [x] Verify outline placement and removal, touch routing and Stop availability on the API 36 emulator. Other layouts and physical displays remain untested.
-- [x] Audit packaged permissions, components and visibility on every full build. Check app ID, visible label and per-element attributes. Reject changes to backup, cleartext traffic, export status, task handling, lock-screen display and Back configuration. Verify 17 negative cases for the ordinary APK and 18 for the microphone preview.
+- [x] Audit packaged permissions, components and visibility on every full build. Check app ID, visible label and per-element attributes. Reject changes to backup, cleartext traffic, export status, task handling, lock-screen display and Back configuration. Verify 18 negative cases for the ordinary APK and 19 for the microphone preview.
 
 ## Phase 4 · Optional integrations
 
@@ -125,4 +132,4 @@ All 13 suites passed across the two variants during this iteration. After the co
 
 ## Constraints
 
-Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Platform 36 and the API 36 emulator image were approved separately. Ask before downloads or other installations. Only disposable emulator testing of the two APKs and pushes to the authorized private repository are in scope. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.
+Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Platform 36 and the API 36 and 34 emulator images were approved separately. Ask before downloads or other installations. Only disposable emulator testing of the two APKs and pushes to the authorized private repository are in scope. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.

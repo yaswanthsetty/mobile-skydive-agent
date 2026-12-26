@@ -111,8 +111,10 @@ abstract class GuardedActivity : Activity() {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) swallowingGesture = false
         val obscured = event.flags and (MotionEvent.FLAG_WINDOW_IS_OBSCURED or
             MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0
+        // A system gesture may take ownership before the Back animation
+        // callback. Discard pre-approval grants on a cancelled stream too.
         if (obscured || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN ||
-            (running() && event.actionMasked == MotionEvent.ACTION_CANCEL)) {
+            event.actionMasked == MotionEvent.ACTION_CANCEL) {
             if (::stop.isInitialized) cancel()
             swallowingGesture = true
         } else if (event.actionMasked == MotionEvent.ACTION_DOWN && running()) {

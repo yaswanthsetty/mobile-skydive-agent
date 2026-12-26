@@ -32,7 +32,7 @@ function Assert-DayplanManifest([string[]]$Lines) {
         action = @('name')
         category = @('name')
         package = @('name')
-        application = @('theme', 'label', 'allowBackup', 'usesCleartextTraffic')
+        application = @('theme', 'label', 'allowBackup', 'usesCleartextTraffic', 'enableOnBackInvokedCallback')
         activity = @('name', 'exported')
     }
     $element = ''
@@ -57,6 +57,7 @@ function Assert-DayplanManifest([string[]]$Lines) {
     if (($actual -join '|') -cne ($expected -join '|') -or
         !($Lines -cmatch '^\s*A:\s+package="dev\.local\.packlist"') -or
         !($Lines -cmatch 'android:label\([^)]*\)="Dayplan"') -or
+        !($Lines -cmatch 'android:enableOnBackInvokedCallback\([^)]*\)=true$') -or
         !($Lines -cmatch ('android:compileSdkVersion\([^)]*\)=' + $CompileSdk + '$')) -or
         !($Lines -cmatch 'android:minSdkVersion\([^)]*\)=34$') -or
         !($Lines -cmatch 'android:targetSdkVersion\([^)]*\)=36$') -or
@@ -77,6 +78,7 @@ $mutations = @(
     @{ Match = 'android:usesCleartextTraffic(0x010104ec)=false'; Value = 'android:usesCleartextTraffic(0x010104ec)=true' }
     @{ Match = 'package="dev.local.packlist"'; Value = 'package="dev.other.app"' }
     @{ Match = 'android:label(0x01010001)="Dayplan"'; Value = 'android:label(0x01010001)=""' }
+    @{ Match = 'android:enableOnBackInvokedCallback('; Value = 'missingCallback(' }
     @{ Match = 'E: queries '; Value = 'E: provider ' }
 )
 if ($Voice) {
