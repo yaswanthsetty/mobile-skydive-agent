@@ -2,6 +2,14 @@
 
 No phase has passed device acceptance. The report is a source of product goals. Its architecture, timelines and benchmark claims are not acceptance evidence. See [policy and API checks](scope.md).
 
+| Phase | Verified scope | Evidence still needed |
+| --- | --- | --- |
+| 1 · Local actions | Time budgets, required stops, per-run grants, approved app dispatch, interruption and local read-back | Protected and obscured surfaces on Android, independent verification of external outcomes |
+| 2 · Perception and voice | Owned widget tree, offline vocabulary tests and Android permission denial | Authorized offline speech, interruption and microphone teardown. No streaming provider configured |
+| 3 · Guide and safety | Guide rendering, Stop, manual override and Back reversal on Android 14 and 16 | Additional display configurations and protected-surface fixtures |
+| 4 · Integrations | Scoped intents and read-only AppFunctions availability | Caller eligibility and a cooperating provider with verifiable outcomes |
+
+
 ## Verified milestones
 
 | Commit | Evidence | Limits |
@@ -29,6 +37,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `f3b5bc1` | Verified guide outline placement and removal on API 36 and tested refusal of Back on the wrong window. | Calendar left the expected foreground package. The return check stayed blocked. |
 | `55abdb3` | A changed package ID initially passed the manifest guard. After hardening, both rebuilds passed 35 negative cases total. Signed and unsigned APK contents matched. | Checks the packaged surface only. |
 | `acb8d39` | Fixed interrupted handoff setup on API 34. Both full builds passed 19 session and 23 planner cases, voice assertions, Back and AppFunctions checks and 37 negative manifest checks total. Verified signatures and matching package contents. | Earlier API 35 and 36 results apply to the revisions tested there. |
+| `9b2ccf8` | Reproduced and fixed a test launch mismatch on Android 14. The same task resumed after Home with its pending approval canceled. | Synthetic data and one emulator profile. |
 
 ## Emulator evidence
 
@@ -77,11 +86,17 @@ All 13 suites passed across the two variants during this iteration. After the co
 
 ### Android 14 · API 34
 
+**17 suites passed across both variants**, including targeted reruns after the Back change and launcher test fix. The initial planner tests ran before the Back change. Each suite used synthetic data.
+
 The separately approved Google APIs x86_64 revision 14 image matched Google’s published size and checksum. A fresh offline profile used the same display and radio settings as the API 36 test. The original signed default APK passed the local capability check, packing, time-budget review and required-stop cases. The capability check reported the Android 16 minimum and left AppFunctions disabled.
 
 An interrupted edge gesture left the original pre-approval handoff screen open. The revised builds explicitly opt into Android Back callbacks and clear pre-approval grants on a canceled touch stream. With standard system settings, the revised default APK stopped the review before finger release. Reversing the swipe did not restore authority. An idle swipe navigated normally. This checks the observed outcome without attributing it to a specific OS callback.
 
 On API 34, independent tests must start with the launcher action and category to return to the same task after Home. Using a different intent produced a new planner and invalidated that check. With matching launcher semantics the packing state survived and the pending approval was cleared. The revised default APK also passed Stop between clicks, off-target override, rotation and the in-guest guide outline check.
+
+The rebuilt voice preview passed microphone denial, privacy, Back gestures, sleep interruption, handoff checks, both clipped layouts and both 60-second deadlines. Samsung Calendar was unavailable. Google Maps and Calendar each took focus and returned after Back. Dayplan reported both outcomes unverified and required fresh grants. No account, actual search result or saved event was inspected.
+
+The temporary API 34 profile was shut down and removed along with its local ADB keys and download archive. The verified SDK image remains installed.
 
 ## Next evidence needed
 
@@ -100,7 +115,7 @@ On API 34, independent tests must start with the launcher action and category to
 - [x] Refuse approval if the full recipient and payload do not fit. Recheck before enabling approval, during review and on the final tap. Test both a clipped Calendar preview and ordinary Calendar and Maps previews.
 - [x] Verify the two installed Google recipients take focus after explicit approval on API 35. Check unverified return and no reused authority. Field mapping in the receiver and actual outcomes remain open.
 - [x] Exercise interruption, screen sleep, rotation, missing handlers and both 60-second expiry paths on API 36. The 1080×1300 Calendar test refused clipped approval.
-- [x] Repeat local consent, cancellation, planning, rotation and guide checks on API 34.
+- [x] Repeat local consent, cancellation, planning, rotation, guide, deadline and handoff return checks on API 34.
 - [ ] Test obscured touches, credential lock, secure windows and sensitive views on authorized fixtures. Validate actual destination fields and outcomes independently with synthetic data.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
 - [ ] Review current distribution policies again before considering release.
