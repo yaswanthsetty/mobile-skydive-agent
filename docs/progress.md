@@ -16,6 +16,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 On the offline API 36 Google APIs x86_64 revision 7 profile, the initial default build passed 25 safety cases, split, 12 intercepted contracts, setup expiry, plan edits, required stops and the three handoff reviews. The Samsung handler was unavailable. Both Google reviews were stopped before dispatch. A subsequent revision checks protection before reading grant labels and adds a missing-listener case. The final default build at `7b94d0a` passed 26 safety cases, 12 intercepted handoffs and split. A separate sleep-only rehearsal revoked an enabled Maps approval before expiry with zero outgoing activities. Eleven Python tests passed, including rejection of changed window ownership, a different user and absent or repeated ready markers. The preview also passed all 26 safety cases, 12 handoff contracts, split, permission denial, four intercepted voice results and Guide at 160% font scale. The microphone stayed ungranted. The interruption runner landed in `42ac84a`.
 
+Budget changes at `63f7890` passed default split, planning and required-stop tests. On the 1080×1100 display a clipped edit stayed unverified after scrolling. Normal size was restored. The subsequent voice hardening build passed both host suites, signed-content comparisons and targeted preview checks for permission denial, four synthetic returns and all eight budget cases. No microphone access.
+
 **Previous cycle**
 
 The ordinary app code is at `de07834`. The separate test pair landed in `dc30b60`, followed by the interruption and planning tests in `83dce71` and the visible dialog in `95b4005`. All four were pushed to private `origin/main`. The disposable Android 16 profile was stopped and removed with the signed copies and test keys. Installed SDK images and ignored unsigned builds remain local. No deployment, external sign-in or additional download was performed.
@@ -213,6 +215,8 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [ ] Evaluate any future model adapter with the same tests plus provider-specific malformed and error responses. There is no model client. No model is authorized to execute a request or extend the allowlist. Live evaluation needs provider and data authorization.
 
 ## Phase 2 · Observation and voice
+
+- [x] Check the active listening session before reading partial or final speech payloads. Host tests count zero reads for premature, expired, unsafe, stopped and superseded results. A malformed callback fails closed. The preview rejects non-ASCII partials, including hidden separators. No live recognizer was exercised.
 
 - [x] Observe only a consented owned panel. Bound observation time, discard duplicates and stale events, clear transient state on Stop or surface loss. Guide checks current row state on manual events and every 300 ms. No recording or screen stream.
 - [x] Exercise interruption and command validation with synthetic input. No command can approve an action. The optional voice build checks for installed on-device US English and separate OS and session grants.

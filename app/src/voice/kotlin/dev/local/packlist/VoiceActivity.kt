@@ -139,7 +139,7 @@ class VoiceActivity : GuardedActivity() {
         override fun onResults(results: Bundle?) {
             if (gate.current !== run) return
             val tasks = try {
-                gate.finish(run, results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty(),
+                gate.finish(run, { results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) },
                     ::releaseRecognizer)
             } catch (_: Exception) { null }
             cancel()
@@ -155,10 +155,10 @@ class VoiceActivity : GuardedActivity() {
 
         override fun onPartialResults(partialResults: Bundle?) {
             if (gate.current !== run) return
-            val stopRequested = runCatching {
-                LocalCommands.interrupt(partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
-            }.getOrDefault(true)
-            if (stopRequested || !gate.live(run)) cancel()
+            val continuing = gate.partial(run) {
+                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            }
+            if (!continuing && gate.current == null) cancel()
         }
 
         override fun onError(error: Int) {

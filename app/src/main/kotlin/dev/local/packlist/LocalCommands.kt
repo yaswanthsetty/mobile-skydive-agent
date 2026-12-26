@@ -9,7 +9,8 @@ object LocalCommands {
     // partial stop names or keep a transcript between callbacks.
     fun interrupt(alternatives: List<String>?): Boolean {
         if (alternatives == null || alternatives.size !in 1..5) return true
-        return alternatives.any { it.isBlank() || it.length > 100 || overrideWord.containsMatchIn(it) }
+        return alternatives.any { it.length !in 1..100 || it.isBlank() ||
+            it.any { c -> c !in ' '..'~' } || overrideWord.containsMatchIn(it) }
     }
 
     fun stops(phrase: String): List<Errand>? {
@@ -82,7 +83,16 @@ class VoiceGate(private val now: () -> Long, private val safe: () -> Boolean) {
         return true
     }
 
-    fun finish(run: Run, alternatives: List<String>, release: () -> Boolean): List<Errand>? {
+    // Keep Android's result bundle unopened until the session is safe and
+    // listening. A partial can only continue or interrupt this same session.
+    fun partial(run: Run, read: () -> List<String>?): Boolean {
+        if (!live(run)) return false
+        val interrupt = !ready || try { LocalCommands.interrupt(read()) } catch (_: Exception) { true }
+        if (interrupt && current === run) stop()
+        return live(run)
+    }
+
+    fun finish(run: Run, read: () -> List<String>?, release: () -> Boolean): List<Errand>? {
         if (!live(run)) return null
         // Consume before touching the result or service. Ignore late callbacks,
         // but Stop and a new run must still revoke a return during teardown.
@@ -92,7 +102,7 @@ class VoiceGate(private val now: () -> Long, private val safe: () -> Boolean) {
         ready = false
         return try {
             if (!listening) return null
-            val result = alternatives.singleOrNull()?.let(LocalCommands::stops) ?: return null
+            val result = read()?.singleOrNull()?.let(LocalCommands::stops) ?: return null
             if (generation !== attempt || !release() || generation !== attempt ||
                 now() >= run.deadline || !permitted() || now() >= run.deadline ||
                 generation !== attempt) null else result

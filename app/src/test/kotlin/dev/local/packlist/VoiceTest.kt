@@ -1,7 +1,7 @@
 package dev.local.packlist
 
-private fun VoiceGate.finish(run: VoiceGate.Run, alternatives: List<String>) =
-    finish(run, alternatives) { true }
+private fun VoiceGate.finish(run: VoiceGate.Run, alternatives: List<String>, release: () -> Boolean = { true }) =
+    finish(run, { alternatives }, release)
 
 fun main() {
     var now = 0L
@@ -75,6 +75,41 @@ fun main() {
     check(gate.current != null)
     gate.stop()
     println("PASS  voice setup and teardown cancellation, deadline and nested callbacks")
+    var reads = 0
+    val read = { reads++; proposal }
+    for (partial in listOf(false, true)) {
+        fun rejected(run: VoiceGate.Run) {
+            if (partial) check(!gate.partial(run, read))
+            else check(gate.finish(run, read) { true } == null)
+            check(reads == 0)
+        }
+        rejected(begin()) // Support has not been established.
+        val unsafe = ready()
+        safe = false
+        rejected(unsafe)
+        safe = true
+        val old = ready()
+        now += 12_000
+        rejected(old)
+        val superseded = ready()
+        val replacement = ready()
+        rejected(superseded)
+        check(gate.current === replacement)
+        gate.stop()
+        rejected(replacement)
+    }
+    val listening = ready()
+    check(gate.partial(listening, read) && reads == 1)
+    check(!gate.partial(listening) { listOf("coffee", "cancel") } && gate.current == null)
+    check(!gate.partial(ready()) { error("bad bundle") } && gate.current == null)
+    check(!gate.partial(ready()) { now += 12_000; proposal } && gate.current == null)
+    check(!gate.partial(ready()) { gate.stop(); proposal } && gate.current == null)
+    check(!gate.partial(ready()) { listOf("st\u200Bop") } && gate.current == null)
+    var staleRelease = false
+    check(gate.finish(ready(), { gate.stop(); proposal }) { staleRelease = true; true } == null)
+    check(!staleRelease)
+    check(gate.finish(ready(), { error("bad bundle") }) { true } == null && gate.current == null)
+    println("PASS  protected, premature, expired and superseded voice payloads remain unread")
     for (cancelFails in listOf(false, true)) for (destroyFails in listOf(false, true)) {
         val cleanup = RecognitionCleanup()
         val calls = mutableListOf<String>()
