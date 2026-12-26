@@ -22,6 +22,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `dba5657` | Both API 36 builds passed 16 session and 20 planner cases, voice assertions, Back and AppFunctions tests and 17 manifest mutations total. Verified signatures and reinstalled both on API 35. Both rejected clipped reviews. Retested ordinary reviews and packing on the default build and denial on the preview. | Microphone access remained denied. |
 | `faccc3c` | Exercised the real Android intent adapter, package focus, Back, result notices and reset of both grants on the default APK. | Offline synthetic requests only. No evidence of an event save or search results. |
 | `b319e94` | Added and passed Stop between clicks, wrong-row guide override, landscape recreation, screen sleep and real handoff deadline checks on API 35. | No credential lock or protected screen was opened. |
+| `a326ca9` | Both builds passed 16 session and 23 planner cases, voice assertions, Back and AppFunctions host checks and the 17 manifest mutations. Required stops constrain both candidate generation and independent validation. | Host tests do not establish visibility after Android layout. |
 
 ## Emulator evidence
 
@@ -50,6 +51,7 @@ All 13 suites passed across the two variants during this iteration. After the co
 ## Phase 1 · Local planning and scoped actions
 
 - [x] Preserve the original packing session. Re-read the owned widget tree after each click, verify exactly one expected change and halt on mismatch.
+- [x] Discard observations interrupted by Stop, protection changes or expiry. Refuse nested approvals before and during a click. Reproduce cancellation inside the initial read with a fake panel and verify no work resumes.
 - [x] Generate a timed plan from one to five ordered stops. Reject duplicate stops, invalid buffers, overnight plans and ambiguous local time changes.
 - [x] Show a single destination, package and outbound fields. Require fresh consent, one exact allowlist grant and a separate approval. Re-resolve the component and installation identity. Never fall back to an implicit chooser.
 - [x] Invalidate lookups interrupted by Stop. Consume approval before rechecking the target to prevent callback replay. Reject unprintable recipient names and invalid installation metadata.

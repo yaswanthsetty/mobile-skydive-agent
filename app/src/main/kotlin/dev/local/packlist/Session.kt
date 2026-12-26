@@ -38,10 +38,10 @@ class Session(private val panel: Panel, private val now: () -> Long) {
 
     private var deadline = 0L
     private var expected = emptyList<Row>()
-    private var dispatching = false
+    private var busy = false
 
     fun start(goal: Goal, consent: Boolean, approvedApps: Set<String>) {
-        if (dispatching || status is Status.Pending || !consent || approvedApps != setOf(DEMO_PACKAGE)) {
+        if (busy || status is Status.Pending || !consent || approvedApps != setOf(DEMO_PACKAGE)) {
             stop("Stopped. Consent and the Dayplan grant are both required.")
             return
         }
@@ -59,7 +59,7 @@ class Session(private val panel: Panel, private val now: () -> Long) {
     }
 
     fun tick(ticket: Status.Pending) {
-        if (dispatching || status !== ticket) return
+        if (busy || status !== ticket) return
         if (now() >= deadline) return stop("Session expired.")
         when (ticket.goal) {
             Goal.PACK -> execute(ticket)
@@ -84,7 +84,7 @@ class Session(private val panel: Panel, private val now: () -> Long) {
     }
 
     fun approveClear(ticket: Status.Pending) {
-        if (!dispatching && status === ticket && ticket.goal == Goal.CLEAR) execute(ticket)
+        if (status === ticket && ticket.goal == Goal.CLEAR) execute(ticket)
     }
 
     private fun plan(goal: Goal) {
@@ -94,39 +94,43 @@ class Session(private val panel: Panel, private val now: () -> Long) {
     }
 
     private fun requireSafe() {
-        check(panel.environment().allowsAgent() && now() < deadline)
+        check(now() < deadline && panel.environment().allowsAgent() && now() < deadline)
     }
 
     private fun inspect(): List<Row> {
         requireSafe()
         val rows = panel.read().toList()
+        // Stop clears the deadline synchronously. Do not publish an observation
+        // after cancellation, a surface change or expiry inside the adapter.
+        requireSafe()
         check(rows.map { it.item } == Item.entries)
         return rows
     }
 
     private fun execute(ticket: Status.Pending) = guarded {
-        // Consume approval before dispatch. Never retry a failed or uncertain click.
+        // Never retry a failed or uncertain click.
         check(inspect() == expected && status === ticket)
         val after = expected.map {
             if (it.item == ticket.item) it.copy(checked = !it.checked) else it
         }
         requireSafe()
-        dispatching = true
-        try {
-            check(status === ticket && panel.click(ticket.item))
-            check(status === ticket && inspect() == after && status === ticket)
-        } finally {
-            dispatching = false
-        }
+        check(status === ticket && panel.click(ticket.item))
+        check(status === ticket && inspect() == after && status === ticket)
         expected = after
         plan(ticket.goal)
     }
 
     private inline fun guarded(block: () -> Unit) {
+        // Adapter callbacks can be synchronous, including during preflight.
+        // Ignore nested work while leaving stop() available at every stage.
+        if (busy) return
+        busy = true
         try {
             block()
         } catch (_: Exception) {
             stop("Stopped. Unsafe or unexpected state. Check the list.")
+        } finally {
+            busy = false
         }
     }
 }

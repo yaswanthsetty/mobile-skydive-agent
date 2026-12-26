@@ -7,13 +7,14 @@ private class Fixture : Panel {
     var rows = Item.entries.map { Row(it, false) }
     var reads = 0
     var clicks = 0
+    var onRead: () -> Unit = {}
     var effect: (Item) -> Boolean = { item ->
         rows = rows.map { if (it.item == item) it.copy(checked = !it.checked) else it }
         true
     }
 
     override fun environment() = env
-    override fun read() = rows.also { reads++ }
+    override fun read() = rows.also { reads++; onRead() }
     override fun click(item: Item): Boolean {
         clicks++
         return effect(item)
@@ -59,6 +60,36 @@ fun main() {
             stopped()
         }
         check(clicks == 0)
+    }
+    test("Stop during initial read cannot resurrect a pending task") {
+        onRead = { session.stop() }
+        start()
+        stopped()
+        check(clicks == 0 && reads == 1)
+    }
+    test("protection or expiry during final read cannot produce verified success") {
+        for (interrupt in listOf<() -> Unit>({ env = env.copy(safePanel = false) },
+            { env = env.copy(protectedWindow = true) }, { time += TIME_LIMIT_MS })) {
+            env = Environment(DEMO_PACKAGE, true, true, false, true)
+            rows = Item.entries.map { Row(it, it != Item.WATER) }
+            reads = 0
+            onRead = { if (reads == 3) interrupt() }
+            start()
+            step()
+            check((session.status as Status.Done).message.startsWith("Stopped"))
+        }
+        check(clicks == 3)
+    }
+    test("preflight read cannot replay an approval") {
+        packed()
+        start(Goal.CLEAR)
+        val first = ticket()
+        onRead = {
+            onRead = {}
+            session.approveClear(first)
+        }
+        session.approveClear(first)
+        check(clicks == 1 && reads == 3 && ticket().item == Item.MAP)
     }
     test("one click per step, confirmed by fresh read-back") {
         start()
