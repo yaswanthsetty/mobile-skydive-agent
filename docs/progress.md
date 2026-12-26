@@ -10,6 +10,23 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | 4 · Integrations | Scoped intents and read-only AppFunctions availability | Caller eligibility and a cooperating provider with verifiable outcomes |
 
 
+## Resume here · 2026-12-26
+
+The last app revision is `b65d37b`. The emulator harness and evidence through `45c3c96` were pushed and checked against private `origin/main`. Rebuild with the [offline instructions](../README.md). The two signed copies from the same build were used on API 36 and API 34. The test runner has its own APK. No app was deployed. Both temporary profiles were stopped. Their scratch directory, disposable identities, signed copies and test artifacts were removed. The SDK images and ignored unsigned APKs remain local.
+
+| Evidence | Scope and result |
+| --- | --- |
+| Host | Both variants passed 21 session and 29 planner tests, voice assertions, Back and AppFunctions checks, and 18 default plus 19 preview manifest mutations. Signed content matched. Four separate Python harness tests passed. |
+| Android 16 | Both variants passed 12 intercepted contracts at `b65d37b`. The 20 protected-surface and control cases, larger text, guide, split screen, Maps return and voice denial ran at the specific revisions below. No claim of a full rerun on the final APK. |
+| Android 14 | On `b65d37b`, both variants passed 20 safety cases, 12 intercepted contracts and split-screen cancellation. Default passed Calendar return. Preview passed Maps return, microphone denial, four synthetic voice returns and the stale-window, packing, guide, sleep, Back and both 60-second expiry regressions. |
+| Actual external effects | Android 14 returned from Calendar and Maps with empty grants. Neither event insertion nor search results were verified. On Android 16, Calendar redirected to Google Play services. The runner withheld input. No sign-in or recipient content inspection. |
+
+**Next acceptance decisions**
+
+1. A separately authorized offline test receiver and test-only sender would allow independent delivery and cancellation checks. Keep production grants unchanged. Compare fields inside the receiver, cancel, and require an unverified status and fresh grants. This cannot satisfy Google Calendar acceptance. For that, obtain a supported account-free Calendar configuration that stays in the foreground, then repeat `calendar-return` on API 36.
+2. Additional fixtures and authorization are needed for real cross-app obscuration and credential lock. Do not substitute synthetic MotionEvent flags or sleep for those results.
+3. Audio tests require an approved offline recognizer, an authorized device and separate microphone permission. Keep provider execution, screen capture and transmission disabled pending a justified task, authorization and independent outcome checks.
+
 ## Verified milestones
 
 | Commit | Evidence | Limits |
@@ -50,6 +67,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `eae8678` | Both API 36 builds passed the extended split-screen test for an existing approval and a new run. Default repeated all 20 safety cases. | Synthetic local budget approval, one device profile. |
 | `5fb28f2` | Both builds passed 21 session and 29 planner cases, the extended voice tests, Back and AppFunctions checks, 37 manifest mutations and signed content comparisons. Preview passed Android 16 denial, synthetic voice results and privacy checks. | No live microphone, service or audio. |
 | `b65d37b` | Both builds passed 21 session and 29 planner cases, voice and platform assertions, 37 manifest mutations and signed comparisons. Both API 36 variants passed 12 intercepted handoffs. Default repeated `handoff`, preview repeated `split` and `voice-results`. | New warning and two-stop draft verified at the sender only. |
+| `45c3c96` | Four Python checks passed. API 34 accepted current-window input and refused stale input. Preview repeated packing, guide, sleep and real Maps return. The two 62-second waits cleared checklist approval and Maps authority. | The harness checks focus immediately before input. It cannot exclude a focus change inside Android dispatch. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
