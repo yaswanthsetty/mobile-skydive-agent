@@ -10,6 +10,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `72fbc68` | 13 more JVM cases for planning, exact grants, dispatch, stale state, expiry, recipient changes and ambiguous returns. | Fake clock and gateway. |
 | `bb262dd` | 26 JVM cases. Android UI and adapters compiled. Inspected launcher, both activities, DEX and three package declarations. | No Maps search or Calendar save tested. |
 | `d40950e` | 29 JVM cases. Added guide read-back, timeout, protection, stale events and no-click checks. Built and inspected APK. | Actual rendering untested. |
+| `a306778` | 29 JVM cases plus voice command and lifecycle assertions. Built default and separate microphone preview. | No speech, audio or service was accessed. |
 
 ## Phase 1 · Local planning and scoped actions
 
@@ -26,13 +27,14 @@ No phase has passed device acceptance. The report is a source of product goals. 
 - [x] Observe only a consented owned panel. Bound observation time, discard duplicates and stale events, clear transient state on Stop or surface loss. Guide checks current row state on manual events and every 300 ms. No recording or screen stream.
 - [x] Exercise interruption and command validation with synthetic input. No command can approve an action. The optional voice build checks for installed on-device US English and separate OS and session grants.
 - [ ] Establish trust in the device recognition service, verify its offline operation, permission denial, microphone teardown and interruption on an authorized test device.
-- [ ] Assess whether a supported task actually needs visual fallback. Before any stream, require separate capture consent, least scope, revocation, foreground disclosure, bounded queues and no frames after Stop. No approval for a backend, transmission or external account.
+- [x] Evaluate need for visual fallback. Owned widgets are directly observable. Map results and calendar saves belong to the destination app. A screenshot is unnecessary for the current local tasks and would expand exposure without providing trusted verification.
+- [ ] For a future task with a demonstrated visual gap, require separate capture consent, least scope, revocation, foreground disclosure, bounded queues and no frames after Stop. No approval for a backend, transmission or external account.
 
 ## Phase 3 · Guide and hardening
 
 - [x] Implement a highlight in an owned view without synthesizing clicks. Advance only on matching user changes. Exit on ambiguity or override.
 - [ ] Verify actual overlay placement, removal, touch routing and Stop visibility on a device.
-- [ ] Audit the packaged permission and visibility surface on every build. Verify failure cases as well as success. Any cross-app overlay needs a separate policy and consent review.
+- [x] Audit packaged permissions, components and visibility on every full build. Mutate the in-memory manifest dump to check rejection of extra permissions, substituted packages, changed export status, backups and providers. The voice build also rejects permission substitution.
 
 ## Phase 4 · Optional integrations
 

@@ -26,7 +26,7 @@ Use PowerShell 7 on Windows. Point the variables below to **existing** tool dire
 | `KOTLIN_HOME` | Kotlin 1.9.24, Android Studio's `plugins\Kotlin\kotlinc` directory containing `lib\kotlin-compiler.jar` and `lib\kotlin-stdlib.jar` |
 | `ANDROID_HOME` for packaging | Android SDK with platform 35 and Build Tools 35.0.1 (AAPT2, D8 and zipalign) |
 
-From the project root, run the commands below. The script also accepts `-Jdk`, `-Kotlin`, `-Sdk` and `-BuildTools` overrides. Use absolute paths.
+From the project root, run the commands below. The script accepts `-Jdk`, `-Kotlin`, `-Sdk` and `-BuildTools` overrides. Use absolute paths. The default is `-CompileSdk 35`. Use `-CompileSdk 36 -BuildTools 36.0.0` only when both are already present. Missing packages stop the build.
 
 ```powershell
 .\build.ps1 -TestOnly

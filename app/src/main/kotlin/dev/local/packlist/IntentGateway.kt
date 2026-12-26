@@ -51,7 +51,29 @@ class IntentGateway(
 
     override fun launch(request: Request, target: HandlerId) {
         check(target.pkg == request.app.pkg)
-        val message = intent(request).setComponent(ComponentName(target.pkg, target.activity))
+        val destination = ComponentName(target.pkg, target.activity)
+        val message = intent(request).setComponent(destination)
+        // Read back the actual Android object at the last boundary before dispatch.
+        check(message.component == destination && message.`package` == request.app.pkg &&
+            message.flags == 0 && message.clipData == null && message.selector == null &&
+            message.categories == null && message.type == null)
+        when (request) {
+            is Request.Search -> {
+                check(message.action == Intent.ACTION_VIEW && message.extras == null)
+                check(message.dataString == "geo:0,0?q=" + Uri.encode(request.task.search))
+            }
+            is Request.Draft -> {
+                check(message.action == Intent.ACTION_INSERT && message.data == CalendarContract.Events.CONTENT_URI)
+                check(message.extras?.keySet() == setOf(CalendarContract.Events.TITLE,
+                    CalendarContract.Events.DESCRIPTION, CalendarContract.EXTRA_EVENT_BEGIN_TIME,
+                    CalendarContract.EXTRA_EVENT_END_TIME))
+                check(message.getStringExtra(CalendarContract.Events.TITLE) == request.title)
+                check(message.getStringExtra(CalendarContract.Events.DESCRIPTION) == request.description)
+                check(message.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, -1) == request.begin.toEpochMilli())
+                check(message.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, -1) == request.end.toEpochMilli())
+            }
+        }
+        check(environment().allowsAgent())
         open(message, request.app)
     }
 }

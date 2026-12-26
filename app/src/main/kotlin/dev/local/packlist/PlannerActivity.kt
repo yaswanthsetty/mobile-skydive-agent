@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
@@ -152,12 +153,14 @@ class PlannerActivity : GuardedActivity() {
 
     private fun summary(request: Request): String = when (request) {
         is Request.Search -> "Search query\n" + request.task.search +
+            "\n\nView  geo:0,0?q=" + Uri.encode(request.task.search) +
             "\n\nNo coordinates sent. Maps may use its own location or search history."
         is Request.Draft -> {
             val fmt = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm XXX", Locale.ENGLISH)
             val from = request.begin.atZone(request.zone).format(fmt)
             val until = request.end.atZone(request.zone).format(fmt)
-            "Title\n" + request.title + "\n\nStart  " + from + "\nEnd    " + until +
+            "Insert  content://com.android.calendar/events\n\nTitle\n" + request.title +
+                "\n\nStart  " + from + "\nEnd    " + until +
                 "\n" + request.zone.id + "\n\nDescription\n" + request.description +
                 "\n\nCheck the times and choose whether to save in Calendar. Saved events may sync."
         }
@@ -168,7 +171,8 @@ class PlannerActivity : GuardedActivity() {
         reviewing = request
         val app = request.app
         head(app.title)
-        note(app.pkg)
+        val recipient = label(app.pkg, 15)
+        page.addView(recipient)
         val details = label(summary(request), 16)
         page.addView(details)
         note("Dayplan checks this app only and sends the fields above once if you approve. " +
@@ -190,6 +194,8 @@ class PlannerActivity : GuardedActivity() {
             }
             consent.isEnabled = false
             allow.isEnabled = false
+            val component = app.pkg + "\n" + ticket.target.activity
+            recipient.text = component
             status.text = "Ready for approval · Touch elsewhere to stop"
             scroll.scrollTo(0, 0)
             approve.text = "Open " + app.title + " once"
@@ -200,6 +206,7 @@ class PlannerActivity : GuardedActivity() {
                     approve.isEnabled = true
                     approve.setOnClickListener {
                         val same = reviewing === request && consent.isChecked && allow.isChecked &&
+                            recipient.isShown && recipient.text.toString() == component &&
                             details.isShown && details.text.toString() == summary(request)
                         if (same && handoff.approve(ticket, request)) {
                             home("Control passed to " + app.title + ". Outcome unverified.")

@@ -34,12 +34,14 @@ Model support confers no Android privileges. No vendor integration was enabled. 
 
 These checks rely on the Android service implementation. They cannot independently prove that the service honors its contract or that a microphone actually stops on every device. No device test or recording has occurred. Keep the default build for unvalidated environments.
 
+Review the [Play disclosure and consent guidance](https://support.google.com/googleplay/android-developer/answer/11150561) before distribution. The preview explains microphone processing in-context, places the OS permission request behind a button, and requires separate per-run consent. A release would still need verified service behavior, appropriate privacy disclosures and a separate distribution review.
+
 ## Later phases
 
 1. **Finish Phase 1 validation.** Run the manual checks below when device work is authorized. Add tests for any additional known panel before expanding the allowlist. Keep the planner limited to typed actions whose effects can be verified.
 2. **Investigate optional visual and audio input.** Measure actual gaps in the UI tree first. Consider a separately consented, minimized visual sample only on approved nonsensitive surfaces. Treat screen content and model proposals as untrusted. Reject any ambiguous proposal. Reassess streaming only after measuring privacy, latency and resource costs.
 3. **Explore guidance.** Start with annotations in the owned activity. Preserve Stop, override, timeouts and per-action confirmation in every mode. Reassess any cross-app feature against Android and Play rules before implementation.
-4. **Evaluate local models and explicit integrations.** Prefer app-provided, scoped actions. Android's [AppFunctions overview](https://developer.android.com/ai/appfunctions) describes experimental support on Android 16+ and permission requirements for callers. Check availability and authorization before considering that path.
+4. **Evaluate local models and explicit integrations.** Prefer app-provided, scoped actions. Android's [AppFunctions overview](https://developer.android.com/ai/appfunctions) describes experimental support on Android 16+. The [API 36 permission reference](https://developer.android.com/reference/android/Manifest.permission#EXECUTE_APP_FUNCTIONS) documents runtime allowlist enforcement. No caller eligibility or cooperating provider has been established here. Dayplan does not request this permission.
 
 ## Device checks still pending
 
