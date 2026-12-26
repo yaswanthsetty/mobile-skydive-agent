@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.local.dayplan.sender" android:versionCode="1" android:versionName="fixture">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="36" />
+    <uses-permission android:name="dev.local.dayplan.receiver.permission.DRAFT" />
+    <queries><package android:name="dev.local.dayplan.receiver" /></queries>
+    <application android:label="Dayplan test sender" android:testOnly="true"
+        android:allowBackup="false" android:usesCleartextTraffic="false"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name="dev.local.packlist.MainActivity" android:exported="false" />
+        <activity android:name="dev.local.packlist.PlannerActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

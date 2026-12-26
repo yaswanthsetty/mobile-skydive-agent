@@ -57,7 +57,7 @@ After building both variants, `.\tools\sign-emulator.ps1` uses the installed JDK
 
 [Emulator checks](tools/emulator-check.py) use Python 3 and existing SDK Platform Tools on Windows. Use only a disposable, account-free emulator with synthetic data, airplane mode on, Wi-Fi off and microphone permission withheld. Install the selected signed test copy separately. The runner checks the console path, emulator property, connectivity settings and package before force-stopping and reopening Dayplan. Set `$serial` to the test emulator serial and `$profile` to its expected absolute data directory.
 
-Run `python tools/test-emulator-check.py` for four host-only tests of focus parsing, stale coordinates, tap guards and diagnostics. The emulator runner checks the observed window token before each tap and at each gesture batch. It withholds input on a changed window and uses a separate package check before Back in the destination. The focus check and Android input dispatch are separate operations. A race remains possible, so use only disposable account-free profiles. The `stale-window` emulator suite checks that the planner’s tap is rejected after opening the packing activity, then confirms the current window accepts a manual change.
+Run `python tools/test-emulator-check.py` for host-only tests of focus parsing, stale coordinates, tap guards and diagnostics. The emulator runner checks the observed window token before each tap and at each gesture batch. It withholds input on a changed window and uses a separate package check before Back in the destination. The focus check and Android input dispatch are separate operations. A race remains possible, so use only disposable account-free profiles. The `stale-window` emulator suite checks that the planner’s tap is rejected after opening the packing activity, then confirms the current window accepts a manual change.
 
 ```powershell
 python .\tools\emulator-check.py --serial $serial --profile "$profile" packing
@@ -100,6 +100,23 @@ Use `split` with the same test runner to open only the two Dayplan activities in
 For an isolated handoff check, run the same command with `contracts` instead of `safety`. This requires Google Calendar and Maps handlers on the emulator for package resolution. An Android [ActivityMonitor](https://developer.android.com/reference/android/app/Instrumentation.ActivityMonitor) intercepts every outgoing launch during each fixture and returns a synthetic result. Tests compare the outgoing Android object to the displayed receiver and fields, check the status on return and require fresh grants. No event is saved and no Maps lookup runs. Seven fixtures exercise synthetic returns, including a 105-minute Coffee and Study draft with a 15-minute gap. Five refusal fixtures test a one-line draft, clipped payload, altered approval label, sensitive recipient and a window made secure at approval. The refusal fixtures require zero dispatches.
 
 On the preview, `voice-results` intercepts four private activity launches. It supplies synthetic canceled, duplicate, out-of-range and valid stop IDs. The valid case may create an editable suggestion only. No speech service runs. The separate `voice` suite tests the Android permission denial path.
+
+### Isolated cross-app delivery
+
+The [two test-only APKs](app/src/fixture/) exercise a real Android activity launch and cancellation on a disposable, account-free offline emulator. No live Calendar, Maps or account is involved. Build both ordinary APKs and run the disposable signing step first. With the same JDK, Kotlin and SDK variables set, run the following from the project root.
+
+```powershell
+.\tools\build-fixtures.ps1
+python tools/test-emulator-check.py
+```
+
+The build runs isolated sender and receiver tests, signs with the disposable key and checks the compiled manifests. It installs nothing. On an authorized temporary emulator only, install `build/emulator-check/fixture-receiver.apk` first and then `fixture-sender.apk` using the test-only install option `-t`. Never grant additional permissions. The sender and receiver use separate package IDs from Dayplan and from each other. Run the following with the same verified serial and profile as above.
+
+```powershell
+python tools/emulator-check.py --serial $serial --profile "$profile" --account-free fixture
+```
+
+The runner matches installed APK hashes against the local copies before testing. The receiver accepts only Coffee at 09:00 on 15 January 2035, optionally followed by Study at 09:45 in the emulator’s time zone. It independently checks the delivered fields and displays the two epoch times for comparison with the sender preview. Cancel returns no data. The shared sender labels the save unverified. There is no event storage or Calendar access. See [test boundaries](docs/scope.md#isolated-delivery-test).
 
 ## Optional voice preview
 

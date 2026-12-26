@@ -12,7 +12,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-26
 
-The last app revision is `b65d37b`. The emulator harness and evidence through `45c3c96` were pushed and checked against private `origin/main`. Rebuild with the [offline instructions](../README.md). The two signed copies from the same build were used on API 36 and API 34. The test runner has its own APK. No app was deployed. Both temporary profiles were stopped. Their scratch directory, disposable identities, signed copies and test artifacts were removed. The SDK images and ignored unsigned APKs remain local.
+The prior app revision was `b65d37b`. The emulator harness and evidence through `45c3c96` were pushed and checked against private `origin/main`. Rebuild with the [offline instructions](../README.md). The two signed copies from the same build were used on API 36 and API 34. The test runner has its own APK. No app was deployed. Both temporary profiles were stopped. Their scratch directory, disposable identities, signed copies and test artifacts were removed. The SDK images and ignored unsigned APKs remain local.
 
 | Evidence | Scope and result |
 | --- | --- |
@@ -23,7 +23,7 @@ The last app revision is `b65d37b`. The emulator harness and evidence through `4
 
 **Next acceptance decisions**
 
-1. A separately authorized offline test receiver and test-only sender would allow independent delivery and cancellation checks. Keep production grants unchanged. Compare fields inside the receiver, cancel, and require an unverified status and fresh grants. This cannot satisfy Google Calendar acceptance. For that, obtain a supported account-free Calendar configuration that stays in the foreground, then repeat `calendar-return` on API 36.
+1. The approved isolated receiver now verifies delivery and cancellation on Android 16. For real Google Calendar acceptance, obtain a supported account-free configuration that stays in the foreground, then repeat `calendar-return` on API 36. Do not sign in or interact with a redirected window.
 2. Additional fixtures and authorization are needed for real cross-app obscuration and credential lock. Do not substitute synthetic MotionEvent flags or sleep for those results.
 3. Audio tests require an approved offline recognizer, an authorized device and separate microphone permission. Keep provider execution, screen capture and transmission disabled pending a justified task, authorization and independent outcome checks.
 
@@ -68,11 +68,16 @@ The last app revision is `b65d37b`. The emulator harness and evidence through `4
 | `5fb28f2` | Both builds passed 21 session and 29 planner cases, the extended voice tests, Back and AppFunctions checks, 37 manifest mutations and signed content comparisons. Preview passed Android 16 denial, synthetic voice results and privacy checks. | No live microphone, service or audio. |
 | `b65d37b` | Both builds passed 21 session and 29 planner cases, voice and platform assertions, 37 manifest mutations and signed comparisons. Both API 36 variants passed 12 intercepted handoffs. Default repeated `handoff`, preview repeated `split` and `voice-results`. | New warning and two-stop draft verified at the sender only. |
 | `45c3c96` | Four Python checks passed. API 34 accepted current-window input and refused stale input. Preview repeated packing, guide, sleep and real Maps return. The two 62-second waits cleared checklist approval and Maps authority. | The harness checks focus immediately before input. It cannot exclude a focus change inside Android dispatch. |
+| `de07834` | Production policy separation. Both builds passed 21 session and 30 planner cases, voice and platform checks, signed content comparison and 37 negative manifest checks. Both passed 12 intercepted handoffs on API 36. Preview also passed four voice results with the isolated pair installed. | Three ordinary destinations unchanged. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
 
 ### Android 16 · API 36
+
+**Isolated receiver.** A fresh offline revision 7 profile ran two test-only APKs with separate application IDs. The host receiver accepted two templates and refused 36 field mutations. Sender tests rejected other stops, times, gaps and search. Six Python host tests passed. The first build caught a manifest parser mismatch with the SDK namespace. After correcting it both signed APKs passed the package checks.
+
+The `fixture` suite checked refusal without grants and cancellation before dispatch. It then delivered one 30-minute Coffee draft and one 105-minute Coffee and Study draft across the app boundary. The runner compared the sender’s disclosure with an independently validated title, schedule and epoch times in the receiver. Both returned canceled with an unverified notice and blank grants. A third stop was refused. No actual calendar was queried or modified.
 
 The official Google APIs x86_64 revision 7 image matched the size and checksum in Google's SDK index. The installed emulator 36.1.9 used a temporary account-free profile, 1080×2400 at 420 dpi, with network restrictions for both virtual interfaces, airplane mode enabled, guest Wi-Fi and mobile data off, and no host microphone. The separate local instrumentation APK was approved afterward for this temporary emulator.
 
@@ -167,6 +172,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [x] Build the exact Android message before the final gate. Discard it on Stop, expired authority, a changed clock, protection, a missing review or an exception. Three host cases inject changes during staging and the final visibility check. The operation is neither cached nor retried.
 - [x] Do not infer a saved event or successful search from launch. Recognize only a matching calendar result shape as an app report. Never retry or perform a follow-up based on it.
 - [x] Compare the actual Android outbound objects with the preview and inject synthetic results without opening an external activity. Assert one dispatch, no follow-up and fresh grants in both variants.
+- [x] Deliver two exact synthetic drafts to an independently compiled signature-protected test receiver. Compare its field read-back with the sender preview, cancel, require an unverified notice and fresh grants, and reject a non-template request.
 - [x] Disclose sign-in, synchronization and retry risks on the draft itself. Independently check the two-stop Android draft title, both schedule lines, the 15-minute gap, the 105-minute duration and the unverified nature of an insertion report.
 - [x] Consume a result code before reading its payload, isolate voice suggestions from external receipts, reject stale codes after Stop or recreation and fail closed on exhaustion. Reject Calendar IDs beyond the signed 64-bit range.
 - [x] Exercise local execution, Stop, override, expiry and handoff cancellation on the existing API 35 image with synthetic data.

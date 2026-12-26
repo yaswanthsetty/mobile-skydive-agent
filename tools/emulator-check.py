@@ -1,15 +1,16 @@
 """Black-box checks for a disposable offline Android emulator. No installation or grants."""
 import argparse
+import hashlib
 import os
 import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+from datetime import datetime
 from pathlib import Path
 
-PKG = "dev.local.packlist"
-LAUNCHER = ("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "
-            "-n dev.local.packlist/.PlannerActivity")
+SENDER = "dev.local.dayplan.sender"
+RECEIVER = "dev.local.dayplan.receiver"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--serial", required=True)
 parser.add_argument("--profile", required=True, type=Path, help="Expected isolated emulator data path")
@@ -17,10 +18,15 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "privacy", "clipped", "maps-return", "calendar-return",
                                       "review-timeout", "interrupt", "sleep", "required",
                                       "clipped-plan", "back-gesture", "outline", "safety", "contracts",
-                                      "voice-results", "large-text", "split", "stale-window"])
+                                      "voice-results", "large-text", "split", "stale-window", "fixture"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
+if args.suite == "fixture" and not args.account_free:
+    parser.error("Synthetic cross-app testing requires the isolated --account-free fixture")
+PKG = SENDER if args.suite == "fixture" else "dev.local.packlist"
+LAUNCHER = ("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "
+            f"-n {PKG}/dev.local.packlist.PlannerActivity")
 if args.suite.endswith("-return") and not args.account_free:
     parser.error("Return tests open the named app. Confirm an isolated fixture with --account-free")
 if args.suite == "outline" and not args.account_free:
@@ -58,6 +64,14 @@ def check_target():
     require("Package [" + PKG + "]" in package, "Dayplan installation not found")
     require("android.permission.RECORD_AUDIO: granted=true" not in package,
             "Refusing to run with microphone access")
+    if PKG == SENDER:
+        for role, name in (("sender", SENDER), ("receiver", RECEIVER)):
+            local = Path(__file__).resolve().parents[1] / "build" / "emulator-check" / f"fixture-{role}.apk"
+            remote = re.fullmatch(r"package:(/data/app/[A-Za-z0-9_./=~+-]+/base\.apk)", shell("pm path " + name))
+            require(remote is not None, "Missing isolated APK")
+            installed = shell("sha256sum " + remote.group(1)).split()[0]
+            require(installed == hashlib.sha256(local.read_bytes()).hexdigest(), "Unexpected installed fixture")
+            require("TEST_ONLY" in shell("dumpsys package " + name + " | grep pkgFlags="), "Not test-only")
 
 
 def launch():
@@ -113,21 +127,23 @@ def focused_window(focus, packages):
     return matches[0][0]
 
 
-def read():
+def read(*, receiver=False):
     global observed_window
     observed_window = None
     nodes.clear()
+    require(not receiver or PKG == SENDER, "Receiver checks require the isolated sender")
+    target = RECEIVER if receiver else PKG
     # No screenshots or saved UI dumps. Ignore unrelated windows.
     for _ in range(8):
         focus = shell("dumpsys window | grep mCurrentFocus")
         if 'mCurrentFocus=null' in focus:
             time.sleep(.35)
             continue
-        window = focused_window(focus, (PKG,))
+        window = focused_window(focus, (target,))
         tree = run("exec-out", "uiautomator", "dump", "/dev/tty")
         if "<hierarchy" in tree and "</hierarchy>" in tree:
             root = ET.fromstring(tree[tree.index("<hierarchy"):tree.index("</hierarchy>")+12])
-            nodes[:] = [n.attrib for n in root.iter("node") if n.get("package") == PKG and n.get("text")]
+            nodes[:] = [n.attrib for n in root.iter("node") if n.get("package") == target and n.get("text")]
             if nodes:
                 observed_window = window
                 return
@@ -179,6 +195,71 @@ def stale_window():
     press("Map")
     idle("010")
     print("PASS stale tap withheld and current window accepted input")
+
+
+def expected_delivery(preview, two):
+    # Parse what was actually shown. Compare it with the receiver's independent
+    # validated read-back, including milliseconds after local offset conversion.
+    title = "Coffee → Study" if two else "Coffee"
+    schedule = "09:00–09:30  Coffee" + ("\n09:45–10:45  Study" if two else "")
+    times = re.search(r"\nStart  ([^\n]+)\nEnd    ([^\n]+)\n", preview)
+    require(times and f"Title\n{title}\n\n" in preview and f"Description\n{schedule}\n\n" in preview,
+            "Incomplete template disclosure")
+    start, end = [datetime.strptime(value, "%Y-%m-%d %H:%M %z") for value in times.groups()]
+    require(start.strftime("%Y-%m-%d %H:%M") == "2035-01-15 09:00" and
+            (end - start).total_seconds() == (6300 if two else 1800), "Incorrect preview interval")
+    return (f"Test receiver · Fields verified\nNothing saved.\n\n{title}\n{schedule}\n"
+            f"{int(start.timestamp()) * 1000} to {int(end.timestamp()) * 1000} ms")
+
+
+def fixture():
+    consent, grant = "I consent to this one handoff", "Allow only Test receiver for this run"
+    check, approval = "Check app and review", "Open Test receiver once"
+
+    def review():
+        press("Review app options")
+        require(not matches("Find ") and not matches("Google ") and not matches("Samsung "),
+                "Ordinary destination present in isolated build")
+        press("Test receiver")
+        for label in (consent, grant):
+            require(find(label)["checked"] == "false", "Grant survived")
+        require(not matches(approval), "Approval survived")
+
+    find("Dayplan test")
+    press("Coffee ·")
+    review()
+    press(check)
+    find("Both grants are required.")
+    press(consent, grant, check, delay=1)
+    find(approval)
+    press("Stop")
+    find("Stopped. No action pending.")
+    print("PASS no grants refused, Stop before isolated dispatch")
+    for two in (False, True):
+        if two:
+            press("Study ·")
+        review()
+        press(consent, grant, check, delay=1)
+        find(RECEIVER + "\n" + RECEIVER + ".DraftActivity")
+        expected = expected_delivery(find("Insert  content://com.android.calendar/events")["text"], two)
+        check_target()
+        shell(tap(approval))
+        time.sleep(1.5)
+        read(receiver=True)
+        require(len(matches("Test receiver · Fields verified")) == 1 and
+                any(n["text"] == expected for n in nodes), "Receiver did not match preview")
+        shell(tap("Cancel draft"))
+        time.sleep(1)
+        read()
+        find("Save unverified. Check Calendar before trying again.")
+        review()
+        press("Stop")
+        print("PASS", 2 if two else 1, "stop delivery, receiver read-back, cancellation and fresh grants")
+    press("Walk ·")
+    review()
+    press(consent, grant, check)
+    find("Stopped. App unavailable")
+    print("PASS unsupported fixture data refused")
 
 
 def packed(expected):
@@ -695,4 +776,5 @@ if __name__ == "__main__":
      "maps-return": maps_return, "calendar-return": calendar_return,
      "review-timeout": review_timeout, "interrupt": interrupt, "sleep": sleep_interrupt,
      "required": required_stops, "clipped-plan": clipped_plan, "back-gesture": back_gesture,
-     "outline": outline, "large-text": large_text, "stale-window": stale_window}[args.suite]()
+     "outline": outline, "large-text": large_text, "stale-window": stale_window,
+     "fixture": fixture}[args.suite]()

@@ -54,6 +54,23 @@ class WindowChecks(unittest.TestCase):
                 find("Stop")
             self.assertNotIn("unrelated", str(error.exception))
 
+    def test_ordinary_runner_cannot_read_receiver(self):
+        read = self.api["read"]
+        with patch.dict(read.__globals__, shell=lambda _: self.fail("unexpected device access")):
+            with self.assertRaises(RuntimeError):
+                read(receiver=True)
+
+    def test_receiver_comparison_converts_offset_and_rejects_changed_preview(self):
+        expected = self.api["expected_delivery"]
+        preview = ("Insert  content://com.android.calendar/events\n\nTitle\nCoffee\n\n"
+                   "Start  2035-01-15 09:00 +05:30\nEnd    2035-01-15 09:30 +05:30\n"
+                   "Asia/Kolkata\n\nDescription\n09:00–09:30  Coffee\n\nCheck times before saving.")
+        self.assertIn("2052444600000 to 2052446400000 ms", expected(preview, False))
+        for invalid in (preview.replace("Coffee", "Study"), preview.replace("09:30 +", "09:45 +"),
+                        preview.replace("09:00–", "09:01–"), preview.replace("2035", "2034")):
+            with self.assertRaises(RuntimeError):
+                expected(invalid, False)
+
 
 if __name__ == "__main__":
     unittest.main()
