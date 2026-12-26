@@ -17,7 +17,7 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "privacy", "clipped", "maps-return", "calendar-return",
                                       "review-timeout", "interrupt", "sleep", "required",
                                       "clipped-plan", "back-gesture", "outline", "safety", "contracts",
-                                      "voice-results", "large-text", "split"])
+                                      "voice-results", "large-text", "split", "stale-window"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -92,21 +92,44 @@ def instrumentation():
 
 
 nodes = []
+observed_window = None
+
+
+def guarded_input(command, window=None):
+    # Use the observed window token as well as its package. Check inside
+    # the guest for each tap, including the middle of a sequence. Motion
+    # batches belonging to one gesture share a check at the start of the batch.
+    expected = observed_window if window is None else window
+    require(expected and re.fullmatch(r"Window\{[a-fA-F0-9]+ u\d+ [a-zA-Z0-9_.$]+/[a-zA-Z0-9_.$]+\}",
+                                      expected), "Missing or ambiguous window identity")
+    return ("dumpsys window | grep mCurrentFocus | grep -Fq '" + expected +
+            "' || exit 1; " + command + " || exit 1")
+
+
+def focused_window(focus, packages):
+    require(focus.count("mCurrentFocus=") == 1, "Ambiguous focus report")
+    matches = re.findall(r"mCurrentFocus=(Window\{[a-fA-F0-9]+ u\d+ ([a-zA-Z0-9_.$]+)/[a-zA-Z0-9_.$]+\})", focus)
+    require(len(matches) == 1 and matches[0][1] in packages, "Unexpected focused window")
+    return matches[0][0]
 
 
 def read():
+    global observed_window
+    observed_window = None
+    nodes.clear()
     # No screenshots or saved UI dumps. Ignore unrelated windows.
     for _ in range(8):
         focus = shell("dumpsys window | grep mCurrentFocus")
         if 'mCurrentFocus=null' in focus:
             time.sleep(.35)
             continue
-        require(re.search(r"\s" + re.escape(PKG) + "/", focus), "Dayplan is not the focused activity")
+        window = focused_window(focus, (PKG,))
         tree = run("exec-out", "uiautomator", "dump", "/dev/tty")
         if "<hierarchy" in tree and "</hierarchy>" in tree:
             root = ET.fromstring(tree[tree.index("<hierarchy"):tree.index("</hierarchy>")+12])
             nodes[:] = [n.attrib for n in root.iter("node") if n.get("package") == PKG and n.get("text")]
             if nodes:
+                observed_window = window
                 return
         time.sleep(.4)
     raise RuntimeError("No Dayplan UI tree")
@@ -119,8 +142,7 @@ def matches(text):
 def find(text):
     found = [n for n in nodes if n["text"] == text] or matches(text)
     if len(found) != 1:
-        labels = [n["text"][:38] for n in nodes]
-        raise RuntimeError(f"Expected one {text!r} in {labels}")
+        raise RuntimeError(f"Expected one {text!r}, found {len(found)}")
     return found[0]
 
 
@@ -129,7 +151,7 @@ def tap(text):
     require(n["enabled"] == "true" and n["clickable"] == "true", "Disabled control " + text)
     left, top, right, bottom = map(int, re.findall(r"\d+", n["bounds"]))
     require(bottom-top >= 60 and right > left, "Clipped target " + text)
-    return f"input tap {(left+right)//2} {(top+bottom)//2}"
+    return guarded_input(f"input tap {(left+right)//2} {(top+bottom)//2}")
 
 
 def press(*labels, delay=.4):
@@ -138,6 +160,25 @@ def press(*labels, delay=.4):
     shell(cmd)
     time.sleep(delay)
     read()
+
+
+def stale_window():
+    # A coordinate observed on the planner is invalid in the packing activity,
+    # even though both windows belong to the same application.
+    original = observed_window
+    old_tap = tap("Coffee ·")
+    press("Open local packing")
+    require(original != observed_window, "Expected a different Dayplan window")
+    idle("000")
+    result = subprocess.run([adb, "-s", args.serial, "shell", old_tap + "; echo sent"],
+                            capture_output=True, timeout=25)
+    require(result.returncode == 1 and not result.stdout.strip() and not result.stderr.strip(),
+            "Old window input was not cleanly rejected")
+    read()
+    idle("000")
+    press("Map")
+    idle("010")
+    print("PASS stale tap withheld and current window accepted input")
 
 
 def packed(expected):
@@ -163,14 +204,14 @@ def packing():
     press("Allow only", "Pack missing")
     idle("000")
     print("PASS missing consent, missing app grant and reset")
-    for interrupt in (tap("Stop"), tap("Water"), "input keyevent BACK"):
+    for interrupt in (tap("Stop"), tap("Water"), guarded_input("input keyevent BACK")):
         cmd = "; ".join([tap("I consent"), tap("Allow only"), tap("Pack missing"), "sleep 0.2", interrupt])
         shell(cmd)
         time.sleep(2)
         read()
         idle("000")
         find("Stopped")
-        print("PASS interruption and no delayed click", interrupt)
+        print("PASS interruption and no delayed click")
     press("Map", "I consent", "Allow only", "Pack missing", delay=4)
     idle("111")
     find("Verified. All packed.")
@@ -198,7 +239,7 @@ def guide():
     find("Verified. All packed.")
     print("PASS guide skips checked items and follows manual updates")
     press("I consent", "Allow only", "Review and clear", delay=1)
-    shell("input keyevent HOME")
+    shell(guarded_input("input keyevent HOME"))
     time.sleep(1)
     shell(LAUNCHER + " -f 0x10200000")
     read()
@@ -318,7 +359,7 @@ def interrupt():
 def sleep_interrupt():
     press("Open local packing")
     cmd = "; ".join([tap("I consent"), tap("Allow only"), tap("Pack missing"),
-                     "sleep 0.25", "input keyevent KEYCODE_SLEEP"])
+                     "sleep 0.25", guarded_input("input keyevent KEYCODE_SLEEP")])
     try:
         shell(cmd)
         time.sleep(3)
@@ -338,7 +379,7 @@ def back_gesture():
     require(shell("settings get secure navigation_mode") == "2", "Require gesture navigation")
     require("1080x2400" in shell("wm size"), "Expected portrait fixture")
     press("Open local packing")
-    shell("input swipe 1 920 720 920 360")
+    shell(guarded_input("input swipe 1 920 720 920 360"))
     time.sleep(.8)
     read()
     find("Build an outing")
@@ -349,13 +390,15 @@ def back_gesture():
     press("I consent", "Allow only")
     # Before lookup a normal touch does not cancel. Check the screen while
     # dragging inwards from the edge, then reverse direction without committing.
-    shell("input motionevent DOWN 1 920")
+    gesture_window = observed_window
+    shell(guarded_input("input motionevent DOWN 1 920", gesture_window))
     try:
-        shell("input motionevent MOVE 85 920; input motionevent MOVE 180 920")
+        shell(guarded_input("input motionevent MOVE 85 920; input motionevent MOVE 180 920"))
         read()
         find("Stopped. No action pending.")
     finally:
-        shell("input motionevent MOVE 45 920; input motionevent MOVE 1 920; input motionevent UP 1 920")
+        shell(guarded_input("input motionevent MOVE 45 920; input motionevent MOVE 1 920; input motionevent UP 1 920",
+                            gesture_window))
     time.sleep(.7)
     read()
     find("Stopped. No action pending.")
@@ -541,7 +584,7 @@ def scroll_to(label):
             bounds = list(map(int, re.findall(r"\d+", find(label)["bounds"])))
             if bounds[3] - bounds[1] >= 105:
                 return
-        shell("input swipe 540 900 540 570 450")
+        shell(guarded_input("input swipe 540 900 540 570 450"))
         time.sleep(.6)
         read()
     raise RuntimeError("Could not reach " + label)
@@ -577,7 +620,7 @@ def clipped_plan():
     find("Use shorter plan")
     press("Use shorter plan")
     find("Update unverified. Check your plan.")
-    shell("input swipe 540 900 540 690 450")
+    shell(guarded_input("input swipe 540 900 540 690 450"))
     time.sleep(.6)
     read()
     require(any("Coffee" in n["text"] and "Walk" in n["text"] and "Study" not in n["text"]
@@ -612,7 +655,7 @@ def voice():
     shell(tap("Request microphone permission"))
     time.sleep(1)
     focus = shell("dumpsys window | grep mCurrentFocus")
-    require("permissioncontroller/" in focus, "Expected a system permission dialog")
+    controller = focused_window(focus, ("com.android.permissioncontroller", "com.google.android.permissioncontroller"))
     xml = run("exec-out", "uiautomator", "dump", "/dev/tty")
     root = ET.fromstring(xml[xml.index("<hierarchy"):xml.index("</hierarchy>")+12])
     deny = [node for node in root.iter("node")
@@ -624,7 +667,7 @@ def voice():
             "OS denial control unavailable")
     require(shell("dumpsys window | grep mCurrentFocus") == focus, "Permission dialog changed")
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", deny[0].get("bounds")))
-    shell(f"input tap {(x1+x2)//2} {(y1+y2)//2}")
+    shell(guarded_input(f"input tap {(x1+x2)//2} {(y1+y2)//2}", controller))
     time.sleep(.8)
     check_target()
     read()
@@ -652,4 +695,4 @@ if __name__ == "__main__":
      "maps-return": maps_return, "calendar-return": calendar_return,
      "review-timeout": review_timeout, "interrupt": interrupt, "sleep": sleep_interrupt,
      "required": required_stops, "clipped-plan": clipped_plan, "back-gesture": back_gesture,
-     "outline": outline, "large-text": large_text}[args.suite]()
+     "outline": outline, "large-text": large_text, "stale-window": stale_window}[args.suite]()

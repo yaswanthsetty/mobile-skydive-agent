@@ -57,6 +57,8 @@ After building both variants, `.\tools\sign-emulator.ps1` uses the installed JDK
 
 [Emulator checks](tools/emulator-check.py) use Python 3 and existing SDK Platform Tools on Windows. Use only a disposable, account-free emulator with synthetic data, airplane mode on, Wi-Fi off and microphone permission withheld. Install the selected signed test copy separately. The runner checks the console path, emulator property, connectivity settings and package before force-stopping and reopening Dayplan. Set `$serial` to the test emulator serial and `$profile` to its expected absolute data directory.
 
+Run `python tools/test-emulator-check.py` for four host-only tests of focus parsing, stale coordinates, tap guards and diagnostics. The emulator runner checks the observed window token before each tap and at each gesture batch. It withholds input on a changed window and uses a separate package check before Back in the destination. The focus check and Android input dispatch are separate operations. A race remains possible, so use only disposable account-free profiles. The `stale-window` emulator suite checks that the planner’s tap is rejected after opening the packing activity, then confirms the current window accepts a manual change.
+
 ```powershell
 python .\tools\emulator-check.py --serial $serial --profile "$profile" packing
 ```

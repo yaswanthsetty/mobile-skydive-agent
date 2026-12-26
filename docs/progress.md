@@ -4,9 +4,9 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 | Phase | Verified scope | Evidence still needed |
 | --- | --- | --- |
-| 1 · Local actions | Time budgets, required stops, per-run grants, approved app dispatch, interruption and local read-back | Protected and obscured surfaces on Android, independent verification of external outcomes |
+| 1 · Local actions | Time budgets, required stops, per-run grants, approved app dispatch, interruption and local read-back | Credential lock and actual cross-app obscuration, independent verification of external outcomes |
 | 2 · Perception and voice | Owned widget tree, offline vocabulary tests and Android permission denial | Authorized offline speech, interruption and microphone teardown. No streaming provider configured |
-| 3 · Guide and safety | Guide rendering, Stop, manual override and Back reversal on Android 14 and 16 | Additional display configurations and protected-surface fixtures |
+| 3 · Guide and safety | Guide rendering, Stop, manual override and Back reversal on Android 14 and 16 | Physical displays and independent overlay delivery |
 | 4 · Integrations | Scoped intents and read-only AppFunctions availability | Caller eligibility and a cooperating provider with verifiable outcomes |
 
 
@@ -49,6 +49,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `c6592dd` | 21 session and 29 planner cases, voice, Back, AppFunctions and 37 manifest checks. Signed contents matched. Both API 36 builds passed 11 intercepted handoffs and refused new packing work in focused multi-window mode. Default repeated Maps return after one incomplete run. | No search result verified. No signed-in receiver. |
 | `eae8678` | Both API 36 builds passed the extended split-screen test for an existing approval and a new run. Default repeated all 20 safety cases. | Synthetic local budget approval, one device profile. |
 | `5fb28f2` | Both builds passed 21 session and 29 planner cases, the extended voice tests, Back and AppFunctions checks, 37 manifest mutations and signed content comparisons. Preview passed Android 16 denial, synthetic voice results and privacy checks. | No live microphone, service or audio. |
+| `b65d37b` | Both builds passed 21 session and 29 planner cases, voice and platform assertions, 37 manifest mutations and signed comparisons. Both API 36 variants passed 12 intercepted handoffs. Default repeated `handoff`, preview repeated `split` and `voice-results`. | New warning and two-stop draft verified at the sender only. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -128,6 +129,10 @@ The rebuilt voice preview passed microphone denial, privacy, Back gestures, slee
 
 The temporary API 34 profile was shut down and removed along with its local ADB keys and download archive. The verified SDK image remains installed.
 
+Targeted repeat on `b65d37b` using a fresh revision 14 profile and the signed copies from API 36. The default passed 20 synthetic safety cases, 12 intercepted handoffs and the split-screen transition. The privacy and Back-gesture checks passed. A real, offline Calendar handoff took focus and returned after guarded Back. Dayplan displayed the unverified notice and required fresh grants. No event, receiver fields or account state was inspected. This does not resolve the Android 16 redirect.
+
+The preview on the same API 34 profile passed 20 safety cases, 12 intercepted handoffs, the split-screen transition, four intercepted voice results and OS permission denial. The microphone stayed ungranted. Tests on both variants used the Google APIs x86_64 revision 14 image with a 1080×2400 portrait display at 420 dpi. No API 35 rerun of these changes has been performed.
+
 ## Next evidence needed
 
 1. **Runtime acceptance.** API 34, 35 and 36 images are installed. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring separate audio authorization or additional fixtures for a real overlay and credential-protected lock. Do not use real accounts.
@@ -184,6 +189,7 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] At 160% system font scale on the default API 36 APK (`8bff69b`), verify that Guide starts, the first manual check advances to Map, Stop leaves only Water checked and both grants clear. The temporary profile’s scale was restored. This test checks the UI tree, not outline pixels.
 - [x] On Android 16, open only Dayplan activities side by side. Check focus and actual multi-window mode before and after the first action deadline, refusal at admission, cleared grants and zero mutations.
 - [x] Enter split screen during active budget review. On both API 36 variants the original approval was visible and armed before entry. It was hidden with its listener removed afterwards. The test retained a reference only to that owned button.
+- [x] Bind emulator tap coordinates to a single observed window. Four Python host checks passed. On Android 14 preview, `stale-window` rejected an old planner tap on the packing screen and accepted a fresh tap there. `back-gesture` passed with the focus checks. These guards are test code only and cannot make Android focus changes atomic.
 - [ ] Evaluate additional physical display configurations on separately authorized devices.
 - [x] Audit packaged permissions, components and visibility on every full build. Check app ID, visible label and per-element attributes. Reject changes to backup, cleartext traffic, export status, task handling, lock-screen display and Back configuration. Verify 18 negative cases for the ordinary APK and 19 for the microphone preview.
 
