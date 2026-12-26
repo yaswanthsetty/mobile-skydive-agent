@@ -1,0 +1,33 @@
+# Local configuration and credentials
+.env*
+local.properties
+*.local.*
+*.jks
+*.keystore
+*.key
+*.pem
+*.p12
+*.pfx
+google-services.json
+secrets.*
+credentials.*
+
+# Tool state and outputs
+.gradle/
+.kotlin/
+.idea/
+*.iml
+build/
+out/
+*.class
+*.jar
+*.apk
+*.aab
+*.dex
+*.idsig
+*.log
+.cxx/
+.externalNativeBuild/
+captures/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,160 @@
+package dev.local.packlist
+
+private class Fixture : Panel {
+    var time = 0L
+    val session = Session(this) { time }
+    var env = Environment(DEMO_PACKAGE, true, true, false, true)
+    var rows = Item.entries.map { Row(it, false) }
+    var reads = 0
+    var clicks = 0
+    var effect: (Item) -> Boolean = { item ->
+        rows = rows.map { if (it.item == item) it.copy(checked = !it.checked) else it }
+        true
+    }
+
+    override fun environment() = env
+    override fun read() = rows.also { reads++ }
+    override fun click(item: Item): Boolean {
+        clicks++
+        return effect(item)
+    }
+    fun start(goal: Goal = Goal.PACK) = session.start(goal, true, setOf(DEMO_PACKAGE))
+    fun ticket() = session.status as Status.Pending
+    fun step() = session.tick(ticket())
+    fun stopped() = check(session.status is Status.Done)
+    fun packed() { rows = rows.map { it.copy(checked = true) } }
+}
+
+fun main() {
+    var count = 0
+    fun test(name: String, body: Fixture.() -> Unit) {
+        Fixture().body()
+        println("PASS  " + name)
+        count++
+    }
+
+    test("no consent, absent or expanded allowlist cannot inspect") {
+        session.start(Goal.PACK, false, setOf(DEMO_PACKAGE))
+        stopped()
+        for (allowed in listOf(emptySet(), setOf("other"), setOf(DEMO_PACKAGE, "other"))) {
+            session.start(Goal.PACK, true, allowed)
+            stopped()
+        }
+        check(reads == 0 && clicks == 0)
+    }
+    test("foreign, sensitive, protected, locked, background and unknown contexts") {
+        for (unsafe in listOf(env.copy(owner = "bank"), env.copy(owner = ""),
+            env.copy(protectedWindow = true), env.copy(unlocked = false),
+            env.copy(foreground = false), env.copy(safePanel = false))) {
+            env = unsafe
+            start()
+            stopped()
+        }
+        check(reads == 0 && clicks == 0)
+    }
+    test("malformed or ambiguous tree") {
+        for (invalid in listOf(emptyList(), rows.reversed(), rows.drop(1), rows + rows.first())) {
+            rows = invalid
+            start()
+            stopped()
+        }
+        check(clicks == 0)
+    }
+    test("one click per step, confirmed by fresh read-back") {
+        start()
+        repeat(3) { step() }
+        stopped()
+        check(rows.all { it.checked } && clicks == 3 && reads == 7)
+        start()
+        stopped()
+        check(clicks == 3)
+    }
+    test("clear requires fresh approval per target, rejects replay") {
+        packed()
+        start(Goal.CLEAR)
+        val first = ticket()
+        repeat(3) { step() }
+        check(clicks == 0)
+        session.approveClear(first)
+        session.approveClear(first)
+        check(clicks == 1 && ticket().item == Item.MAP)
+        session.stop()
+        start(Goal.CLEAR)
+        session.approveClear(first)
+        check(clicks == 1)
+        repeat(2) { session.approveClear(ticket()) }
+        stopped()
+        check(rows.none { it.checked })
+    }
+    test("click listener cannot re-use an approval during dispatch") {
+        packed()
+        start(Goal.CLEAR)
+        val old = ticket()
+        effect = {
+            session.approveClear(old)
+            rows = listOf(Row(Item.WATER, false)) + rows.drop(1)
+            true
+        }
+        session.approveClear(old)
+        check(clicks == 1 && ticket().item == Item.MAP)
+    }
+    test("manual change invalidates approval even on a different row") {
+        packed()
+        start(Goal.CLEAR)
+        rows = rows.dropLast(1) + Row(Item.TORCH, false)
+        session.approveClear(ticket())
+        stopped()
+        check(clicks == 0)
+    }
+    test("stop and subsequent run invalidate delayed work") {
+        start()
+        val old = ticket()
+        session.stop()
+        session.tick(old)
+        stopped()
+        start()
+        session.tick(old)
+        check(clicks == 0)
+    }
+    test("protection changes between planning and dispatch") {
+        start()
+        env = env.copy(protectedWindow = true)
+        step()
+        stopped()
+        check(clicks == 0 && reads == 1)
+    }
+    test("deadline applies to actions and approvals") {
+        start()
+        time += TIME_LIMIT_MS
+        step()
+        stopped()
+        packed()
+        start(Goal.CLEAR)
+        time += TIME_LIMIT_MS
+        session.approveClear(ticket())
+        stopped()
+        check(clicks == 0)
+    }
+    test("lost focus after click blocks read-back and continuation") {
+        start()
+        effect = { env = env.copy(foreground = false); true }
+        step()
+        stopped()
+        check(clicks == 1 && reads == 2)
+    }
+    test("false, no-op, unexpected effects and exceptions never retry") {
+        val failures = listOf<(Item) -> Boolean>({ false }, { true }, { packed(); true }, { error("lost") })
+        for (failure in failures) {
+            rows = Item.entries.map { Row(it, false) }
+            effect = failure
+            start()
+            val old = ticket()
+            step()
+            stopped()
+            session.tick(old)
+            check((session.status as Status.Done).message.startsWith("Stopped"))
+        }
+        check(clicks == 4)
+    }
+    println("$count tests passed")
+}

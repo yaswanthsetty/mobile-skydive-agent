@@ -1,0 +1,112 @@
+package dev.local.packlist
+
+const val DEMO_PACKAGE = "dev.local.packlist"
+const val TIME_LIMIT_MS = 60_000L
+
+enum class Item(val label: String) { WATER("Water"), MAP("Map"), TORCH("Torch") }
+enum class Goal { PACK, CLEAR }
+
+data class Row(val item: Item, val checked: Boolean)
+data class Environment(
+    val owner: String,
+    val foreground: Boolean,
+    val unlocked: Boolean,
+    val protectedWindow: Boolean,
+    val safePanel: Boolean
+)
+
+// All calls, including user cancellation, are serialized on the UI thread.
+// No general text, coordinates, intents or arbitrary actions cross this boundary.
+interface Panel {
+    fun environment(): Environment
+    fun read(): List<Row>
+    fun click(item: Item): Boolean
+}
+
+sealed interface Status {
+    data class Done(val message: String) : Status
+    // Object identity is a single-use ticket, including between identical runs.
+    class Pending(val item: Item, val goal: Goal) : Status
+}
+
+class Session(private val panel: Panel, private val now: () -> Long) {
+    var status: Status = Status.Done("Ready")
+        private set
+
+    private var deadline = 0L
+    private var expected = emptyList<Row>()
+    private var dispatching = false
+
+    fun start(goal: Goal, consent: Boolean, approvedApps: Set<String>) {
+        if (dispatching || status is Status.Pending || !consent || approvedApps != setOf(DEMO_PACKAGE)) {
+            stop("Stopped. Grant consent and allow only the demo app.")
+            return
+        }
+        guarded {
+            deadline = now() + TIME_LIMIT_MS
+            expected = inspect()
+            plan(goal)
+        }
+    }
+
+    fun stop(message: String = "Stopped. You have control.") {
+        status = Status.Done(message)
+        deadline = 0L
+        expected = emptyList()
+    }
+
+    fun tick(ticket: Status.Pending) {
+        if (dispatching || status !== ticket) return
+        if (now() >= deadline) return stop("Session expired.")
+        if (ticket.goal == Goal.PACK) execute(ticket)
+    }
+
+    fun approveClear(ticket: Status.Pending) {
+        if (!dispatching && status === ticket && ticket.goal == Goal.CLEAR) execute(ticket)
+    }
+
+    private fun plan(goal: Goal) {
+        val next = expected.firstOrNull { it.checked != (goal == Goal.PACK) }
+        if (next == null) stop("Verified. " + if (goal == Goal.PACK) "All packed." else "All clear.")
+        else status = Status.Pending(next.item, goal)
+    }
+
+    private fun requireSafe() {
+        val env = panel.environment()
+        check(env.owner == DEMO_PACKAGE && env.foreground && env.unlocked &&
+            !env.protectedWindow && env.safePanel && now() < deadline)
+    }
+
+    private fun inspect(): List<Row> {
+        requireSafe()
+        val rows = panel.read().toList()
+        check(rows.map { it.item } == Item.entries)
+        return rows
+    }
+
+    private fun execute(ticket: Status.Pending) = guarded {
+        // Consume approval before dispatch. Never retry a failed or uncertain click.
+        check(inspect() == expected && status === ticket)
+        val after = expected.map {
+            if (it.item == ticket.item) it.copy(checked = !it.checked) else it
+        }
+        requireSafe()
+        dispatching = true
+        try {
+            check(status === ticket && panel.click(ticket.item))
+            check(status === ticket && inspect() == after && status === ticket)
+        } finally {
+            dispatching = false
+        }
+        expected = after
+        plan(ticket.goal)
+    }
+
+    private inline fun guarded(block: () -> Unit) {
+        try {
+            block()
+        } catch (_: Exception) {
+            stop("Stopped. Unsafe or unexpected state. Check the list.")
+        }
+    }
+}
