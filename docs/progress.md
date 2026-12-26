@@ -23,8 +23,17 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `faccc3c` | Exercised the real Android intent adapter, package focus, Back, result notices and reset of both grants on the default APK. | Offline synthetic requests only. No evidence of an event save or search results. |
 | `b319e94` | Added and passed Stop between clicks, wrong-row guide override, landscape recreation, screen sleep and real handoff deadline checks on API 35. | No credential lock or protected screen was opened. |
 | `a326ca9` | Both builds passed 16 session and 23 planner cases, voice assertions, Back and AppFunctions host checks and the 17 manifest mutations. Required stops constrain both candidate generation and independent validation. | Host tests do not establish visibility after Android layout. |
+| `cacc38c` | A fake panel reproduced Stop being lost during the initial checklist read. After the fix both builds passed 19 session cases, 23 planner cases, voice assertions, SDK interface checks and 17 manifest mutations across both builds. | The interruption inside a synchronous callback was simulated. |
 
 ## Emulator evidence
+
+### Android 16 · API 36
+
+The official Google APIs x86_64 revision 7 image matched the size and checksum in Google's SDK index. The installed emulator 36.1.9 used a temporary account-free profile, 1080×2400 at 420 dpi, with network restrictions for both virtual interfaces, airplane mode enabled, guest Wi-Fi and mobile data off, and no host microphone. Only the two Dayplan APKs are authorized for installation.
+
+Default APK checks reproduced a Back press exiting the packing screen during active work. After retaining the callback through release, rapid Back stopped the run on the packing screen. A later Back press during removal review did the same. An idle edge swipe returned to the planner. Reversing a swipe during handoff review showed cancellation before release and fresh grants afterward.
+
+### Android 15 · API 35
 
 The existing API 35 Google Play image ran with temporary offline data and no host microphone. The registered AVD's data directory was missing, so the emulator ran directly from the installed image. Both test APKs used the same package and test identity. [UI tests](../tools/emulator-check.py) read synthetic Dayplan controls and the Android permission denial button in memory.
 
@@ -45,7 +54,7 @@ All 13 suites passed across the two variants during this iteration. After the co
 
 ## Next evidence needed
 
-1. **Runtime acceptance.** Only the existing emulator and these two APKs are authorized. Only API 35 has a local system image. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring API 34 and 36 images, separate audio permission or other fixtures for obscured touches, secure windows and sensitive rows. Do not use real accounts.
+1. **Runtime acceptance.** API 35 and 36 images are installed. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring an API 34 image, separate audio authorization or other fixtures for obscured touches, secure windows and sensitive rows. Do not use real accounts.
 2. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
 
 ## Phase 1 · Local planning and scoped actions
@@ -80,7 +89,8 @@ All 13 suites passed across the two variants during this iteration. After the co
 
 - [x] Implement a highlight in an owned view without synthesizing clicks. Advance only on matching user changes. Exit on ambiguity or override.
 - [x] Cancel active work on predictive Back callbacks and interrupted touch streams. Host tests cover dispatcher registration, commit, cancellation, stale callbacks and release.
-- [ ] Verify gesture-start delivery on Android 14 and 16, including an abandoned Back gesture. Idle navigation must remain available.
+- [x] Verify cancellation before releasing a Back gesture on Android 16, including reversal and idle navigation.
+- [ ] Repeat gesture-start, reversal and idle navigation checks on Android 14.
 - [ ] Verify actual overlay placement, removal, touch routing and Stop visibility on a device.
 - [x] Audit packaged permissions, components and visibility on every full build. Mutate the in-memory manifest dump to check rejection of extra permissions, substituted packages, changed export status, backups and providers. The voice build also rejects permission substitution.
 
@@ -88,8 +98,9 @@ All 13 suites passed across the two variants during this iteration. After the co
 
 - [x] Evaluate a local constrained command route. Only preset stop names joined by “then” produce an editable plan. The launch review is separate.
 - [x] Add an on-demand local check for Android version, AppFunctions service presence and Dayplan’s own permission. Verify the public service and permission constants against Platform 36. Fail closed on unsupported versions, lookup failures or missing access.
+- [x] Compare the service check with Android on API 36. Both reported a service. Dayplan correctly reported no permission and kept invocation disabled.
 - [ ] Establish real caller eligibility, an approved provider and a verifiable result contract before considering AppFunctions calls. No provider is queried or invoked by the current check.
 
 ## Constraints
 
-Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Platform 36 was added with approval. Ask before downloads or other installations. Only disposable emulator testing of the two APKs and pushes to the authorized private repository are in scope. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.
+Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Platform 36 and the API 36 emulator image were approved separately. Ask before downloads or other installations. Only disposable emulator testing of the two APKs and pushes to the authorized private repository are in scope. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.

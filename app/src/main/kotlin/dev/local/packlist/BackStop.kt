@@ -10,28 +10,46 @@ class BackStop(
     private val dispatcher: OnBackInvokedDispatcher,
     private val stop: () -> Unit
 ) {
-    private var active: OnBackAnimationCallback? = null
+    private var active: Callback? = null
+
+    fun release() {
+        val previous = active ?: return
+        active = null
+        dispatcher.unregisterOnBackInvokedCallback(previous)
+    }
 
     fun watch(enabled: Boolean) {
         if (!enabled) {
-            val previous = active ?: return
-            active = null
-            dispatcher.unregisterOnBackInvokedCallback(previous)
+            // Stop resets the UI at gesture start. Keep ownership until the
+            // matching release so Android cannot also navigate on that press.
+            if (active?.started != true) release()
             return
         }
-        if (active != null) return
-        val callback = object : OnBackAnimationCallback {
-            private fun interrupt() {
-                if (active !== this) return
-                watch(false)
-                stop()
-            }
-
-            override fun onBackStarted(backEvent: BackEvent) = interrupt()
-            override fun onBackInvoked() = interrupt()
-            override fun onBackCancelled() = interrupt()
-        }
+        if (active?.started == false) return
+        release()
+        val callback = Callback()
         dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
         active = callback
+    }
+
+    internal inner class Callback : OnBackAnimationCallback {
+        var started = false
+            private set
+
+        fun begin() {
+            if (active !== this || started) return
+            started = true
+            stop()
+        }
+
+        private fun finish() {
+            if (active !== this) return
+            release()
+            if (!started) stop()
+        }
+
+        override fun onBackStarted(backEvent: BackEvent) = begin()
+        override fun onBackInvoked() = finish()
+        override fun onBackCancelled() = finish()
     }
 }

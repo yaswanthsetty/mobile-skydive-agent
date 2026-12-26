@@ -45,7 +45,7 @@ From the project root, run the commands below. The script accepts `-Jdk`, `-Kotl
 
 The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with a fake panel, gateway and clock. The full build repeats them, compiles the Android code, packages `build/packlist-unsigned.apk` and checks DEX identity, alignment, target SDK, launcher, allowed components, package queries and permissions. The [manifest checks](tools/check-manifest.ps1) also run against deliberately altered copies in memory. No Gradle wrapper or dependency resolution step is involved.
 
-Full builds also run [host tests against Android SDK interfaces](app/src/platformTest/kotlin/dev/local/packlist/). These exercise the Back callback with a fake dispatcher. Actual Android gesture delivery still needs device testing. While a review or run is active, starting Back cancels it even if the swipe is abandoned.
+Full builds also run [host tests against Android SDK interfaces](app/src/platformTest/kotlin/dev/local/packlist/). These exercise the Back callback with a fake dispatcher. During a review or run, starting Back cancels work even if the swipe is abandoned. The callback stays registered through release so that a completed press cannot also navigate away. Idle Back follows Android navigation.
 
 **Android 14+ (API 34)** is required for the sensitivity checks. The default build compiles against API 36. The packaged [manifest](app/src/main/AndroidManifest.xml) must match the selected compile SDK, minimum 34 and target 36. The ordinary build outputs are unsigned. Android 16 runtime compatibility and Play readiness remain unverified.
 
@@ -59,7 +59,7 @@ After building both variants, `.\tools\sign-emulator.ps1` uses the installed JDK
 python .\tools\emulator-check.py --serial $serial --profile "$profile" packing
 ```
 
-Run one suite at a time. The normal fixture is English, API 35, 1080×2400 portrait at 420 dpi. Use a daytime local clock for the three-stop plan. The `handoff` suite expects Google Calendar and Maps handlers and no Samsung Calendar. It stops at approval. The preview-only `voice` suite needs a fresh Android permission prompt and selects Deny. No script grants a permission or saves a UI tree. See [coverage and remaining checks](docs/progress.md).
+Run one suite at a time. The normal fixture is English, API 35 or 36, 1080×2400 portrait at 420 dpi. Require guest mobile data off and no IPv4 route. Use a daytime local clock for the three-stop plan. The `handoff` suite expects Google Calendar and Maps handlers and no Samsung Calendar. It stops at approval. The preview-only `voice` suite needs a fresh Android permission prompt and selects Deny. No script grants a permission or saves a UI tree. See [coverage and remaining checks](docs/progress.md).
 
 The `clipped` regression requires a Google Calendar handler and a short 1080×1300 portrait viewport at 420 dpi. Expect a refusal and a return to the editable plan. Set up this fixture separately.
 

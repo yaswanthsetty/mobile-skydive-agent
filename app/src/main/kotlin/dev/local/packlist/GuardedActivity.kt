@@ -149,7 +149,7 @@ abstract class GuardedActivity : Activity() {
 
     override fun onPause() {
         foreground = false
-        backStop.watch(false)
+        backStop.release()
         cancel()
         super.onPause()
     }
