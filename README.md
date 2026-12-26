@@ -63,6 +63,8 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" packing
 
 Run one suite at a time. The normal fixture is English, API 34, 35 or 36, 1080×2400 portrait at 420 dpi. Require guest mobile data off and no IPv4 route. Use a daytime local clock for the three-stop plan. The `handoff` suite expects Google Calendar and Maps handlers and no Samsung Calendar. It stops at approval. The preview-only `voice` suite needs a fresh Android permission prompt and selects Deny. No script grants a permission or saves a UI tree. See [coverage and remaining checks](docs/progress.md).
 
+For `large-text`, use the same portrait resolution and set system font scale to 1.6 on the disposable emulator before starting. Restore the original scale afterwards. This suite checks guide progress, manual interaction, Stop and grant clearing. The runner does not change the font setting.
+
 The `clipped` regression requires a Google Calendar handler and a short 1080×1300 portrait viewport at 420 dpi. Expect a refusal and a return to the editable plan. Set up this fixture separately.
 
 The `required` suite checks the impossible and feasible Study examples on the standard display. The `clipped-plan` fixture uses 1080×1100 at 420 dpi so the preview fits but the result extends below the viewport. The status must remain unverified, even after scrolling. The `back-gesture` suite requires gesture navigation on the standard display. It checks an idle swipe, reads Dayplan while an edge drag is in progress and reverses it before release.

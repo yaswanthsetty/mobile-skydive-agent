@@ -44,6 +44,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `c0f3af5` | Both builds passed six intercepted contracts. Preview passed four synthetic voice results and OS denial. Default passed actual Maps return with fresh grants. | No search or calendar outcome verified. |
 | `e788dc9` | Both host builds passed 19 session cases, 26 planner cases, voice, Back, AppFunctions and 37 manifest checks. API 36 preview repeated denial, four synthetic voice results and six intercepted contracts. | Partial interruptions and cleanup exceptions used fakes. No audio. |
 | `96decc9` | 21 session and 26 planner cases, voice, platform checks and 37 manifest mutations across both builds. Signed contents matched. Both variants passed 20 safety cases on API 36. Default passed packing, guide and interruption including rotation. | A later test reproduced a retained one-line Calendar review on this revision. |
+| `8bff69b` | Both host builds passed 21 session, 26 planner, voice and platform suites and all 37 manifest mutations. Signed contents matched. Both API 36 variants passed 11 handoff contracts. Preview repeated safety and voice results. Default repeated `plan` and `required`. | The real Calendar return remains blocked. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -167,7 +168,9 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Cancel active work on predictive Back callbacks and interrupted touch streams. Host tests cover dispatcher registration, commit, cancellation, stale callbacks and release.
 - [x] Verify cancellation before releasing a Back gesture on Android 16, including reversal and idle navigation.
 - [x] Repeat gesture interruption, reversal and idle navigation checks on Android 14.
-- [x] Verify outline placement and removal, touch routing and Stop availability on API 34 and 36 emulators. Other layouts and physical displays remain untested.
+- [x] Verify outline placement and removal, touch routing and Stop availability on API 34 and 36 emulators. Physical displays remain untested.
+- [x] At 160% system font scale on the default API 36 APK (`8bff69b`), verify that Guide starts, the first manual check advances to Map, Stop leaves only Water checked and both grants clear. The temporary profile’s scale was restored. This test checks the UI tree, not outline pixels.
+- [ ] Exercise actual split-screen refusal and more physical display configurations.
 - [x] Audit packaged permissions, components and visibility on every full build. Check app ID, visible label and per-element attributes. Reject changes to backup, cleartext traffic, export status, task handling, lock-screen display and Back configuration. Verify 18 negative cases for the ordinary APK and 19 for the microphone preview.
 
 ## Phase 4 · Optional integrations

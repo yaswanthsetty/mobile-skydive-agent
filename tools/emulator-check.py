@@ -17,7 +17,7 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "privacy", "clipped", "maps-return", "calendar-return",
                                       "review-timeout", "interrupt", "sleep", "required",
                                       "clipped-plan", "back-gesture", "outline", "safety", "contracts",
-                                      "voice-results"])
+                                      "voice-results", "large-text"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -538,6 +538,28 @@ def scroll_to(label):
     raise RuntimeError("Could not reach " + label)
 
 
+def large_text():
+    # The caller sets the disposable display fixture and restores it afterward.
+    require(shell("settings get system font_scale") == "1.6", "Expected 160% text fixture")
+    require("1080x2400" in shell("wm size") and "Override" not in shell("wm size"),
+            "Expected standard portrait resolution")
+    for label in ("Open local packing", "I consent", "Allow only", "Guide me"):
+        scroll_to(label)
+        press(label)
+    find("Guide · Check Water")
+    packed("000")
+    press("Water")
+    find("Guide · Check Map")
+    packed("100")
+    press("Stop")
+    find("Stopped")
+    packed("100")
+    for label in ("I consent", "Allow only"):
+        scroll_to(label)
+        require(find(label)["checked"] == "false", "Grant survived Stop")
+    print("PASS large text guide, manual advance, Stop and cleared grants")
+
+
 def clipped_plan():
     require("1080x1100" in shell("wm size"), "Expected short 1080x1100 fixture")
     for label in ("Coffee ·", "Study ·", "Walk ·", "Fit to a time", "I consent", "Allow only", "90 min"):
@@ -621,4 +643,4 @@ if __name__ == "__main__":
      "maps-return": maps_return, "calendar-return": calendar_return,
      "review-timeout": review_timeout, "interrupt": interrupt, "sleep": sleep_interrupt,
      "required": required_stops, "clipped-plan": clipped_plan, "back-gesture": back_gesture,
-     "outline": outline}[args.suite]()
+     "outline": outline, "large-text": large_text}[args.suite]()
