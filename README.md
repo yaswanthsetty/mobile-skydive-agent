@@ -45,7 +45,11 @@ The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with
 
 Full builds also run [host tests against Android SDK interfaces](app/src/platformTest/kotlin/dev/local/packlist/). These exercise the Back callback with a fake dispatcher. Actual Android gesture delivery still needs device testing. While a review or run is active, starting Back cancels it even if the swipe is abandoned.
 
-**Android 14+ (API 34)** is required for the sensitivity checks. The default build compiles against API 36. The packaged [manifest](app/src/main/AndroidManifest.xml) must match the selected compile SDK, minimum 34 and target 36. Both variants are unsigned. Android 16 runtime compatibility and Play readiness remain unverified.
+**Android 14+ (API 34)** is required for the sensitivity checks. The default build compiles against API 36. The packaged [manifest](app/src/main/AndroidManifest.xml) must match the selected compile SDK, minimum 34 and target 36. The ordinary build outputs are unsigned. Android 16 runtime compatibility and Play readiness remain unverified.
+
+### Emulator signing
+
+After building both variants, `.\tools\sign-emulator.ps1` uses the installed JDK and Build Tools to make and verify disposable test copies in `build/emulator-check/`. The script accepts `-Sdk` and `-Jdk` or reads the same environment variables as the build. It creates a local 30-day test identity, leaves the unsigned originals intact and does not install anything. Both variants share an app ID and test signature, so installing one replaces the other. Never use this key for distribution.
 
 ## Optional voice preview
 
