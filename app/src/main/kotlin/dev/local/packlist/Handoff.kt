@@ -112,15 +112,45 @@ class Handoff(
     }
 }
 
+// The launcher receives both external receipts and private voice suggestions.
+// Correlate exactly once before reading data. Only the next unused code may
+// survive recreation. A code never grants permission to perform another action.
+class ReturnGate(startAt: Int = 1) {
+    sealed interface Source {
+        data class External(val app: Destination) : Source
+        object Voice : Source
+    }
+
+    var nextCode = startAt
+        private set
+    private var pending: Source? = null
+
+    fun reserve(source: Source): Int {
+        check(pending == null && nextCode in 1..65535)
+        pending = source
+        return nextCode++
+    }
+
+    fun take(code: Int): Source? {
+        if (code != nextCode - 1) return null
+        val source = pending
+        pending = null
+        return source
+    }
+
+    fun discard() { pending = null }
+}
+
 enum class Receipt {
     INSERT_REPORTED, UNVERIFIED;
 
     companion object {
         // No provider read, URI retention, or trust in arbitrary returned extras.
         fun classify(app: Destination, ok: Boolean, uri: String?): Receipt {
-            val event = uri != null && uri.length <= 80 &&
-                Regex("content://com[.]android[.]calendar/events/[1-9][0-9]{0,18}").matches(uri)
-            return if (app != Destination.MAPS && ok && event) INSERT_REPORTED else UNVERIFIED
+            if (app == Destination.MAPS || !ok || uri == null || uri.length > 80) return UNVERIFIED
+            val id = Regex("content://com[.]android[.]calendar/events/([1-9][0-9]{0,18})")
+                .matchEntire(uri)?.groupValues?.get(1)?.toLongOrNull()
+            return if (id != null) INSERT_REPORTED else UNVERIFIED
         }
     }
 }

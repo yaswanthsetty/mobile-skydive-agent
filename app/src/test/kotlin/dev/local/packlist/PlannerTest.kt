@@ -179,6 +179,39 @@ fun main() {
             check(Receipt.classify(Destination.SAMSUNG, true, bad) == Receipt.UNVERIFIED)
         }
     }
+    test("results require a live single-use code and cannot cross channels") {
+        val gate = ReturnGate()
+        val calendar = ReturnGate.Source.External(Destination.GOOGLE)
+        val first = gate.reserve(calendar)
+        check(runCatching { gate.reserve(ReturnGate.Source.Voice) }.isFailure)
+        check(gate.take(first + 1) == null)
+        check(gate.take(first) == calendar && gate.take(first) == null)
+        val second = gate.reserve(ReturnGate.Source.Voice)
+        check(second != first && gate.take(first) == null)
+        check(gate.take(second) == ReturnGate.Source.Voice && gate.take(second) == null)
+    }
+    test("Stop, reconstruction and code exhaustion reject stale returns") {
+        val gate = ReturnGate()
+        val old = gate.reserve(ReturnGate.Source.Voice)
+        gate.discard()
+        check(gate.take(old) == null)
+        val pending = gate.reserve(ReturnGate.Source.External(Destination.SAMSUNG))
+        val recreated = ReturnGate(gate.nextCode)
+        check(recreated.take(pending) == null)
+        val fresh = recreated.reserve(ReturnGate.Source.Voice)
+        check(recreated.take(pending) == null && recreated.take(fresh) == ReturnGate.Source.Voice)
+        val last = ReturnGate(65535)
+        check(last.reserve(ReturnGate.Source.Voice) == 65535)
+        last.discard()
+        check(runCatching { last.reserve(ReturnGate.Source.Voice) }.isFailure)
+    }
+    test("calendar event IDs must be canonical positive signed longs") {
+        val prefix = "content://com.android.calendar/events/"
+        check(Receipt.classify(Destination.GOOGLE, true, prefix + Long.MAX_VALUE) == Receipt.INSERT_REPORTED)
+        for (id in listOf("9223372036854775808", "9999999999999999999", "01", "1\n", "+2", "0", "١", "%31")) {
+            check(Receipt.classify(Destination.GOOGLE, true, prefix + id) == Receipt.UNVERIFIED)
+        }
+    }
     test("fit maximizes stop count, accounts for gaps and preserves priorities") {
         fun fit(minutes: Int): List<Errand>? {
             val budget = TimeBudget(plan, minutes)

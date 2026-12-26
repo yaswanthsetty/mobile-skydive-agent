@@ -28,14 +28,29 @@ class PlannerActivity : GuardedActivity() {
     private var showingConnections = false
     private var fitting: TimeBudget? = null
     private var renderedPlan: TextView? = null
-    private var outstanding: Destination? = null
+    private lateinit var returns: ReturnGate
     private val gateway = IntentGateway({ packageManager }, { environmentFor(page) }, ::open)
     private val handoff = Handoff(gateway, SystemClock::elapsedRealtime, Instant::now, ZoneId::systemDefault)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        returns = ReturnGate(savedInstanceState?.getInt(NEXT_REQUEST, 1) ?: 1)
         page = installPage("Dayplan")
+        stop.setOnClickListener {
+            returns.discard()
+            cancel()
+        }
         home()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(NEXT_REQUEST, returns.nextCode)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        returns.discard()
+        super.onNewIntent(intent)
     }
 
     override fun running() = handoff.pending != null || fitting != null
@@ -151,7 +166,7 @@ class PlannerActivity : GuardedActivity() {
         val flags = PackageManager.ResolveInfoFlags.of(0)
         val available = runCatching { packageManager.resolveActivity(voice, flags) != null }.getOrDefault(false)
         if (available) page.addView(action("Suggest stops by voice", ink) {
-            runCatching { startActivityForResult(voice, VOICE_REQUEST) }
+            runCatching { launchForResult(voice, ReturnGate.Source.Voice) }
                 .onFailure { home("Voice preview unavailable.") }
         })
     }
@@ -377,23 +392,28 @@ class PlannerActivity : GuardedActivity() {
         }, 500)
     }
 
-    @Suppress("DEPRECATION")
     private fun open(intent: Intent, destination: Destination) {
-        check(outstanding == null)
-        outstanding = destination
+        launchForResult(intent, ReturnGate.Source.External(destination))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun launchForResult(intent: Intent, source: ReturnGate.Source) {
+        val code = returns.reserve(source)
         try {
             // Platform activity results avoid an AndroidX dependency. Never follow a returned intent.
-            startActivityForResult(intent, RESULT_REQUEST)
+            startActivityForResult(intent, code)
         } catch (failure: Exception) {
-            outstanding = null
+            returns.take(code)
             throw failure
         }
     }
 
     @Deprecated("Framework callback for the platform activity result API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode == VOICE_REQUEST) {
-            if (resultCode != RESULT_OK || tasks.isNotEmpty() || reviewing != null) return
+        val source = returns.take(requestCode) ?: return
+        if (source == ReturnGate.Source.Voice) {
+            if (resultCode != RESULT_OK || tasks.isNotEmpty() || reviewing != null || running() ||
+                showingConnections || choosingBudget) return
             val proposal = runCatching {
                 val ids = checkNotNull(data?.getIntArrayExtra("stops"))
                 require(ids.size in 1..Planner.MAX_STOPS && ids.distinct().size == ids.size)
@@ -403,11 +423,10 @@ class PlannerActivity : GuardedActivity() {
             home("Suggested stops · Check the plan before use.")
             return
         }
-        if (requestCode != RESULT_REQUEST) return
-        val app = outstanding ?: return
-        outstanding = null
+        val app = (source as ReturnGate.Source.External).app
         val result = try {
-            Receipt.classify(app, resultCode == RESULT_OK, data?.dataString)
+            if (app == Destination.MAPS || resultCode != RESULT_OK) Receipt.UNVERIFIED
+            else Receipt.classify(app, true, data?.dataString)
         } catch (_: Exception) {
             Receipt.UNVERIFIED
         }
@@ -420,7 +439,6 @@ class PlannerActivity : GuardedActivity() {
     }
 
     private companion object {
-        const val RESULT_REQUEST = 41
-        const val VOICE_REQUEST = 42
+        const val NEXT_REQUEST = "dayplan.nextRequestCode"
     }
 }

@@ -23,7 +23,7 @@ import java.util.Locale;
 public final class SafetyChecks extends Instrumentation {
     private static final String APP = "dev.local.packlist";
     private static final int SECURE = WindowManager.LayoutParams.FLAG_SECURE;
-    private boolean contracts;
+    private String suite;
     private enum Case {
         CONTROL, SECURE_BEFORE, SENSITIVE_BEFORE, SECURE_DURING, SENSITIVE_DURING,
         STOP_HIDDEN, OBSCURED, PARTIAL, STOP_TRANSPARENT, BAR_TRANSPARENT, STOP_CLIPPED, STOP_SENSITIVE
@@ -31,7 +31,7 @@ public final class SafetyChecks extends Instrumentation {
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
-        contracts = arguments != null && "contracts".equals(arguments.getString("suite"));
+        suite = arguments == null ? "safety" : arguments.getString("suite", "safety");
         start();
     }
 
@@ -40,7 +40,13 @@ public final class SafetyChecks extends Instrumentation {
         int passed = 0;
         try {
             check(APP.equals(getTargetContext().getPackageName()), "target");
-            if (contracts) {
+            if ("voice-results".equals(suite)) {
+                runVoiceResults();
+                result.putString("summary", "PASS 4 intercepted voice results");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if ("contracts".equals(suite)) {
                 for (Return reply : Return.values()) {
                     runContract(reply);
                     passed++;
@@ -49,6 +55,7 @@ public final class SafetyChecks extends Instrumentation {
                 finish(Activity.RESULT_OK, result);
                 return;
             }
+            check("safety".equals(suite), "unknown suite");
             for (Case scenario : Case.values()) {
                 runCase(scenario);
                 passed++;
@@ -56,8 +63,9 @@ public final class SafetyChecks extends Instrumentation {
             result.putString("summary", "PASS " + passed + " synthetic safety checks");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
-            Enum<?>[] cases = contracts ? Return.values() : Case.values();
-            String name = passed < cases.length ? cases[passed].name() : "finish";
+            Enum<?>[] cases = "contracts".equals(suite) ? Return.values() : Case.values();
+            String name = "voice-results".equals(suite) ? "VOICE" :
+                    passed < cases.length ? cases[passed].name() : "finish";
             String reason = error instanceof AssertionError ? error.getMessage() : error.getClass().getSimpleName();
             result.putString("summary", "FAIL " + name + " " + reason);
             finish(Activity.RESULT_CANCELED, result);
@@ -94,7 +102,7 @@ public final class SafetyChecks extends Instrumentation {
         return null;
     }
 
-    private enum Return { CANCELLED, NO_DATA, MALFORMED, REPORTED, MAPS }
+    private enum Return { CANCELLED, NO_DATA, MALFORMED, OVERFLOW, REPORTED, MAPS }
 
     private static final String EVENTS = "content://com.android.calendar/events";
 
@@ -110,7 +118,8 @@ public final class SafetyChecks extends Instrumentation {
         @Override public ActivityResult onStartActivity(Intent intent) {
             calls++;
             outbound = new Intent(intent);
-            String uri = EVENTS + (reply == Return.MALFORMED ? "/7?unexpected=1" : "/7");
+            String uri = EVENTS + (reply == Return.MALFORMED ? "/7?unexpected=1" :
+                    reply == Return.OVERFLOW ? "/9223372036854775808" : "/7");
             Intent synthetic = new Intent().setData(Uri.parse(uri));
             return new ActivityResult(reply == Return.CANCELLED ? Activity.RESULT_CANCELED : Activity.RESULT_OK,
                     reply == Return.NO_DATA ? null : synthetic);
@@ -206,6 +215,64 @@ public final class SafetyChecks extends Instrumentation {
             ui(activity::finish);
             waitForIdleSync();
             removeMonitor(capture);
+        }
+    }
+
+    private static final class VoiceReplies extends ActivityMonitor {
+        int calls;
+        boolean unexpected;
+
+        @Override public ActivityResult onStartActivity(Intent intent) {
+            calls++;
+            if (intent.getComponent() == null || !APP.equals(intent.getComponent().getPackageName()) ||
+                    !(APP + ".VoiceActivity").equals(intent.getComponent().getClassName()) ||
+                    intent.getExtras() != null || intent.getData() != null || intent.getFlags() != 0) {
+                unexpected = true;
+                return new ActivityResult(Activity.RESULT_CANCELED, null);
+            }
+            // Coffee and Study are the first two stable synthetic vocabulary entries.
+            int[] values = calls == 2 ? new int[]{0, 0} :
+                    calls == 3 ? new int[]{0, Integer.MAX_VALUE} : new int[]{0, 1};
+            return new ActivityResult(calls == 1 ? Activity.RESULT_CANCELED : Activity.RESULT_OK,
+                    new Intent().putExtra("stops", values));
+        }
+    }
+
+    private void runVoiceResults() {
+        Activity activity = startActivitySync(new Intent().setClassName(APP, APP + ".PlannerActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        VoiceReplies monitor = new VoiceReplies();
+        addMonitor(monitor);
+        try {
+            awaitFocus(activity);
+            View root = activity.getWindow().getDecorView();
+            for (int i = 1; i <= 4; i++) {
+                final int expected = i;
+                ui(() -> press(root, "Suggest stops by voice"));
+                waitForIdleSync();
+                ui(() -> {
+                    check(!monitor.unexpected && monitor.calls == expected, "unexpected activity");
+                    if (expected < 4) {
+                        check(find(root, "Review app options") == null, "accepted malformed result");
+                    } else {
+                        check(find(root, "Suggested stops · Check the plan before use.") != null &&
+                                find(root, "Undo Study") != null, "no valid suggestion");
+                        press(root, "Review app options");
+                        check(find(root, "Find coffee shops in Maps") != null &&
+                                find(root, "Find libraries in Maps") != null, "wrong stops");
+                        press(root, "Google Calendar");
+                        check(!((CheckBox) find(root, "I consent to this one handoff")).isChecked() &&
+                                !((CheckBox) find(root, "Allow only Google Calendar for this run")).isChecked(),
+                                "voice granted handoff");
+                        press(root, "Stop");
+                        check(monitor.calls == 4, "voice triggered external launch");
+                    }
+                });
+            }
+        } finally {
+            ui(activity::finish);
+            waitForIdleSync();
+            removeMonitor(monitor);
         }
     }
 

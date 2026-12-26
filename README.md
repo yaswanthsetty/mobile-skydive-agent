@@ -16,7 +16,7 @@ Only the three named packages are eligible. The adapter checks for an exported m
 
 The allowlist covers Dayplan’s own dispatch. A recipient can open another app after taking control. On the account-free Android 16 emulator, Calendar transferred focus to Google Play services. Dayplan cannot control that transition. No sign-in is required for local planning. Leave unexpected screens and check the outcome before retrying.
 
-Plans and grants are transient. Recreation can lose the plan. The package identifier and APK filename retain their original names for continuity.
+Plans and grants are transient. Recreation can lose the plan. The package identifier and APK filename retain their original names for continuity. Only the next unused Android result code is included in Dayplan’s saved state. Each result is consumed once, and a new launcher intent or recreation discards outstanding result authority.
 
 **Privacy and connections** lists supported destinations without scanning installed apps. **Check on this device** reports the Android version, Dayplan’s microphone permission and AppFunctions availability. It cannot turn on the microphone, grant access or invoke a function. AppFunctions execution remains disabled even if Android reports the service and permission.
 
@@ -92,6 +92,8 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" safety
 Run this suite alone. It starts a fresh owned activity per case, binds only the known synthetic controls, counts checkbox state changes and checks that grants are cleared. The control must change all three items. Secure windows, sensitive rows, a hidden, transparent, clipped or sensitive Stop button, a transparent parent and simulated obscured touches must produce zero changes. The suite uses real Android window and row flags, with synthetic MotionEvent flags for obscuration. It takes no screenshots, installs no overlays and reads no other app. A real overlay or credential-protected lock requires separate validation.
 
 For an isolated handoff check, run the same command with `contracts` instead of `safety`. This requires Google Calendar and Maps handlers on the emulator for package resolution. An Android [ActivityMonitor](https://developer.android.com/reference/android/app/Instrumentation.ActivityMonitor) intercepts every outgoing launch during each fixture and returns a synthetic result. Tests compare the outgoing Android object to the displayed receiver and fields, check the status on return and require fresh grants. No event is saved and no Maps lookup runs.
+
+On the preview, `voice-results` intercepts four private activity launches. It supplies synthetic canceled, duplicate, out-of-range and valid stop IDs. The valid case may create an editable suggestion only. No speech service runs. The separate `voice` suite tests the Android permission denial path.
 
 ## Optional voice preview
 

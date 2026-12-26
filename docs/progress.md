@@ -40,6 +40,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `9b2ccf8`, `1025149` | Recorded all 17 API 34 black-box suites across both builds and corrected launcher identity on resume. | External outcomes remained unverified. |
 | `7c01e74` | The separate test-only runner exercised eight cases on each API 36 build. Real secure and sensitive flags prevented mutations. | Touch obscuration flags were synthetic. |
 | `e2684c8` | Both variants passed 12 Android 16 safety fixtures and the full host suites, including 37 manifest mutations. Reran planning and handoff reviews on the default APK, voice denial and Back gestures on the preview. | Earlier Android versions were tested before this visibility fix. |
+| `16abf07` | Both API 36 variants passed five intercepted outgoing intent and return tests. Reconfirmed the account-free Calendar redirect on the default APK. | No field-level verification inside a receiver. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -58,7 +59,9 @@ The official Google APIs x86_64 revision 7 image matched the size and checksum i
 
 **Blocked · `calendar-return` on both variants.** Google Calendar took focus after approval, then Google Play services appeared. The runner withheld input on the unexpected window. No account interaction or event save was attempted. A matching recipient launch does not establish a return, field mapping or save. Completing this case needs a Calendar handler that can stay in the foreground without account setup. No alternative receiver is authorized.
 
-**Separate intercepted tests.** The `contracts` instrumentation suite intercepts the outgoing Android Intent at the activity boundary before any receiver starts. Both variants passed five cases on API 36. The fixture compared the exact resolved recipient, URI, title, description, times, timezone and extras with the synthetic Coffee preview. Canceled even with a plausible URI, missing data and malformed data all left saves unverified. A well-formed result produced an insertion report only. A Maps return containing an event URI stayed unverified. Every case required fresh grants and observed one launch attempt. These checks cannot establish what a receiving app displayed or saved.
+**Separate intercepted tests.** The `contracts` instrumentation suite intercepts the outgoing Android Intent at the activity boundary before any receiver starts. Both variants passed six cases on API 36. The fixture compared the exact resolved recipient, URI, title, description, times, timezone and extras with the synthetic Coffee preview. Canceled even with a plausible URI, missing data, overflowing IDs and malformed data all left saves unverified. A well-formed result produced an insertion report only. A Maps return containing an event URI stayed unverified. Every case required fresh grants and observed one launch attempt. These checks cannot establish what a receiving app displayed or saved.
+
+The single-use result update passed 19 session and 26 planner host cases, voice and platform assertions and 37 negative manifest checks across the builds. Targeted Android 16 checks passed the six intercepted contracts on both builds, the actual Maps return on the default APK, and four synthetic voice suggestions and microphone denial on the preview. The real Calendar redirect remains unresolved.
 
 The Maps test observed the expected foreground package and returned via Back. Dayplan labeled the search unverified and required new grants. The separate pre-launch tests confirmed Stop with each installed destination, refusal of unavailable Samsung Calendar and expiration of an armed Maps review.
 
@@ -123,6 +126,7 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Invalidate lookups interrupted by Stop. Consume approval before rechecking the target to prevent callback replay. Reject unprintable recipient names and invalid installation metadata.
 - [x] Do not infer a saved event or successful search from launch. Recognize only a matching calendar result shape as an app report. Never retry or perform a follow-up based on it.
 - [x] Compare the actual Android outbound objects with the preview and inject synthetic results without opening an external activity. Assert one dispatch, no follow-up and fresh grants in both variants.
+- [x] Consume a result code before reading its payload, isolate voice suggestions from external receipts, reject stale codes after Stop or recreation and fail closed on exhaustion. Reject Calendar IDs beyond the signed 64-bit range.
 - [x] Exercise local execution, Stop, override, expiry and handoff cancellation on the existing API 35 image with synthetic data.
 - [x] Refuse approval if the full recipient and payload do not fit. Recheck before enabling approval, during review and on the final tap. Test both a clipped Calendar preview and ordinary Calendar and Maps previews.
 - [x] Verify the two installed Google recipients take focus after explicit approval on API 35. Check unverified return and no reused authority. Field mapping in the receiver and actual outcomes remain open.
@@ -142,6 +146,7 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Observe only a consented owned panel. Bound observation time, discard duplicates and stale events, clear transient state on Stop or surface loss. Guide checks current row state on manual events and every 300 ms. No recording or screen stream.
 - [x] Exercise interruption and command validation with synthetic input. No command can approve an action. The optional voice build checks for installed on-device US English and separate OS and session grants.
 - [x] Exercise Android permission denial on API 34, 35 and 36 emulators. Reject listening and keep the plan unchanged.
+- [x] Run synthetic private voice activity results on API 36. A canceled response, duplicates and invalid IDs cannot edit the plan. A valid suggestion grants no handoff authority.
 - [ ] Establish trust in the device recognition service, verify its offline operation, microphone teardown and interruption on an authorized test device.
 - [x] Evaluate need for visual fallback. Owned widgets are directly observable. Map results and calendar saves belong to the destination app. A screenshot is unnecessary for the current local tasks and would expand exposure without providing trusted verification.
 - [ ] For a future task with a demonstrated visual gap, require separate capture consent, least scope, revocation, foreground disclosure, bounded queues and no frames after Stop. No approval for a backend, transmission or external account.

@@ -16,7 +16,8 @@ parser.add_argument("--profile", required=True, type=Path, help="Expected isolat
 parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "handoff", "voice",
                                       "privacy", "clipped", "maps-return", "calendar-return",
                                       "review-timeout", "interrupt", "sleep", "required",
-                                      "clipped-plan", "back-gesture", "outline", "safety", "contracts"])
+                                      "clipped-plan", "back-gesture", "outline", "safety", "contracts",
+                                      "voice-results"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -76,7 +77,8 @@ def instrumentation():
     require(registered == [f"instrumentation:{component} (target={PKG})"],
             "Expected the dedicated test-only APK targeting Dayplan")
     summary = {"safety": "PASS 12 synthetic safety checks",
-               "contracts": "PASS 5 intercepted handoff contracts"}[args.suite]
+               "contracts": "PASS 6 intercepted handoff contracts",
+               "voice-results": "PASS 4 intercepted voice results"}[args.suite]
     result = subprocess.run([adb, "-s", args.serial, "shell", "am", "instrument", "-w", "-r",
                              "-e", "suite", args.suite, component],
                             capture_output=True, timeout=120)
@@ -610,7 +612,7 @@ def voice():
 
 
 if __name__ == "__main__":
-    if args.suite in ("safety", "contracts"):
+    if args.suite in ("safety", "contracts", "voice-results"):
         instrumentation()
         raise SystemExit(0)
     launch()
