@@ -4,13 +4,17 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 | Phase | Verified scope | Evidence still needed |
 | --- | --- | --- |
-| 1 · Local actions | Time budgets, required stops, per-run grants, approved app dispatch, interruption and local read-back | Preview on API 34, delivered obscuration flags and real Calendar or Maps outcomes |
+| 1 · Local actions | Time budgets, required stops, per-run grants, approved app dispatch, interruption and local read-back | Delivered obscuration flags and real Calendar or Maps outcomes |
 | 2 · Perception and voice | Owned widget tree, offline vocabulary tests and Android permission denial | Authorized offline speech, interruption and microphone teardown. No streaming provider configured |
 | 3 · Guide and safety | Guide rendering, Stop, manual override and Back reversal on Android 14 and 16 | Physical displays and independent overlay delivery |
 | 4 · Integrations | Scoped intents and read-only AppFunctions availability | Caller eligibility and a cooperating provider with verifiable outcomes |
 
 
 ## Resume here · 2026-12-26
+
+**Android 14 baseline.** Rebuilt `d05d6a6` from source using Platform 36 revision 2 and Build Tools 36.0.0. Passed 47 agent cases, the ordinary host tests, SDK checks, 20 manifest negatives and signature and payload checks. Only the Agent Preview and test runner were installed on a fresh offline API 34 Google APIs x86_64 revision 14 profile. The original 14 instrumentation cases, launcher flow and 62-second review timeout all passed at 1080×2400, 420 dpi. The separate 1080×1100 fixture refused the clipped review with Stop visible and both grants clear. Original size restored. No credential lock test on API 34.
+
+### Earlier API 36 evidence
 
 **Agent Preview.** Baseline `903d9d5` includes the voice payload checks below. The first opt-in preview (`7c98f59`) uses only its own two-row trip checklist. The ordinary launcher, manifest and app flows are unchanged by this preview. See the [gap analysis](scope.md#gap-analysis-for-the-one-click-preview) and [reproduction steps](../README.md#agent-preview--one-synthetic-click).
 
@@ -20,13 +24,13 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | Packaged surface | 18 ordinary, 19 voice and 20 preview negative manifest checks. Each packaged DEX matched D8 output. Preview class descriptors were absent from both other APKs. Signed payloads matched each unsigned APK. |
 | Instrumentation | On API 36 Google APIs x86_64 revision 7, 1080×2400 portrait at 420 dpi, 13 synthetic cases passed. One verified click, ten refusals and two interrupted or protected post-click outcomes. No external launches. |
 | Visible flow | `agent-ui` passed missing consent, Stop, outside touch, Back, fresh grants and one verified click. `agent-timeout` waited 62 seconds with no action and cleared grants. These tests used the owned app and an offline temporary emulator only. |
-| Remaining | No physical device, API 34 or 35 runtime evidence for this preview. No external tasks, screen capture, model, voice, overlay or credential entry in the preview. |
+| Remaining | At that revision, no physical device or API 34 or 35 runtime evidence. No external tasks, screen capture, model, voice, overlay or credential entry in the preview. |
 
 **Targeted follow-up.** `7c98f59` passed the nonsecure `agent-sleep-review` rehearsal. Preview `2209714` refused an accessibility-hidden ancestor and retained the unverified warning across a second Stop after dispatch. All 14 instrumented cases passed, including those two checks. The separate `agent-compact` test confirmed actual clipping at 1080×1100, visible Stop, zero edits and clear grants. The display returned to 1080×2400. The host and SDK checks, 20 preview manifest negatives, DEX and signature checks passed again. The launcher-based `agent-ui` passed again on this revision. The 62-second preview timeout was exercised on `7c98f59`.
 
 **Credential-lock result on `2209714`.** After a failed setup attempt, Android reported no configured lock. A bounded random test PIN was then configured inside the disposable guest. During `agent-lock` Android reported a secure device, device lock, keyguard lock and noninteractive screen. Before ordinary expiry, the original enabled approval was gone with its listener removed. The test counted zero target clicks and no outgoing activities. This covers cancellation while locking the synthetic preview only. It does not establish which Android callback caused cancellation, behavior after unlock or the other variants' behavior under a credential lock.
 
-**Handoff.** The profile was shut down locked without an unlock attempt. Its scratch directory, test identities, logs and signed copies were removed. Only ignored unsigned builds and installed SDK resources remain. No account, mic grant, new download or deployment was needed. Both preview code milestones were pushed to private `origin/main`. Next, obtain approval for a fresh offline API 34 preview fixture and repeat `agent`, `agent-ui`, `agent-timeout` and `agent-compact` before expanding scope.
+**API 36 cleanup.** The profile was shut down locked without an unlock attempt. Its scratch directory, test identities, logs and signed copies were removed. Only ignored unsigned builds and installed SDK resources remain. No account, mic grant, new download or deployment was needed. Both preview code milestones were pushed to private `origin/main`.
 
 **Reproduce locally.** With the installed tool paths in the environment, run the following from the project root. The build entry point is `build.ps1` at the root. Each full build includes JVM tests. The [preview instructions](../README.md#agent-preview--one-synthetic-click) cover installation, UI tests and the separate display and lock fixtures. Never point these tests at a physical device.
 
@@ -208,7 +212,8 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 ## Phase 1 · Local planning and scoped actions
 
 - [x] Build an opt-in, permission-free source set with a non-exported review activity. Require one approval for one known widget click. Verify original row identities and exactly one expected change. Reject missing, duplicate, clipped, inaccessible or changed targets, stale approvals and replay. Clear grants on interruption and never retry an uncertain dispatch.
-- [ ] Before expanding the typed action set, demonstrate the same one-click refusals on API 34. Define an independently observable postcondition for any new operation. No new execution surface is authorized by these tests.
+- [x] Repeat the original one-click approval and refusal cases on API 34, including timeout and clipped-screen refusal.
+- [ ] For a separately approved navigation, require a verified checklist, fresh grants and a one-use ticket. Verify the new local destination and both displayed values after layout. Test controlled mismatches and interruptions with zero retries.
 
 - [x] Expire even a partial grant pair 60 seconds after the first click. Require attached, labeled and responsive controls, reject checked state alone and consume both choices on a setup attempt. On API 36 verify that setup expires before lookup and only fresh selections can arm review.
 
