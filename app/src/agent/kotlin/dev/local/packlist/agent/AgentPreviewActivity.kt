@@ -28,7 +28,9 @@ class PreviewLauncher : GuardedActivity() {
 }
 
 class AgentPreviewActivity : GuardedActivity() {
-    private lateinit var page: LinearLayout
+    private lateinit var checklist: LinearLayout
+    private var summary: TripSummary? = null
+    private val page get() = summary?.panel ?: checklist
     private lateinit var grants: RunGrants
     private lateinit var review: Button
     private val rows by lazy { Target.entries.map { option(it.label) } }
@@ -38,10 +40,13 @@ class AgentPreviewActivity : GuardedActivity() {
     private var frame: ReadBackFrame? = null
     private var dispatching = false
     private var changes = 0
+    private val operation get() = if (session.hasVerifiedPass) Operation.OPEN_TRIP_SUMMARY else Operation.CHECK_DAY_PASS
+    private val disclosure get() = if (session.hasVerifiedPass) TRIP_DISCLOSURE else DISCLOSURE
+    private val reviewLabel get() = if (session.hasVerifiedPass) TRIP_REVIEW else REVIEW
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        page = installPage("Agent Preview")
+        checklist = installPage("Agent Preview")
         stop.setOnClickListener { cancel() }
         page.addView(explanation)
         grants = RunGrants(CONSENT, ALLOW)
@@ -49,7 +54,10 @@ class AgentPreviewActivity : GuardedActivity() {
             page.addView(box)
             box.setOnClickListener { if (!dispatching) cancel() }
             box.setOnCheckedChangeListener { _, _ ->
-                if (dispatching) changes++ else cancel()
+                if (dispatching) changes++ else {
+                    session.edited()
+                    cancel()
+                }
             }
         }
         page.addView(grants.consent)
@@ -82,6 +90,8 @@ class AgentPreviewActivity : GuardedActivity() {
         frame = null
         backStop.watch(false)
         grants.clear()
+        explanation.text = disclosure
+        review.text = reviewLabel
         review.isEnabled = true
         grants.allow.isEnabled = true
         grants.consent.isEnabled = true
@@ -89,10 +99,44 @@ class AgentPreviewActivity : GuardedActivity() {
         approve.setOnClickListener(null)
         approve.visibility = View.GONE
         status.text = when (session.result) {
-            ActionResult.VERIFIED -> "Verified · Only Day pass changed"
-            ActionResult.UNVERIFIED -> "Unverified · Check both rows. No retry."
+            ActionResult.VERIFIED -> if (summary == null) "Verified · Only Day pass changed"
+                else "Verified · Trip summary matches"
+            ActionResult.UNVERIFIED -> if (summary == null) "Unverified · Check both rows. No retry."
+                else "Unverified · Check the summary. No retry."
             else -> "Stopped · No action approved"
         }
+    }
+
+    // This local transition reuses the guarded window and its fixed Stop.
+    // The destination has a new tree and no grant or approval controls.
+    private inner class TripSummary(values: List<Boolean>) {
+        val panel = column()
+        val title = label(TRIP_TITLE, 21, true)
+        val fields = Target.entries.mapIndexed { i, target ->
+            label(fieldText(target, values[i]), 18)
+        }
+        val back = action(RETURN, ink) {
+            if (running()) cancel()
+            else if (summary === this) {
+                summary = null
+                showPanel(checklist)
+                cancel()
+            }
+        }
+        init {
+            panel.addView(title)
+            fields.forEach { panel.addView(it) }
+            panel.addView(back)
+        }
+    }
+
+    private fun fieldText(target: Target, checked: Boolean) =
+        target.label + if (checked) " · Ready" else " · Still needed"
+
+    private fun showPanel(next: LinearLayout) {
+        scroll.removeAllViews()
+        scroll.addView(next)
+        scroll.scrollTo(0, 0)
     }
 
     private inner class OwnedTree : PerceptionProvider, ActionDispatcher {
@@ -108,14 +152,32 @@ class AgentPreviewActivity : GuardedActivity() {
             return true
         }
 
-        override fun read(): Screen {
+        private fun checkPanel(expected: List<View>) {
             check(environment().allowsAgent() && safeHierarchy(page))
-            val expected = listOf(explanation) + rows + listOf(grants.consent, grants.allow, review)
             check(scroll.childCount == 1 && scroll.getChildAt(0) === page &&
                 page.childCount == expected.size && expected.indices.all { page.getChildAt(it) === expected[it] })
             check(expected.all { safeHierarchy(it) && exposed(it) } && exposed(stop))
             check(expected.all { fullyVisible(it, requireEnabled = false) })
-            check(explanation.text == DISCLOSURE && review.text == REVIEW &&
+        }
+
+        override fun read(): Screen {
+            summary?.let { trip ->
+                checkPanel(listOf(trip.title) + trip.fields + trip.back)
+                check(!checklist.isAttachedToWindow && trip.title.text == TRIP_TITLE &&
+                    trip.back.text == RETURN && trip.back.isEnabled && trip.back.hasOnClickListeners())
+                return Screen(trip.panel, trip.fields.mapIndexed { i, field ->
+                    val target = Target.entries[i]
+                    check(field.isEnabled && !field.isClickable && !field.isLongClickable)
+                    val checked = when (field.text.toString()) {
+                        fieldText(target, true) -> true
+                        fieldText(target, false) -> false
+                        else -> error("Unrecognized trip field")
+                    }
+                    Node(target, field, checked, true)
+                }, Page.TRIP_SUMMARY)
+            }
+            checkPanel(listOf(explanation) + rows + listOf(grants.consent, grants.allow, review))
+            check(explanation.text == disclosure && review.text == reviewLabel &&
                 grants.consent.text == CONSENT && grants.allow.text == ALLOW)
             return Screen(page, rows.mapIndexed { i, row ->
                 val target = Target.entries[i]
@@ -124,30 +186,43 @@ class AgentPreviewActivity : GuardedActivity() {
             })
         }
 
-        override fun click(action: ActionProposal): Boolean {
-            check(action.owner == packageName && action.target == Target.PASS && !dispatching)
-            changes = 0
-            dispatching = true
-            return try { rows.first().performClick() && changes == 1 } finally { dispatching = false }
+        override fun dispatch(action: ActionProposal): Boolean {
+            check(action.owner == packageName && action.operation == operation && summary == null && !dispatching)
+            return when (action.operation) {
+                Operation.CHECK_DAY_PASS -> {
+                    changes = 0
+                    dispatching = true
+                    try { rows.first().performClick() && changes == 1 } finally { dispatching = false }
+                }
+                Operation.OPEN_TRIP_SUMMARY -> {
+                    val trip = TripSummary(rows.map { it.isChecked })
+                    summary = trip
+                    showPanel(trip.panel)
+                    true
+                }
+            }
         }
     }
 
     private fun begin() {
-        if (running()) return cancel()
+        if (running() || summary != null) return cancel()
         val consent = grants.consume()
-        session.start(consent, if (consent) setOf(AGENT_PACKAGE) else emptySet())
+        session.start(consent, if (consent) setOf(AGENT_PACKAGE) else emptySet(), operation)
         val ticket = session.pending ?: return settle()
+        val opening = ticket.operation == Operation.OPEN_TRIP_SUMMARY
+        val message = if (opening) TRIP_MESSAGE else SUMMARY
+        val approval = if (opening) TRIP_APPROVE else APPROVE
         backStop.watch(true)
         grants.consent.isEnabled = false
         grants.allow.isEnabled = false
         review.isEnabled = false
-        status.text = SUMMARY
-        approve.text = APPROVE
+        status.text = message
+        approve.text = approval
         approve.isEnabled = false
         approve.visibility = View.VISIBLE
         fun intact() = runCatching {
-            environmentFor(page).allowsAgent() && fullyVisible(status) && status.text == SUMMARY &&
-                visibleApproval(APPROVE)
+            environmentFor(page).allowsAgent() && fullyVisible(status) && status.text == message &&
+                visibleApproval(approval)
         }.getOrDefault(false)
         fun poll() {
             if (session.pending !== ticket) return
@@ -186,5 +261,11 @@ class AgentPreviewActivity : GuardedActivity() {
         const val REVIEW = "Review one click"
         const val APPROVE = "Approve · Check Day pass"
         const val SUMMARY = "Check Day pass once · 60 seconds"
+        const val TRIP_TITLE = "Trip summary"
+        const val TRIP_DISCLOSURE = "Open Trip summary in Dayplan. It will show Day pass as ready and Travel bag as still needed. No rows change and nothing is sent."
+        const val TRIP_REVIEW = "Review trip summary"
+        const val TRIP_MESSAGE = "Open local summary · 60 seconds"
+        const val TRIP_APPROVE = "Approve · Open trip summary"
+        const val RETURN = "Back to checklist"
     }
 }

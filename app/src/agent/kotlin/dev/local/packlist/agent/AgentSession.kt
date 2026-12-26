@@ -6,12 +6,13 @@ import dev.local.packlist.TIME_LIMIT_MS
 
 enum class Target(val label: String) { PASS("Day pass"), BAG("Travel bag") }
 data class Node(val target: Target, val identity: Any, val checked: Boolean, val usable: Boolean)
-data class Screen(val root: Any, val nodes: List<Node>)
+enum class Page { CHECKLIST, TRIP_SUMMARY }
+data class Screen(val root: Any, val nodes: List<Node>, val page: Page = Page.CHECKLIST)
 
 // No coordinates, supplied strings, arbitrary packages or executable callbacks in a proposal.
-class ActionProposal internal constructor() {
+enum class Operation { CHECK_DAY_PASS, OPEN_TRIP_SUMMARY }
+class ActionProposal internal constructor(val operation: Operation) {
     val owner = AGENT_PACKAGE
-    val target = Target.PASS
 }
 
 enum class ActionResult { VERIFIED, UNVERIFIED, STOPPED }
@@ -22,7 +23,7 @@ interface PerceptionProvider {
 }
 
 fun interface ActionDispatcher {
-    fun click(action: ActionProposal): Boolean
+    fun dispatch(action: ActionProposal): Boolean
 }
 
 object SafetyGate {
@@ -34,15 +35,24 @@ object SafetyGate {
 // Compare object identities too. Replacing a row with a lookalike breaks the review.
 object ResultVerifier {
     fun matches(before: Screen, after: Screen, clicked: Boolean): Boolean =
-        SafetyGate.permits(after, before.root) && before.nodes.zip(after.nodes).all { (a, b) ->
+        before.page == Page.CHECKLIST && after.page == before.page &&
+            SafetyGate.permits(after, before.root) && before.nodes.zip(after.nodes).all { (a, b) ->
             a.identity === b.identity && b.checked == (a.checked || (clicked && a.target == Target.PASS))
         }
+
+    // Only this action may replace the checklist. Both values must survive
+    // the move to distinct, read-only summary fields in the original order.
+    fun summary(before: Screen, after: Screen): Boolean =
+        before.page == Page.CHECKLIST && after.page == Page.TRIP_SUMMARY &&
+            after.root !== before.root && SafetyGate.permits(after, after.root) &&
+            after.nodes.none { field -> before.nodes.any { it.identity === field.identity } } &&
+            before.nodes.map { it.checked } == after.nodes.map { it.checked }
 }
 
 class ApprovalGate {
     var pending: ActionProposal? = null
         private set
-    fun propose() { pending = ActionProposal() }
+    fun propose(operation: Operation) { pending = ActionProposal(operation) }
     fun clear() { pending = null }
     fun consume(ticket: ActionProposal): Boolean {
         if (pending !== ticket) return false
@@ -64,6 +74,9 @@ class SessionController(
     val running get() = active != null
     private var started = 0L
     private var baseline: Screen? = null
+    // In-memory evidence, never an approval. Manual edits invalidate it.
+    private var verifiedChecklist: Screen? = null
+    val hasVerifiedPass get() = verifiedChecklist != null
     private var dispatched: ActionProposal? = null
     private var busy = false
     var result: ActionResult? = null
@@ -79,6 +92,11 @@ class SessionController(
 
     fun stop() {
         if (running) end(if (dispatched == null) ActionResult.STOPPED else ActionResult.UNVERIFIED)
+    }
+
+    fun edited() {
+        verifiedChecklist = null
+        stop()
     }
 
     private inline fun guarded(block: () -> Unit) {
@@ -101,7 +119,7 @@ class SessionController(
         return copy
     }
 
-    fun start(consent: Boolean, allowed: Set<String>) = guarded {
+    fun start(consent: Boolean, allowed: Set<String>, operation: Operation = Operation.CHECK_DAY_PASS) = guarded {
         if (running || !consent || allowed != setOf(AGENT_PACKAGE)) {
             if (running) stop() else end(ActionResult.STOPPED)
             return@guarded
@@ -111,9 +129,17 @@ class SessionController(
         result = null
         started = now()
         val tree = inspect(token)
-        check(tree.nodes.none { it.checked })
+        check(tree.page == Page.CHECKLIST)
+        when (operation) {
+            Operation.CHECK_DAY_PASS -> {
+                check(tree.nodes.none { it.checked })
+                verifiedChecklist = null
+            }
+            Operation.OPEN_TRIP_SUMMARY ->
+                check(ResultVerifier.matches(checkNotNull(verifiedChecklist), tree, false))
+        }
         baseline = tree
-        approval.propose()
+        approval.propose(operation)
     }
 
     fun poll(ticket: ActionProposal) = guarded {
@@ -131,7 +157,7 @@ class SessionController(
         check(ResultVerifier.matches(checkNotNull(baseline), inspect(token), false))
         live(token)
         dispatched = ticket
-        check(dispatcher.click(ticket))
+        check(dispatcher.dispatch(ticket))
         live(token)
     }
 
@@ -139,8 +165,14 @@ class SessionController(
     fun verify(ticket: ActionProposal) = guarded {
         if (dispatched !== ticket) return@guarded
         val token = checkNotNull(active)
-        check(ResultVerifier.matches(checkNotNull(baseline), inspect(token), true))
+        val before = checkNotNull(baseline)
+        val after = inspect(token)
+        when (ticket.operation) {
+            Operation.CHECK_DAY_PASS -> check(ResultVerifier.matches(before, after, true))
+            Operation.OPEN_TRIP_SUMMARY -> check(ResultVerifier.summary(before, after))
+        }
         live(token)
+        if (ticket.operation == Operation.CHECK_DAY_PASS) verifiedChecklist = after
         end(ActionResult.VERIFIED)
     }
 

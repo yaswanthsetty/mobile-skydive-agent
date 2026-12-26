@@ -4,13 +4,15 @@ An Android-first Kotlin prototype. Dayplan turns selected activities into an iti
 
 See [the progress record and acceptance backlog](docs/progress.md) and [platform checks](docs/scope.md).
 
-## Agent Preview · one synthetic click
+## Agent Preview
 
-This opt-in APK replaces the other test variants on the same disposable emulator. It has a separate launcher and a non-exported review screen. It cannot open Calendar or Maps, listen, capture the display, send data or automate another app. The [gap analysis](docs/scope.md#gap-analysis-for-the-one-click-preview) compares the report, ordinary Dayplan, the preview and remaining work.
+This opt-in APK replaces the other test variants on the same disposable emulator. It has a separate launcher and a non-exported review screen. It cannot open Calendar or Maps, listen, capture the display, send data or automate another app. The [gap analysis](docs/scope.md#agent-preview-gap-analysis) compares the report, ordinary Dayplan, the preview and remaining work.
 
 1. Choose **Enter preview**. Start with both sample rows unchecked. Select the one-review consent and the Dayplan-only grant. Select **Review one click** within one minute of the first selection.
 2. Read the proposed change. **Approve · Check Day pass** authorizes one click within the 60-second review. Stop, Back or a touch elsewhere cancels. The first interrupting touch is consumed.
 3. **Verified** means the same two widgets were read at the next pre-draw with only Day pass newly checked. **Unverified** means a click may have occurred. Check the rows manually. Dayplan never retries. A stopped review gives no authority for another attempt.
+4. After a verified click, review the exact destination and fields. Give both grants again and choose **Review trip summary**. **Approve · Open trip summary** authorizes one transition within this same activity. The first click cannot open it. Stop, Back, outside touch or expiry cancels the review.
+5. **Verified · Trip summary matches** means Dayplan read the new screen after layout and found **Day pass · Ready** and **Travel bag · Still needed**, in order. An unexpected, clipped or protected result stays unverified. **Back to checklist** returns manually with no grants. Editing a row invalidates the verified checklist even if the edit is undone.
 
 The preview requires all controls and labels to fit. Use the standard offline portrait fixture below. A manual change clears pending grants. To repeat the example after success, uncheck Day pass manually and give fresh grants.
 
@@ -26,9 +28,12 @@ $adb = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-ui
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-timeout
+python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-summary
+python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip
+python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-timeout
 ```
 
-The `agent` suite exercises Android widgets with instrumentation. The latter two suites exercise the launcher and visible controls using the synthetic app tree. The runner compares the installed preview to the local signed APK. The separately authorized `agent-sleep-review` and `agent-lock` suites use the same restrictions as the [interruption tests](#offline-emulator-checks) and require `--account-free`. They monitor the Day pass click count and use no screen dump.
+The `agent` and `agent-summary` suites use instrumentation. The remaining suites exercise the launcher and visible controls using the synthetic app tree. Each timeout suite waits 62 seconds during the corresponding review. The runner compares the installed preview to the local signed APK. The separately authorized `agent-sleep-review` and `agent-lock` suites use the same restrictions as the [interruption tests](#offline-emulator-checks) and require `--account-free`. They monitor the Day pass click count and use no screen dump.
 
 On the separate 1080×1100 portrait fixture, run `agent-compact` with the same instrumentation APK. The runner checks that the review button is clipped with Stop visible, exercises setup programmatically, then checks for an unchanged list and cleared grants. This is a refusal test. It does not demonstrate usability at that size.
 

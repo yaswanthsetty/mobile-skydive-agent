@@ -11,6 +11,7 @@ private class Fixture : PerceptionProvider, ActionDispatcher {
     var tree = Screen(Any(), Target.entries.map { Node(it, Any(), false, true) })
     var reads = 0
     var clicks = 0
+    var opens = 0
     var onRead: () -> Unit = {}
     var afterClick: () -> Unit = {}
     var success = true
@@ -20,10 +21,18 @@ private class Fixture : PerceptionProvider, ActionDispatcher {
         onRead()
         return tree
     }
-    override fun click(action: ActionProposal): Boolean {
-        check(action.owner == AGENT_PACKAGE && action.target == Target.PASS)
-        clicks++
-        update(0) { it.copy(checked = true) }
+    override fun dispatch(action: ActionProposal): Boolean {
+        check(action.owner == AGENT_PACKAGE)
+        when (action.operation) {
+            Operation.CHECK_DAY_PASS -> {
+                clicks++
+                update(0) { it.copy(checked = true) }
+            }
+            Operation.OPEN_TRIP_SUMMARY -> {
+                opens++
+                tree = Screen(Any(), tree.nodes.map { it.copy(identity = Any()) }, Page.TRIP_SUMMARY)
+            }
+        }
         afterClick()
         return success
     }
@@ -32,6 +41,19 @@ private class Fixture : PerceptionProvider, ActionDispatcher {
     }
     fun start() = session.start(true, setOf(AGENT_PACKAGE))
     fun arm(): ActionProposal { start(); return checkNotNull(session.pending) }
+    fun requestSummary(consent: Boolean = true, apps: Set<String> = setOf(AGENT_PACKAGE)) =
+        session.start(consent, apps, Operation.OPEN_TRIP_SUMMARY)
+    fun verifiedPass(): ActionProposal {
+        val click = arm()
+        check(click.operation == Operation.CHECK_DAY_PASS)
+        finish(click, ActionResult.VERIFIED, 1)
+        check(session.hasVerifiedPass && opens == 0)
+        return click
+    }
+    fun armSummary(): ActionProposal {
+        requestSummary()
+        return checkNotNull(session.pending).also { check(it.operation == Operation.OPEN_TRIP_SUMMARY) }
+    }
     fun finish(ticket: ActionProposal, expected: ActionResult, count: Int) {
         session.approve(ticket) { true }
         session.verify(ticket)
@@ -130,6 +152,113 @@ fun main() {
         check(session.result == null && clicks == 1 && session.pending == null)
         finish(ticket, ActionResult.VERIFIED, 1)
         check(reads == 3)
+    }
+    test("manual state is not a verified click") {
+        update(0) { it.copy(checked = true) }
+        requestSummary()
+        check(session.result == stop && !session.running && opens == 0)
+    }
+    test("unverified click never unlocks summary") {
+        success = false
+        finish(arm(), unknown, 1)
+        requestSummary()
+        check(session.result == stop && !session.running && opens == 0)
+    }
+    test("new grants needed before summary perception") {
+        verifiedPass()
+        val oldReads = reads
+        requestSummary(false)
+        requestSummary(apps = emptySet())
+        requestSummary(apps = setOf(AGENT_PACKAGE, "other"))
+        check(session.result == stop && reads == oldReads && opens == 0)
+    }
+    test("manual edit invalidates proof even if undone") {
+        verifiedPass()
+        session.edited()
+        requestSummary()
+        check(!session.hasVerifiedPass && session.result == stop && opens == 0)
+    }
+    test("replaced verified row") {
+        verifiedPass()
+        update(0) { it.copy(identity = Any()) }
+        requestSummary()
+        check(session.result == stop && opens == 0)
+    }
+    test("cross-action tickets and replay") {
+        val click = verifiedPass()
+        val old = armSummary()
+        session.stop()
+        val fresh = armSummary()
+        for (stale in listOf(click, old)) {
+            session.approve(stale) { true }
+            session.expire(stale)
+            session.poll(stale)
+            session.verify(stale)
+        }
+        check(session.pending === fresh && opens == 0)
+        session.approve(fresh) { true }
+        session.verify(click)
+        check(session.result == null && opens == 1)
+        finish(fresh, ActionResult.VERIFIED, 1)
+        check(tree.page == Page.TRIP_SUMMARY && opens == 1)
+        requestSummary()
+        check(session.result == stop && opens == 1)
+    }
+    test("new deadline for summary") {
+        verifiedPass()
+        time += TIME_LIMIT_MS
+        val t = armSummary()
+        time += TIME_LIMIT_MS
+        finish(t, stop, 1)
+        check(opens == 0)
+    }
+    for ((name, change) in bad + listOf<Pair<String, Fixture.() -> Unit>>(
+        "lost pass" to { update(0) { it.copy(checked = false) } },
+        "unexpected navigation" to { tree = tree.copy(page = Page.TRIP_SUMMARY) }
+    )) {
+        if (name == "changed target") continue // Already checked by the first action.
+        test("summary approval $name") {
+            verifiedPass()
+            val t = armSummary()
+            change()
+            finish(t, stop, 1)
+            check(opens == 0)
+        }
+    }
+    val failures = listOf<Pair<String, Fixture.() -> Unit>>(
+        "unexpected page" to { tree = tree.copy(page = Page.CHECKLIST) },
+        "wrong displayed pass" to { update(0) { it.copy(checked = false) } },
+        "wrong displayed bag" to { update(1) { it.copy(checked = true) } },
+        "missing field" to { tree = tree.copy(nodes = tree.nodes.drop(1)) },
+        "duplicate field" to { tree = tree.copy(nodes = tree.nodes + tree.nodes.first()) },
+        "reordered" to { tree = tree.copy(nodes = tree.nodes.reversed()) },
+        "hidden field" to { update(1) { it.copy(usable = false) } },
+        "protected destination" to { env = env.copy(protectedWindow = true) },
+        "lost focus" to { env = env.copy(foreground = false) },
+        "stop inside navigation" to { session.stop() },
+        "stop during read-back" to { onRead = { session.stop() } },
+        "late callback" to { time += TIME_LIMIT_MS },
+        "navigation exception" to { error("failed to navigate") }
+    )
+    for ((name, failure) in failures) test("summary $name") {
+        verifiedPass()
+        afterClick = { failure() }
+        finish(armSummary(), unknown, 1)
+        check(opens == 1)
+    }
+    test("same root cannot prove navigation") {
+        verifiedPass()
+        val old = tree
+        afterClick = { tree = tree.copy(root = old.root) }
+        finish(armSummary(), unknown, 1)
+        check(opens == 1)
+    }
+    test("reused checklist fields cannot prove navigation") {
+        verifiedPass()
+        val old = tree
+        afterClick = { tree = tree.copy(nodes = old.nodes) }
+        finish(armSummary(), unknown, 1)
+        check(opens == 1)
     }
     println("$passed agent session tests passed")
 }

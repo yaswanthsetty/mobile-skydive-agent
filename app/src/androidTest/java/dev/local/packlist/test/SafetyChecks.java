@@ -60,6 +60,15 @@ public final class SafetyChecks extends Instrumentation {
                 finish(Activity.RESULT_OK, result);
                 return;
             }
+            if ("agent-summary".equals(suite)) {
+                for (TripCase scenario : TripCase.values()) {
+                    runTrip(scenario);
+                    passed++;
+                }
+                result.putString("summary", "PASS " + passed + " trip summary checks");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if ("agent".equals(suite)) {
                 for (AgentCase scenario : AgentCase.values()) {
                     runAgent(scenario);
@@ -104,7 +113,8 @@ public final class SafetyChecks extends Instrumentation {
             result.putString("summary", "PASS " + passed + " synthetic safety checks");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
-            Enum<?>[] cases = "agent".equals(suite) ? AgentCase.values() : "contracts".equals(suite) ? Return.values() :
+            Enum<?>[] cases = "agent-summary".equals(suite) ? TripCase.values() :
+                    "agent".equals(suite) ? AgentCase.values() : "contracts".equals(suite) ? Return.values() :
                     "budget".equals(suite) ? BudgetCase.values() : Case.values();
             String name = lockSuite() ? "LOCK" :
                     "split".equals(suite) ? "SPLIT" : "voice-results".equals(suite) ? "VOICE" :
@@ -493,7 +503,112 @@ public final class SafetyChecks extends Instrumentation {
                         "Unverified · Check both rows. No retry." : "Stopped · No action approved") != null,
                         "wrong outcome");
                 check(!((CheckBox) find(root, ONE)).isChecked() && !((CheckBox) find(root, ONLY)).isChecked() &&
-                        find(root, "Review one click").isEnabled(), "grants or review survived");
+                        find(root, verified ? TRIP_REVIEW : "Review one click").isEnabled(), "grants or review survived");
+            });
+        } finally {
+            removeMonitor(capture);
+            ui(activity::finish);
+        }
+    }
+
+    private static final String TRIP_REVIEW = "Review trip summary";
+    private static final String TRIP_OPEN = "Approve · Open trip summary";
+    private static final String TRIP_PASS = "Day pass · Ready";
+    private static final String TRIP_BAG = "Travel bag · Still needed";
+    private enum TripCase {
+        SUCCESS, NO_GRANTS, STOP, WRONG_APPROVAL, CHANGED_CHECKLIST, PROTECTED_SOURCE,
+        WRONG_PASS, WRONG_BAG, DUPLICATE, MISSING, INACCESSIBLE, SENSITIVE, CLIPPED, SECURE, STOP_AFTER
+    }
+
+    private void runTrip(TripCase scenario) {
+        Activity activity = startActivitySync(new Intent().setClassName(APP, APP + PREVIEW)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        Capture capture = new Capture(Return.CANCELLED);
+        addMonitor(capture);
+        CheckBox[] source = new CheckBox[2];
+        CheckBox[] grants = new CheckBox[2];
+        int[] clicks = {0};
+        try {
+            awaitFocus(activity);
+            View root = activity.getWindow().getDecorView();
+            ui(() -> {
+                source[0] = (CheckBox) find(root, "Day pass");
+                source[1] = (CheckBox) find(root, "Travel bag");
+                source[0].setOnClickListener(v -> clicks[0]++);
+                armPreview(root);
+            });
+            SystemClock.sleep(1050);
+            ui(() -> press(root, APPROVE_PASS));
+            SystemClock.sleep(450);
+            ui(() -> {
+                check(find(root, "Verified · Only Day pass changed") != null && find(root, "Trip summary") == null,
+                        "expected a verified checklist only");
+                grants[0] = (CheckBox) find(root, ONE);
+                grants[1] = (CheckBox) find(root, ONLY);
+                check(!grants[0].isChecked() && !grants[1].isChecked(), "first grants survived");
+                if (scenario != TripCase.NO_GRANTS) {
+                    press(root, ONE);
+                    press(root, ONLY);
+                }
+                press(root, TRIP_REVIEW);
+            });
+            SystemClock.sleep(1050);
+            ui(() -> {
+                Button open = (Button) find(root, TRIP_OPEN);
+                if (scenario == TripCase.NO_GRANTS) {
+                    check(open == null, "unauthorized proposal");
+                    return;
+                }
+                check(open != null && open.isShown() && open.isEnabled(), "summary not armed");
+                if (scenario == TripCase.STOP) press(root, "Stop");
+                if (scenario == TripCase.WRONG_APPROVAL) open.setText(APPROVE_PASS);
+                if (scenario == TripCase.CHANGED_CHECKLIST) source[1].setText("Changed");
+                if (scenario == TripCase.PROTECTED_SOURCE) activity.getWindow().addFlags(SECURE);
+                open.performClick();
+                open.performClick();
+                if (scenario == TripCase.PROTECTED_SOURCE) activity.getWindow().clearFlags(SECURE);
+                if (find(root, "Trip summary") == null) return;
+                TextView pass = find(root, TRIP_PASS);
+                TextView bag = find(root, TRIP_BAG);
+                ViewGroup page = (ViewGroup) pass.getParent();
+                switch (scenario) {
+                    case WRONG_PASS: pass.setText("Day pass · Still needed"); break;
+                    case WRONG_BAG: bag.setText("Travel bag · Ready"); break;
+                    case DUPLICATE:
+                        TextView extra = new TextView(activity);
+                        extra.setText(TRIP_PASS);
+                        page.addView(extra);
+                        break;
+                    case MISSING: page.removeView(bag); break;
+                    case INACCESSIBLE: page.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS); break;
+                    case SENSITIVE: bag.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES); break;
+                    case CLIPPED: pass.setTranslationX(root.getWidth()); break;
+                    case SECURE: activity.getWindow().addFlags(SECURE); break;
+                    case STOP_AFTER: press(root, "Stop"); break;
+                    default: break;
+                }
+            });
+            SystemClock.sleep(450);
+            ui(() -> {
+                if (scenario == TripCase.SECURE) activity.getWindow().clearFlags(SECURE);
+                boolean refused = scenario == TripCase.NO_GRANTS || scenario == TripCase.STOP ||
+                        scenario == TripCase.WRONG_APPROVAL || scenario == TripCase.CHANGED_CHECKLIST ||
+                        scenario == TripCase.PROTECTED_SOURCE;
+                check(!grants[0].isChecked() && !grants[1].isChecked(), "summary grants survived");
+                check((find(root, "Trip summary") == null) == refused &&
+                        source[0].isAttachedToWindow() == refused, "unexpected page");
+                String expected = refused ? "Stopped · No action approved" : scenario == TripCase.SUCCESS ?
+                        "Verified · Trip summary matches" : "Unverified · Check the summary. No retry.";
+                check(find(root, expected) != null, "wrong navigation result");
+                if (scenario == TripCase.SUCCESS) {
+                    check(find(root, TRIP_PASS) != null && find(root, TRIP_BAG) != null &&
+                            find(root, ONE) == null && find(root, ONLY) == null, "summary fields or grants");
+                    press(root, "Back to checklist");
+                    check(find(root, TRIP_REVIEW) != null && !grants[0].isChecked() &&
+                            !grants[1].isChecked(), "authority on return");
+                }
+                check(capture.calls == 0 && clicks[0] == 1 && source[0].isChecked() && !source[1].isChecked(),
+                        "unexpected activity or row change");
             });
         } finally {
             removeMonitor(capture);

@@ -12,11 +12,15 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-26
 
+**Two-screen Agent Preview.** The earlier API 34 baseline is recorded in `f31d934`. Added separate `CHECK_DAY_PASS` and `OPEN_TRIP_SUMMARY` operations within the preview only. The navigation must start from a verified, unchanged checklist. It consumes new grants and approval, and independently checks both destination fields on the next pre-draw. The host build passed 83 agent cases, 24 session cases, 30 planner cases, voice and SDK checks, 20 negative manifest checks and the packaged DEX and signature checks. Twelve Python runner tests passed.
+
+On the same offline Android 14 profile, 15 new instrumentation cases passed. One verified the two fields and manual return, five refused before opening and nine reported unverified after interruption or an incorrect, inaccessible, clipped or protected destination. The tests counted a single initial pass click and no outgoing activities. These are local UI results only.
+
 **Android 14 baseline.** Rebuilt `d05d6a6` from source using Platform 36 revision 2 and Build Tools 36.0.0. Passed 47 agent cases, the ordinary host tests, SDK checks, 20 manifest negatives and signature and payload checks. Only the Agent Preview and test runner were installed on a fresh offline API 34 Google APIs x86_64 revision 14 profile. The original 14 instrumentation cases, launcher flow and 62-second review timeout all passed at 1080×2400, 420 dpi. The separate 1080×1100 fixture refused the clipped review with Stop visible and both grants clear. Original size restored. No credential lock test on API 34.
 
 ### Earlier API 36 evidence
 
-**Agent Preview.** Baseline `903d9d5` includes the voice payload checks below. The first opt-in preview (`7c98f59`) uses only its own two-row trip checklist. The ordinary launcher, manifest and app flows are unchanged by this preview. See the [gap analysis](scope.md#gap-analysis-for-the-one-click-preview) and [reproduction steps](../README.md#agent-preview--one-synthetic-click).
+**Agent Preview.** Baseline `903d9d5` includes the voice payload checks below. The first opt-in preview (`7c98f59`) uses only its own two-row trip checklist. The ordinary launcher, manifest and app flows are unchanged by this preview. See the [gap analysis](scope.md#agent-preview-gap-analysis) and [reproduction steps](../README.md#agent-preview).
 
 | Check | Evidence for the first preview build |
 | --- | --- |
@@ -32,7 +36,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 **API 36 cleanup.** The profile was shut down locked without an unlock attempt. Its scratch directory, test identities, logs and signed copies were removed. Only ignored unsigned builds and installed SDK resources remain. No account, mic grant, new download or deployment was needed. Both preview code milestones were pushed to private `origin/main`.
 
-**Reproduce locally.** With the installed tool paths in the environment, run the following from the project root. The build entry point is `build.ps1` at the root. Each full build includes JVM tests. The [preview instructions](../README.md#agent-preview--one-synthetic-click) cover installation, UI tests and the separate display and lock fixtures. Never point these tests at a physical device.
+**Reproduce locally.** With the installed tool paths in the environment, run the following from the project root. The build entry point is `build.ps1` at the root. Each full build includes JVM tests. The [preview instructions](../README.md#agent-preview) cover installation, UI tests and the separate display and lock fixtures. Never point these tests at a physical device.
 
 ```powershell
 .\build.ps1
@@ -213,7 +217,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 
 - [x] Build an opt-in, permission-free source set with a non-exported review activity. Require one approval for one known widget click. Verify original row identities and exactly one expected change. Reject missing, duplicate, clipped, inaccessible or changed targets, stale approvals and replay. Clear grants on interruption and never retry an uncertain dispatch.
 - [x] Repeat the original one-click approval and refusal cases on API 34, including timeout and clipped-screen refusal.
-- [ ] For a separately approved navigation, require a verified checklist, fresh grants and a one-use ticket. Verify the new local destination and both displayed values after layout. Test controlled mismatches and interruptions with zero retries.
+- [x] For a separately approved navigation, require a verified checklist, fresh grants and a one-use ticket. Verify the new local destination and both displayed values after layout. Test controlled mismatches and interruptions with zero retries.
 
 - [x] Expire even a partial grant pair 60 seconds after the first click. Require attached, labeled and responsive controls, reject checked state alone and consume both choices on a setup attempt. On API 36 verify that setup expires before lookup and only fresh selections can arm review.
 

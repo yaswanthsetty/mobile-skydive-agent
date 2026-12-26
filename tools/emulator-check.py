@@ -22,7 +22,7 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan",
                                       "fixture-dialog", "grant-timeout", "sleep-review", "lock", "budget",
                                       "agent", "agent-ui", "agent-timeout", "agent-lock", "agent-sleep-review",
-                                      "agent-compact"])
+                                      "agent-compact", "agent-summary", "agent-trip", "agent-trip-timeout"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -150,6 +150,7 @@ def instrumentation():
                "agent-lock": "PASS agent-lock revoked armed review without dispatch",
                "agent-sleep-review": "PASS agent-sleep-review revoked armed review without dispatch",
                "agent": "PASS 14 owned Agent Preview checks",
+               "agent-summary": "PASS 15 trip summary checks",
                "agent-compact": "PASS compact Agent Preview refused clipped screen",
                "sleep-review": "PASS sleep-review revoked armed review without dispatch",
                "safety": "PASS 26 synthetic safety checks",
@@ -1057,7 +1058,9 @@ def voice():
 def agent_ui():
     def idle(checked=False):
         find("Stop")
-        require(not matches("Approve ·") and find("Review one click")["enabled"] == "true", "Review survived")
+        review = "Review trip summary" if checked else "Review one click"
+        require(not matches("Approve ·") and not matches("Trip summary") and find(review)["enabled"] == "true",
+                "Review or destination survived")
         for label in ("Day pass", "Travel bag", "I consent", "Allow only"):
             state = "true" if label == "Day pass" and checked else "false"
             require(find(label)["checked"] == state, "Unexpected row or grant")
@@ -1095,10 +1098,54 @@ def agent_ui():
     idle(checked=True)
     find("Verified · Only Day pass changed")
     print("PASS Agent Preview missing consent, Stop, override, Back, one click and read-back")
+    if args.suite not in ("agent-trip", "agent-trip-timeout"):
+        return
+
+    def review_trip():
+        find("Open Trip summary in Dayplan.")
+        press("I consent", "Allow only", "Review trip summary", delay=1.1)
+        find("Open local summary")
+        find("Stop")
+        require(find("Approve · Open trip summary")["enabled"] == "true", "Missing navigation approval")
+        require(not matches("Trip summary"), "Navigation before approval")
+
+    press("Review trip summary")
+    idle(checked=True)
+    find("Stopped")
+    review_trip()
+    if args.suite == "agent-trip-timeout":
+        time.sleep(62)
+        read()
+        idle(checked=True)
+        find("Stopped")
+        print("PASS navigation deadline preserved the verified checklist without opening the summary")
+        return
+    for action in ("Stop", "Travel bag", "Back"):
+        if action == "Back":
+            shell(guarded_input("input keyevent BACK"))
+            time.sleep(.6)
+            read()
+        else:
+            press(action)
+        idle(checked=True)
+        find("Stopped")
+        review_trip()
+    press("Approve · Open trip summary")
+    for label in ("Trip summary", "Day pass · Ready", "Travel bag · Still needed",
+                  "Verified · Trip summary matches", "Stop", "Back to checklist"):
+        find(label)
+    for label in ("I consent", "Allow only", "Approve ·", "Review trip"):
+        require(not matches(label), "Unexpected controls on destination")
+    press("Back to checklist")
+    idle(checked=True)
+    press("I consent", "Allow only", "Day pass")
+    idle()
+    print("PASS separate approval, cancellation, two summary fields, manual return and edit revocation")
 
 
 if __name__ == "__main__":
-    if lock_review or args.suite in ("safety", "contracts", "voice-results", "split", "budget", "agent", "agent-compact"):
+    if lock_review or args.suite in ("safety", "contracts", "voice-results", "split", "budget",
+                                    "agent", "agent-compact", "agent-summary"):
         instrumentation()
         raise SystemExit(0)
     launch()
