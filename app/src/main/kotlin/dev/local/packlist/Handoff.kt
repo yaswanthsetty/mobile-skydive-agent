@@ -50,8 +50,12 @@ class Handoff(
     class Ticket internal constructor(val request: Request, val target: HandlerId, val expires: Long)
     var pending: Ticket? = null
         private set
+    private var generation = Any()
 
-    fun stop() { pending = null }
+    fun stop() {
+        generation = Any()
+        pending = null
+    }
 
     private fun safe(request: Request, expires: Long): Boolean {
         if (!gateway.environment().allowsAgent() || elapsed() >= expires) return false
@@ -61,12 +65,17 @@ class Handoff(
     fun prepare(request: Request, consent: Boolean, allowed: Set<String>): Ticket? {
         stop()
         if (!consent || allowed != setOf(request.app.pkg)) return null
+        val attempt = generation
         val expires = elapsed() + TIME_LIMIT_MS
         return try {
-            if (!safe(request, expires)) return null
+            if (!safe(request, expires) || attempt !== generation) return null
             val id = gateway.resolve(request) ?: return null
-            if (id.pkg != request.app.pkg || id.activity.isBlank() || id.signer.isBlank() ||
-                !safe(request, expires)) return null
+            // This name is shown verbatim in the recipient preview. Refuse
+            // control characters, bidi overrides and ambiguous identifiers.
+            if (id.pkg != request.app.pkg || id.activity.length !in 1..255 ||
+                !id.activity.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*(?:[.][A-Za-z_$][A-Za-z0-9_$]*)*")) ||
+                id.signer.isBlank() || id.uid < 0 || id.updated <= 0 ||
+                !safe(request, expires) || attempt !== generation) return null
             Ticket(request, id, expires).also { pending = it }
         } catch (_: Exception) {
             null
@@ -85,11 +94,14 @@ class Handoff(
     // True means only that the platform launch call returned normally.
     fun approve(ticket: Ticket, displayed: Request): Boolean {
         if (pending !== ticket) return false
+        // Consume before entering any adapter. Stop must still be able to
+        // invalidate a lookup in progress, even when no ticket is pending.
+        pending = null
+        val attempt = generation
         return try {
             if (ticket.request != displayed || !safe(displayed, ticket.expires) ||
-                gateway.resolve(displayed) != ticket.target || !safe(displayed, ticket.expires) ||
-                pending !== ticket) return false
-            stop()
+                attempt !== generation || gateway.resolve(displayed) != ticket.target ||
+                !safe(displayed, ticket.expires) || attempt !== generation) return false
             gateway.launch(displayed, ticket.target)
             true
         } catch (_: Exception) {

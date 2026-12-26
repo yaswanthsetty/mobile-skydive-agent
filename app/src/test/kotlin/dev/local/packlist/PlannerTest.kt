@@ -83,6 +83,36 @@ fun main() {
         }
         check(queries == 0)
     }
+    test("stop during initial lookup cannot resurrect a review") {
+        onResolve = { flow.stop() }
+        check(flow.prepare(draft, true, setOf(draft.app.pkg)) == null)
+        check(flow.pending == null && launches == 0)
+    }
+    test("approval is consumed before a second lookup can reenter it") {
+        val ticket = prepare()
+        var replayed = false
+        onResolve = {
+            onResolve = {}
+            replayed = flow.approve(ticket, draft)
+        }
+        check(flow.approve(ticket, draft))
+        check(!replayed && queries == 2 && launches == 1 && flow.pending == null)
+    }
+    test("stop during approval lookup prevents launch") {
+        val ticket = prepare()
+        onResolve = { flow.stop() }
+        check(!flow.approve(ticket, draft))
+        check(launches == 0 && flow.pending == null)
+    }
+    test("unprintable activity names and invalid installation metadata fail closed") {
+        val good = checkNotNull(handler)
+        for (bad in listOf(good.copy(activity = "Editor\nOther"), good.copy(activity = "\u202eEditor"),
+            good.copy(activity = "  "), good.copy(uid = -1), good.copy(updated = 0), good.copy(signer = ""))) {
+            handler = bad
+            check(flow.prepare(draft, true, setOf(draft.app.pkg)) == null)
+        }
+        check(flow.pending == null && launches == 0)
+    }
     test("failed resolution, substituted app, changed install or handler") {
         val good = handler!!
         for (bad in listOf(null, good.copy(pkg = "bank"), good.copy(activity = "Other"),

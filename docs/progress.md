@@ -15,6 +15,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `a3a52c5` | 16 session and 16 planner JVM cases plus the voice assertion suite. Both APKs built with Build Tools 35.0.1, Platform 35 and target 36. All 11 negative manifest checks passed. Inspected both DEX files. Only the preview contained VoiceActivity. | The phrase → time limit → approved draft → unverified return scenario uses synthetic input and a fake gateway. |
 | `5870f25` | Rebuilt both variants with Platform 36 revision 2 and Build Tools 36.0.0. 32 JVM cases and voice assertions passed. Checked minimum, target and compile SDK values and rejected 8 default and 9 voice manifest mutations. | Unsigned APKs only. |
 | `c017407` | Both builds passed the SDK-interface test for predictive Back registration, interrupted gestures and late callbacks. | Fake dispatcher. No Android gesture was generated. |
+| `7b7b5a0` | Both builds passed AppFunctions availability tests. Checked the public service and permission constants and manager class in the API 36 JAR. | No live service, provider, or caller eligibility check. |
 
 ## Next evidence needed
 
@@ -26,6 +27,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 - [x] Preserve the original packing session. Re-read the owned widget tree after each click, verify exactly one expected change and halt on mismatch.
 - [x] Generate a timed plan from one to five ordered stops. Reject duplicate stops, invalid buffers, overnight plans and ambiguous local time changes.
 - [x] Show a single destination, package and outbound fields. Require fresh consent, one exact allowlist grant and a separate approval. Re-resolve the component and installation identity. Never fall back to an implicit chooser.
+- [x] Invalidate lookups interrupted by Stop. Consume approval before rechecking the target to prevent callback replay. Reject unprintable recipient names and invalid installation metadata.
 - [x] Do not infer a saved event or successful search from launch. Recognize only a matching calendar result shape as an app report. Never retry or perform a follow-up based on it.
 - [ ] Verify Android interaction on authorized API 34 and 36 devices. Test interruption, obscured touches, lock, rotation, protected views, timeouts, missing handlers, actual field mapping and canceled results. Check outcomes independently with synthetic data.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.

@@ -31,7 +31,7 @@ Model support confers no Android privileges. No vendor integration was enabled. 
 
 ## Optional voice boundary
 
-[SpeechRecognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer) requires microphone permission. The ordinary recognizer can use remote services and [the offline preference](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_PREFER_OFFLINE) can be ignored. This experimental build uses the explicit on-device factory available in the installed API 35 SDK, checks [installed recognition support](https://developer.android.com/reference/android/speech/RecognitionSupport), refuses reported online languages and never requests a download. Recheck API availability against future SDKs. There is no fallback to a generic recognizer.
+[SpeechRecognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer) requires microphone permission. The ordinary recognizer can use remote services and [the offline preference](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_PREFER_OFFLINE) can be ignored. This experimental build uses the explicit on-device factory available in the installed API 36 SDK, checks [installed recognition support](https://developer.android.com/reference/android/speech/RecognitionSupport), refuses reported online languages and never requests a download. Recheck API availability against future SDKs. There is no fallback to a generic recognizer.
 
 These checks rely on the Android service implementation. They cannot independently prove that the service honors its contract or that a microphone actually stops on every device. No device test or recording has occurred. Keep the default build for unvalidated environments.
 
