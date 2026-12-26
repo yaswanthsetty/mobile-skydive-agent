@@ -125,6 +125,9 @@ Run these targeted suites instead of `fixture` with the same offline arguments a
 | `fixture-plan` | Start with Coffee, Study and Walk. Stop the first budget review. Keep Study within 120 minutes, approve the edit, verify its schedule, then give separate grants for delivery. Compare the received draft and verify cancellation preserves the local plan. |
 | `fixture-interrupt` | Exercise Back, force-stop the test receiver and rotate while it is foregrounded. Check no approval or positive receipt survives. Restore portrait. Recreation can discard the local plan. |
 | `fixture-unavailable` | After review temporarily disable only the hash-matched receiver on the disposable owner profile. Attempt approval, restore default state in cleanup and require fresh grants with no automatic retry. |
+| `fixture-dialog` | On the exact API 36 portrait fixture, open a visibly labeled dialog from the test receiver. Check that the underlying sender cancels an armed handoff. Compare a tap on Water before, during and after the dialog. The test refuses a different window, size or position. |
+
+The dialog closes by button, Back or a 45-second timeout. No overlay permission is requested. The manifest places a caller restriction on this test activity. The existing Android test shell holds that permission. The receiver itself does not request it. `build-fixtures.ps1 -ReceiverOnly` rebuilds only the receiver. `-VerifyExisting` rechecks the two local signed APKs and 20 negative manifest cases without rewriting or installing them.
 
 ## Optional voice preview
 

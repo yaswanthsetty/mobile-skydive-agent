@@ -19,7 +19,8 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "review-timeout", "interrupt", "sleep", "required",
                                       "clipped-plan", "back-gesture", "outline", "safety", "contracts",
                                       "voice-results", "large-text", "split", "stale-window",
-                                      "fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan"])
+                                      "fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan",
+                                      "fixture-dialog"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -376,6 +377,92 @@ def fixture_unavailable():
     press("Stop")
     find("Stopped. No action pending.")
     print("PASS receiver unavailable on approval, restored with fresh grants, no automatic retry")
+
+
+def show_test_dialog():
+    require(PKG == SENDER, "Isolated sender required")
+    shell(guarded_input("am start -W -n " + RECEIVER + "/.SafetyDialog"))
+    time.sleep(1)
+    read(receiver=True)
+    find("Dayplan safety test")
+    find("Close test dialog")
+
+
+def window_marker(window, component, frame):
+    match = re.fullmatch(r"Window\{([a-f0-9]+) u0 " + re.escape(component) + r"\}", window or "")
+    require(match is not None, "Window changed during dialog test")
+    return "name=" + match[1] + " " + component + ",", "alpha=1, frame=" + frame + ","
+
+
+def dialog_tap(sender_window, dialog_window, bounds):
+    # Strictly bound to this known 1080x2400 synthetic fixture. Require the
+    # exact foreground dialog and original packing window in the input stack.
+    require(bounds == "[79,432][1001,558]", "Water moved outside the calibrated fixture")
+    checks = []
+    for window, component, frame in (
+            (dialog_window, RECEIVER + "/" + RECEIVER + ".SafetyDialog", "[120,1868][960,2337]"),
+            (sender_window, SENDER + "/dev.local.packlist.MainActivity", "[0,0][1080,2400]")):
+        name, geometry = window_marker(window, component, frame)
+        checks.append("dumpsys input | grep -F '" + name + "' | grep -Fq '" + geometry + "' || exit 1")
+    return "; ".join(checks + [guarded_input("input motionevent DOWN 540 495", dialog_window)])
+
+
+def water_contact(sender_window, bounds, dialog=False):
+    require(bounds == "[79,432][1001,558]", "Unexpected synthetic control")
+    down = (dialog_tap(sender_window, observed_window, bounds) if dialog else
+            guarded_input("input motionevent DOWN 540 495", sender_window))
+    up = guarded_input("input motionevent UP 540 495")
+    # Reduce the emulator's current touch-target section to a single status in
+    # the guest. Never return input history, coordinates or unrelated windows.
+    report = (
+        "dumpsys input | awk '"
+        "/^ *TouchStatesByDisplay:/ {seen=1; active=1; next} "
+        "active && /^  [^ ]/ {active=0} "
+        "active && /targetFlags=/ && index($0, \"dev.local.dayplan.sender/dev.local.packlist.MainActivity\") "
+        "{target=1; if (index($0, \"OBSCURED\")) obscured=1} "
+        "END {if (seen) print (target ? (obscured ? \"obscured\" : \"sender\") : \"no-sender\")}'"
+    )
+    status = shell(down + "; " + report + "; " + up)
+    require(status in ("sender", "obscured", "no-sender"), "Unknown Android input routing")
+    if not dialog:
+        require(status == "sender", "Control did not target the synthetic packing window")
+    return status
+
+
+def fixture_dialog():
+    require(shell("wm size") == "Physical size: 1080x2400" and
+            shell("wm density") == "Physical density: 420" and shell("wm user-rotation") == "lock 0",
+            "Unexpected test display")
+    press("Coffee ·")
+    fixture_arm(False)
+    show_test_dialog()
+    press("Close test dialog")
+    find("Stopped. No action pending.")
+    fixture_review()
+    press("Stop")
+    print("PASS real dialog interrupted armed review and cleared grants")
+    press("Undo Coffee")
+    press("Open local packing")
+    idle("000")
+    water_contact(observed_window, find("Water")["bounds"])
+    read()
+    idle("100")
+    press("Water")
+    idle("000")
+    packing = observed_window
+    bounds = find("Water")["bounds"]
+    show_test_dialog()
+    routing = water_contact(packing, bounds, dialog=True)
+    time.sleep(.6)
+    read(receiver=True)
+    find("Dayplan safety test")
+    press("Close test dialog")
+    require(observed_window == packing and find("Water")["bounds"] == bounds, "Packing window changed")
+    idle("000")
+    water_contact(packing, bounds)
+    read()
+    idle("100")
+    print("PASS dialog contact caused no change, controls worked before and after. Android target", routing)
 
 
 def packed(expected):
@@ -894,4 +981,5 @@ if __name__ == "__main__":
      "required": required_stops, "clipped-plan": clipped_plan, "back-gesture": back_gesture,
      "outline": outline, "large-text": large_text, "stale-window": stale_window,
      "fixture": fixture, "fixture-interrupt": fixture_interrupt,
-     "fixture-unavailable": fixture_unavailable, "fixture-plan": fixture_plan}[args.suite]()
+     "fixture-unavailable": fixture_unavailable, "fixture-plan": fixture_plan,
+     "fixture-dialog": fixture_dialog}[args.suite]()

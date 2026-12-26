@@ -4,7 +4,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 | Phase | Verified scope | Evidence still needed |
 | --- | --- | --- |
-| 1 · Local actions | Time budgets, required stops, per-run grants, approved app dispatch, interruption and local read-back | Credential lock and actual cross-app obscuration, independent verification of external outcomes |
+| 1 · Local actions | Time budgets, required stops, per-run grants, approved app dispatch, interruption and local read-back | Credential lock, delivered obscuration flags and real Calendar or Maps outcomes |
 | 2 · Perception and voice | Owned widget tree, offline vocabulary tests and Android permission denial | Authorized offline speech, interruption and microphone teardown. No streaming provider configured |
 | 3 · Guide and safety | Guide rendering, Stop, manual override and Back reversal on Android 14 and 16 | Physical displays and independent overlay delivery |
 | 4 · Integrations | Scoped intents and read-only AppFunctions availability | Caller eligibility and a cooperating provider with verifiable outcomes |
@@ -16,7 +16,7 @@ The ordinary app code is at `de07834`. The separate test-only pair landed in `dc
 
 | Evidence | Scope and result |
 | --- | --- |
-| Host | Both ordinary variants passed 21 session and 30 planner cases, voice, Back, AppFunctions and 37 negative manifest checks in total. Signed contents matched. Eight Python harness tests passed. Receiver accepted two fixed drafts and rejected 36 mutations. |
+| Host | Both ordinary variants passed 21 session and 30 planner cases, voice, Back, AppFunctions and 37 negative manifest checks in total. Signed contents matched. Nine Python harness tests passed. Receiver accepted two fixed drafts and rejected 36 mutations. Signed fixture manifests rejected 20 in-memory changes. |
 | Android 16 | At `de07834`, both ordinary builds passed 12 intercepted handoff cases. Preview repeated the four synthetic voice results with the fixture installed. The protected-surface, larger text, guide, split screen, Maps and denial results below are revision-specific. |
 | Android 14 | On `b65d37b`, both variants passed 20 safety cases, 12 intercepted contracts and split-screen cancellation. Default passed Calendar return. Preview passed Maps return, microphone denial, four synthetic voice returns and the stale-window, packing, guide, sleep, Back and both 60-second expiry regressions. |
 | Actual external effects | Android 14 returned from Calendar and Maps with empty grants. Neither event insertion nor search results were verified. On Android 16, Calendar redirected to Google Play services. The runner withheld input. No sign-in or third-party UI inspection. |
@@ -25,7 +25,7 @@ The ordinary app code is at `de07834`. The separate test-only pair landed in `dc
 **Next acceptance decisions**
 
 1. The approved isolated receiver now verifies delivery and cancellation on Android 16. For real Google Calendar acceptance, obtain a supported account-free configuration that stays in the foreground, then repeat `calendar-return` on API 36. Do not sign in or interact with a redirected window.
-2. Additional fixtures and authorization are needed for real cross-app obscuration and credential lock. Do not substitute synthetic MotionEvent flags or sleep for those results.
+2. The authorized visible dialog tests focus loss and an attempted contact under a second window. Actual delivery of obscuration flags and credential lock remain separate acceptance criteria. Do not substitute synthetic MotionEvent flags or sleep for those results.
 3. Audio tests require an approved offline recognizer, an authorized device and separate microphone permission. Keep provider execution, screen capture and transmission disabled pending a justified task, authorization and independent outcome checks.
 
 ## Verified milestones
@@ -71,6 +71,7 @@ The ordinary app code is at `de07834`. The separate test-only pair landed in `dc
 | `45c3c96` | Four Python checks passed. API 34 accepted current-window input and refused stale input. Preview repeated packing, guide, sleep and real Maps return. The two 62-second waits cleared checklist approval and Maps authority. | The harness checks focus immediately before input. It cannot exclude a focus change inside Android dispatch. |
 | `de07834` | Production policy separation. Both builds passed 21 session and 30 planner cases, voice and platform checks, signed content comparison and 37 negative manifest checks. Both passed 12 intercepted handoffs on API 36. Preview also passed four voice results with the isolated pair installed. | Three ordinary destinations unchanged. |
 | `dc30b60` | New test-only pair. Independent Java receiver and shared Kotlin sender verified on Android 16. One and two stops passed actual delivery checks, Stop and fresh-grant checks. An unsupported template was refused. | This is not verification in Google or Samsung Calendar. |
+| `83dce71` | Android 16 passed `fixture-plan`, `fixture-interrupt`, `fixture-unavailable` and a repeat of `fixture`. Eight Python checks passed. The test receiver returned to its original enabled state. | A real app-to-app test of fixed synthetic data. No saved event or search. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -80,6 +81,8 @@ The ordinary app code is at `de07834`. The separate test-only pair landed in `dc
 **Isolated receiver.** A fresh offline revision 7 profile ran two test-only APKs with separate application IDs. The host receiver accepted two templates and refused 36 field mutations. Sender tests rejected other stops, times, gaps and search. Six Python host tests passed. The first build caught a manifest parser mismatch with the SDK namespace. After correcting it both signed APKs passed the package checks.
 
 The `fixture` suite checked refusal without grants and cancellation before dispatch. It then delivered one 30-minute Coffee draft and one 105-minute Coffee and Study draft across the app boundary. The runner compared the sender’s disclosure with an independently validated title, schedule and epoch times in the receiver. Both returned canceled with an unverified notice and blank grants. A third stop was refused. No actual calendar was queried or modified.
+
+**Visible dialog.** The receiver-only update added a foreground Android dialog gated by a caller permission, without requesting any permissions. The sender and ordinary APKs were unchanged. The dialog interrupted an armed review and cleared grants. A synthetic Water checkbox accepted an unobstructed contact before and after the dialog. With the dialog visible, the same location produced no change. Android's active touch-target report listed the sender for both controls and did not list it during the dialog. The initial parser rejected an indented heading. After correction the complete `fixture-dialog` suite passed at 1080×2400 and 420 dpi. The test makes no claim that an obscuration flag reached Dayplan. No screenshots or overlay permissions were used.
 
 The official Google APIs x86_64 revision 7 image matched the size and checksum in Google's SDK index. The installed emulator 36.1.9 used a temporary account-free profile, 1080×2400 at 420 dpi, with network restrictions for both virtual interfaces, airplane mode enabled, guest Wi-Fi and mobile data off, and no host microphone. The separate local instrumentation APK was approved afterward for this temporary emulator.
 
@@ -187,7 +190,8 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [x] Repeat local consent, cancellation, planning, rotation, guide, deadline and handoff return checks on API 34.
 - [x] On Android 16 exercise both variants with real secure-window and accessibility sensitivity flags before and during packing. Verify hidden, transparent, clipped and sensitive Stop refusal and both obscured touch flags in-process.
 - [x] Recheck pending removal against the whole list, reject altered labels and require a fully visible target before a click. Two additional host cases exercise changes and new protection during review. Both Android 16 variants passed the 20-case safety suite. The default also passed targeted `packing`, `guide` and `interrupt` regressions including rotation.
-- [ ] Test delivery of real obscured touches and credential lock on authorized fixtures. Validate actual destination fields and outcomes independently with synthetic data.
+- [x] On Android 16 open a labeled dialog over an armed synthetic review. Require approval and grant revocation. Confirm the same uncovered checkbox responds before and after the dialog and remains unchanged while the dialog is present.
+- [ ] Prove actual receipt of Android obscuration flags on an authorized fixture. The tested Android 16 window did not list the sender as a touch target. Exercise credential lock separately. Validate actual Calendar or Maps outcomes independently.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
 - [x] Rechecked the linked Play target API and AccessibilityService rules and Android calendar intent guidance on 2026-12-26. API 36 is targeted and no AccessibilityService is present. This is a documentation check only.
 - [ ] Reassess distribution policy and the final package, disclosures and data handling before any release. No release is authorized.
@@ -231,4 +235,4 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 
 ## Constraints
 
-Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Platform 36 and the API 36 and 34 emulator images were approved separately. Ask before downloads or other installations. Testing is limited to disposable emulators with both Dayplan APKs and the separately approved instrumentation package. External account access is limited to the authorized private repository. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.
+Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Platform 36 and the API 36 and 34 emulator images were approved separately. Ask before downloads or other installations. Testing is limited to disposable emulators with both Dayplan APKs, the separately approved instrumentation package, the isolated test sender and receiver, and the receiver’s approved visible dialog. External account access is limited to the authorized private repository. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.

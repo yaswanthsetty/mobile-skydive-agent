@@ -73,11 +73,24 @@ class WindowChecks(unittest.TestCase):
 
     def test_fixture_modes_require_explicit_offline_confirmation(self):
         path = Path(__file__).with_name("emulator-check.py")
-        for name in ("fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan"):
+        for name in ("fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan", "fixture-dialog"):
             argv = [str(path), "--serial", "emulator-5554", "--profile", ".", name]
             with patch.object(sys, "argv", argv), patch("sys.stderr"), self.assertRaises(SystemExit) as blocked:
                 runpy.run_path(str(path))
             self.assertEqual(blocked.exception.code, 2)
+
+    def test_dialog_input_requires_both_known_activities_and_calibrated_control(self):
+        dialog = "Window{abc u0 dev.local.dayplan.receiver/dev.local.dayplan.receiver.SafetyDialog}"
+        packing = "Window{def u0 dev.local.dayplan.sender/dev.local.packlist.MainActivity}"
+        control = "[79,432][1001,558]"
+        build = self.api["dialog_tap"]
+        command = build(packing, dialog, control)
+        self.assertEqual(2, command.count("dumpsys input"))
+        self.assertIn("mCurrentFocus", command)
+        for invalid in ((dialog, packing, control), (packing, dialog, ""), (None, dialog, control),
+                        (packing, dialog.replace("abc", "x'"), control), (self.window, dialog, control)):
+            with self.assertRaises(RuntimeError):
+                build(*invalid)
 
     def test_unavailable_case_restores_default_after_failed_approval(self):
         scenario = self.api["fixture_unavailable"]
