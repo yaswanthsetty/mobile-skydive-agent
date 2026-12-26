@@ -49,7 +49,7 @@ class IntentGateway(
         return HandlerId(pkg, activity.name, app.uid, info.lastUpdateTime, signer.toCharsString())
     }
 
-    override fun launch(request: Request, target: HandlerId) {
+    override fun stage(request: Request, target: HandlerId): () -> Unit {
         check(target.pkg == request.app.pkg)
         val destination = ComponentName(target.pkg, target.activity)
         val message = intent(request).setComponent(destination)
@@ -73,7 +73,6 @@ class IntentGateway(
                 check(message.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, -1) == request.end.toEpochMilli())
             }
         }
-        check(environment().allowsAgent())
-        open(message, request.app)
+        return { open(message, request.app) }
     }
 }

@@ -42,6 +42,12 @@ public final class SafetyChecks extends Instrumentation {
         int passed = 0;
         try {
             check(APP.equals(getTargetContext().getPackageName()), "target");
+            if ("split".equals(suite)) {
+                runSplit();
+                result.putString("summary", "PASS focused multi-window refused");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if ("voice-results".equals(suite)) {
                 runVoiceResults();
                 result.putString("summary", "PASS 4 intercepted voice results");
@@ -66,7 +72,7 @@ public final class SafetyChecks extends Instrumentation {
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             Enum<?>[] cases = "contracts".equals(suite) ? Return.values() : Case.values();
-            String name = "voice-results".equals(suite) ? "VOICE" :
+            String name = "split".equals(suite) ? "SPLIT" : "voice-results".equals(suite) ? "VOICE" :
                     passed < cases.length ? cases[passed].name() : "finish";
             String reason = error instanceof AssertionError ? error.getMessage() : error.getClass().getSimpleName();
             result.putString("summary", "FAIL " + name + " " + reason);
@@ -336,6 +342,59 @@ public final class SafetyChecks extends Instrumentation {
             if (!focused[0]) SystemClock.sleep(100);
         }
         check(focused[0], "no focus");
+    }
+
+    private void runSplit() {
+        Activity planner = startActivitySync(new Intent().setClassName(APP, APP + ".PlannerActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        ActivityMonitor monitor = addMonitor(APP + ".MainActivity", null, false);
+        Activity[] packing = new Activity[1];
+        try {
+            awaitFocus(planner);
+            ui(() -> {
+                check(!planner.isInMultiWindowMode(), "expected fullscreen start");
+                planner.startActivity(new Intent().setClassName(APP, APP + ".MainActivity")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK |
+                                Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT));
+            });
+            packing[0] = waitForMonitorWithTimeout(monitor, 6000);
+            check(packing[0] != null, "adjacent activity missing");
+            awaitFocus(packing[0]);
+            SystemClock.sleep(1000);
+            int[] changes = {0};
+            ui(() -> {
+                Activity activity = packing[0];
+                check(activity.hasWindowFocus() && activity.isInMultiWindowMode(), "no focused split");
+                View root = activity.getWindow().getDecorView();
+                for (String label : new String[]{"Water", "Map", "Torch"}) {
+                    CheckBox row = (CheckBox) find(root, label);
+                    check(!row.isChecked(), "initial checkmark");
+                    row.setOnCheckedChangeListener((button, checked) -> changes[0]++);
+                }
+                press(root, "I consent to one run");
+                press(root, "Allow only Dayplan (" + APP + ")");
+                press(root, "Pack missing items");
+                check(find(root, "Stopped. Unsafe or unexpected state. Check the list.") != null,
+                        "run admitted");
+            });
+            SystemClock.sleep(2000);
+            ui(() -> {
+                Activity activity = packing[0];
+                View root = activity.getWindow().getDecorView();
+                check(activity.hasWindowFocus() && activity.isInMultiWindowMode(), "split lost");
+                check(changes[0] == 0 && find(root, "Pack missing items").isShown(), "pending action");
+                check(!((CheckBox) find(root, "I consent to one run")).isChecked() &&
+                        !((CheckBox) find(root, "Allow only Dayplan (" + APP + ")")).isChecked(),
+                        "grants survived");
+            });
+        } finally {
+            removeMonitor(monitor);
+            ui(() -> {
+                if (packing[0] != null) packing[0].finishAndRemoveTask();
+                if (!planner.isDestroyed()) planner.finishAndRemoveTask();
+            });
+            waitForIdleSync();
+        }
     }
 
     private void runCase(Case scenario) {

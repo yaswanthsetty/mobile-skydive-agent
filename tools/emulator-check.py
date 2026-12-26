@@ -17,7 +17,7 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "privacy", "clipped", "maps-return", "calendar-return",
                                       "review-timeout", "interrupt", "sleep", "required",
                                       "clipped-plan", "back-gesture", "outline", "safety", "contracts",
-                                      "voice-results", "large-text"])
+                                      "voice-results", "large-text", "split"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -77,6 +77,7 @@ def instrumentation():
     require(registered == [f"instrumentation:{component} (target={PKG})"],
             "Expected the dedicated test-only APK targeting Dayplan")
     summary = {"safety": "PASS 20 synthetic safety checks",
+               "split": "PASS focused multi-window refused",
                "contracts": "PASS 11 intercepted handoff contracts",
                "voice-results": "PASS 4 intercepted voice results"}[args.suite]
     result = subprocess.run([adb, "-s", args.serial, "shell", "am", "instrument", "-w", "-r",
@@ -482,11 +483,18 @@ def roundtrip(label, package, approval, expected):
         require(time.monotonic() < deadline, "Expected recipient did not take focus")
         time.sleep(.15)
     print("PASS target focused", package)
+    if package == "com.google.android.apps.maps":
+        # Initial focus may precede the end of the opening transition. Keep
+        # the same input bound and check ownership again after settling.
+        time.sleep(2)
     for _ in range(3):
-        if owner() == PKG:
+        current = owner()
+        if current == PKG:
             break
+        require(current == package, "Recipient changed. Back withheld and return unverified")
         back_if_focused(package)
         time.sleep(1.5)
+    require(owner() == PKG, "No Dayplan return within three guarded Back inputs. Outcome unverified")
     read()
     find(expected)
     find("Review app options")
@@ -634,7 +642,7 @@ def voice():
 
 
 if __name__ == "__main__":
-    if args.suite in ("safety", "contracts", "voice-results"):
+    if args.suite in ("safety", "contracts", "voice-results", "split"):
         instrumentation()
         raise SystemExit(0)
     launch()

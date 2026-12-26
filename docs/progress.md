@@ -45,6 +45,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `e788dc9` | Both host builds passed 19 session cases, 26 planner cases, voice, Back, AppFunctions and 37 manifest checks. API 36 preview repeated denial, four synthetic voice results and six intercepted contracts. | Partial interruptions and cleanup exceptions used fakes. No audio. |
 | `96decc9` | 21 session and 26 planner cases, voice, platform checks and 37 manifest mutations across both builds. Signed contents matched. Both variants passed 20 safety cases on API 36. Default passed packing, guide and interruption including rotation. | A later test reproduced a retained one-line Calendar review on this revision. |
 | `8bff69b` | Both host builds passed 21 session, 26 planner, voice and platform suites and all 37 manifest mutations. Signed contents matched. Both API 36 variants passed 11 handoff contracts. Preview repeated safety and voice results. Default repeated `plan` and `required`. | The real Calendar return remains blocked. |
+| `763c34f` | Added the API 36 `large-text` guide and override check tested on the preceding default APK at 160%. | One portrait profile. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -70,6 +71,8 @@ The new truncation fixture failed on `96decc9` with the review still present. Af
 The single-use result update passed 19 session and 26 planner host cases, voice and platform assertions and 37 negative manifest checks across the builds. Targeted Android 16 checks passed the six intercepted contracts on both builds, the actual Maps return on the default APK, and four synthetic voice suggestions and microphone denial on the preview. The real Calendar redirect remains unresolved.
 
 The Maps test observed the expected foreground package and returned via Back. Dayplan labeled the search unverified and required new grants. The separate pre-launch tests confirmed Stop with each installed destination, refusal of unavailable Samsung Calendar and expiration of an armed Maps review.
+
+After moving intent construction before the last permission check, a default APK run focused Maps but did not return within three guarded Back presses. One later, separately guarded Back returned to an unverified notice. The harness now allows Maps two seconds to settle before checking focus again. A fresh run passed with the original three-input limit, an unverified notice and empty grants. Timing remains a possible source of variability. No recipient UI was read.
 
 Default APK checks reproduced a Back press exiting the packing screen during active work. After retaining the callback through release, rapid Back stopped the run on the packing screen. A later Back press during removal review did the same. An idle edge swipe returned to the planner. Reversing a swipe during handoff review showed cancellation before release and fresh grants afterward.
 
@@ -132,6 +135,7 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Generate a timed plan from one to five ordered stops. Reject duplicate stops, invalid buffers, overnight plans and ambiguous local time changes.
 - [x] Show a single destination, package and outbound fields. Require fresh consent, one exact allowlist grant and a separate approval. Re-resolve the component and installation identity. Never fall back to an implicit chooser.
 - [x] Invalidate lookups interrupted by Stop. Consume approval before rechecking the target to prevent callback replay. Reject unprintable recipient names and invalid installation metadata.
+- [x] Build the exact Android message before the final gate. Discard it on Stop, expired authority, a changed clock, protection, a missing review or an exception. Three host cases inject changes during staging and the final visibility check. The operation is neither cached nor retried.
 - [x] Do not infer a saved event or successful search from launch. Recognize only a matching calendar result shape as an app report. Never retry or perform a follow-up based on it.
 - [x] Compare the actual Android outbound objects with the preview and inject synthetic results without opening an external activity. Assert one dispatch, no follow-up and fresh grants in both variants.
 - [x] Consume a result code before reading its payload, isolate voice suggestions from external receipts, reject stale codes after Stop or recreation and fail closed on exhaustion. Reject Calendar IDs beyond the signed 64-bit range.
@@ -170,7 +174,8 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Repeat gesture interruption, reversal and idle navigation checks on Android 14.
 - [x] Verify outline placement and removal, touch routing and Stop availability on API 34 and 36 emulators. Physical displays remain untested.
 - [x] At 160% system font scale on the default API 36 APK (`8bff69b`), verify that Guide starts, the first manual check advances to Map, Stop leaves only Water checked and both grants clear. The temporary profile’s scale was restored. This test checks the UI tree, not outline pixels.
-- [ ] Exercise actual split-screen refusal and more physical display configurations.
+- [x] On Android 16, open only Dayplan activities side by side. Check focus and actual multi-window mode before and after the first action deadline, refusal at admission, cleared grants and zero mutations.
+- [ ] Exercise transition into multi-window during active work and test more physical display configurations.
 - [x] Audit packaged permissions, components and visibility on every full build. Check app ID, visible label and per-element attributes. Reject changes to backup, cleartext traffic, export status, task handling, lock-screen display and Back configuration. Verify 18 negative cases for the ordinary APK and 19 for the microphone preview.
 
 ## Phase 4 · Optional integrations

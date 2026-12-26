@@ -370,7 +370,8 @@ class PlannerActivity : GuardedActivity() {
                     if (handoff.pending !== ticket || !completePreview()) return@postDelayed refusePreview()
                     approve.isEnabled = true
                     approve.setOnClickListener {
-                        if (approve.isEnabled && completePreview() && handoff.approve(ticket, request)) {
+                        fun visible() = approve.isEnabled && completePreview()
+                        if (visible() && handoff.approve(ticket, request, ::visible)) {
                             home("Control passed to " + app.title + ". Outcome unverified.")
                         } else home("Stopped. Could not verify this handoff.")
                     }

@@ -38,7 +38,9 @@ data class HandlerId(
 interface Gateway {
     fun environment(): Environment
     fun resolve(request: Request): HandlerId?
-    fun launch(request: Request, target: HandlerId)
+    // Build and validate the message without dispatching. The returned operation
+    // is private to this approval attempt and is never retained for a retry.
+    fun stage(request: Request, target: HandlerId): () -> Unit
 }
 
 class Handoff(
@@ -59,7 +61,8 @@ class Handoff(
 
     private fun safe(request: Request, expires: Long): Boolean {
         if (!gateway.environment().allowsAgent() || elapsed() >= expires) return false
-        return request !is Request.Draft || (request.zone == zone() && request.begin > wall())
+        if (request is Request.Draft && (request.zone != zone() || request.begin <= wall())) return false
+        return elapsed() < expires
     }
 
     fun prepare(request: Request, consent: Boolean, allowed: Set<String>): Ticket? {
@@ -92,7 +95,7 @@ class Handoff(
     }
 
     // True means only that the platform launch call returned normally.
-    fun approve(ticket: Ticket, displayed: Request): Boolean {
+    fun approve(ticket: Ticket, displayed: Request, stillVisible: () -> Boolean): Boolean {
         if (pending !== ticket) return false
         // Consume before entering any adapter. Stop must still be able to
         // invalidate a lookup in progress, even when no ticket is pending.
@@ -102,7 +105,12 @@ class Handoff(
             if (ticket.request != displayed || !safe(displayed, ticket.expires) ||
                 attempt !== generation || gateway.resolve(displayed) != ticket.target ||
                 !safe(displayed, ticket.expires) || attempt !== generation) return false
-            gateway.launch(displayed, ticket.target)
+            val dispatch = gateway.stage(displayed, ticket.target)
+            // Final gate follows resolution AND intent construction. A callback
+            // during either may have revoked authority or outlived the review.
+            if (attempt !== generation || !stillVisible() || attempt !== generation ||
+                !safe(displayed, ticket.expires) || attempt !== generation) return false
+            dispatch()
             true
         } catch (_: Exception) {
             false

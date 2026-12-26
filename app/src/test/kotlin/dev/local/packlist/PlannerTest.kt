@@ -19,6 +19,7 @@ private class Device : Gateway {
     var queries = 0
     var launches = 0
     var onLaunch: () -> Unit = {}
+    var onStage: () -> Unit = {}
     var onResolve: () -> Unit = {}
     override fun environment() = env
     override fun resolve(request: Request): HandlerId? {
@@ -26,13 +27,21 @@ private class Device : Gateway {
         onResolve()
         return handler
     }
-    override fun launch(request: Request, target: HandlerId) {
+    override fun stage(request: Request, target: HandlerId): () -> Unit {
         check(target == handler && target.pkg == request.app.pkg)
-        launches++
-        onLaunch()
+        onStage()
+        return {
+            launches++
+            onLaunch()
+        }
     }
     fun prepare(req: Request = draft) = checkNotNull(flow.prepare(req, true, setOf(req.app.pkg)))
 }
+
+// Successful synthetic reviews keep the exact preview visible unless a case
+// explicitly exercises a visibility change.
+private fun Handoff.approve(ticket: Handoff.Ticket, displayed: Request) =
+    approve(ticket, displayed) { true }
 
 private fun invalid(block: () -> Unit) {
     check(runCatching(block).exceptionOrNull() is IllegalArgumentException)
@@ -44,6 +53,32 @@ fun main() {
         Device().run()
         count++
         println("PASS  " + name)
+    }
+    test("final dispatch rejects cancellation or expiry while staging the intent") {
+        val first = prepare()
+        onStage = { flow.stop() }
+        check(!flow.approve(first, draft) && launches == 0 && flow.pending == null)
+        val second = prepare()
+        onStage = { elapsed += TIME_LIMIT_MS }
+        check(!flow.approve(second, draft) && launches == 0 && flow.pending == null)
+    }
+    test("final dispatch rejects invisible or interrupted review and staging failure") {
+        check(!flow.approve(prepare(), draft) { false })
+        check(!flow.approve(prepare(), draft) { flow.stop(); true })
+        check(!flow.approve(prepare(), draft) { error("detached") })
+        onStage = { error("invalid message") }
+        check(!flow.approve(prepare(), draft) && launches == 0 && flow.pending == null)
+    }
+    test("final dispatch rejects protection, changed clock and stale event") {
+        val first = prepare()
+        onStage = { env = env.copy(protectedWindow = true) }
+        check(!flow.approve(first, draft))
+        env = env.copy(protectedWindow = false)
+        onStage = { zone = ZoneId.of("Asia/Kolkata") }
+        check(!flow.approve(prepare(), draft))
+        zone = draft.zone
+        onStage = { wall = draft.begin }
+        check(!flow.approve(prepare(), draft) && launches == 0 && flow.pending == null)
     }
     test("ordered stops, transition time, draft and search projection") {
         check(plan.description == "09:00–09:30  Coffee\n09:45–10:45  Study\n11:00–11:30  Walk")
