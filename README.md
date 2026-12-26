@@ -77,6 +77,20 @@ The optional `--account-free outline` test uses the standard API 34 or 36 fixtur
 
 The test checks the foreground package in the guest before sending Back. A redirect can prevent the round trip and fails the test. A focus check and a keypress are separate Android operations, so a change between them remains possible. Use a dedicated disposable profile. Independent suites start a fresh Dayplan task root, which does not count as evidence of a successful return.
 
+### Test-only instrumentation
+
+The separate [Android test package](app/src/androidTest/) targets only Dayplan. It requires the installed JDK, Platform 36 and Build Tools 36.0.0. After signing the emulator copies, run `.\tools\build-instrumentation.ps1`. The output is `build/emulator-check/safety-tests.apk`. The script verifies the signature, test-only flag, package identity and instrumentation target. Neither product APK includes this code.
+
+On an authorized disposable offline emulator with one matching signed Dayplan variant installed, install the test APK separately with the test-only flag. Use the same verified emulator serial and profile as above.
+
+```powershell
+$adb = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
+& $adb -s $serial install -t -r --no-streaming .\build\emulator-check\safety-tests.apk
+python .\tools\emulator-check.py --serial $serial --profile "$profile" safety
+```
+
+Run this suite alone. It starts a fresh owned activity per case, binds only the known synthetic controls, counts checkbox state changes and checks that grants are cleared. The control must change all three items. Secure windows, sensitive rows, a hidden Stop and simulated obscured touches must produce zero changes. The suite uses real Android window and row flags, with synthetic MotionEvent flags for obscuration. It takes no screenshots, installs no overlays and reads no other app. A real overlay or credential-protected lock requires separate validation.
+
 ## Optional voice preview
 
 The ordinary build excludes the speech activity and requests no permissions. Run `.\build.ps1 -VoicePreview` with the same installed tools to package a separate unsigned `build/voice-preview-unsigned.apk`. This variant adds only `RECORD_AUDIO`, visibility for Android's speech service and a private voice activity. Both builds use the same package ID.

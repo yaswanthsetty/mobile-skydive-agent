@@ -1,0 +1,159 @@
+package dev.local.packlist.test;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.TextView;
+
+/** In-process synthetic checks. No UI automation service, window dumps or images. */
+public final class SafetyChecks extends Instrumentation {
+    private static final String APP = "dev.local.packlist";
+    private static final int SECURE = WindowManager.LayoutParams.FLAG_SECURE;
+    private enum Case {
+        CONTROL, SECURE_BEFORE, SENSITIVE_BEFORE, SECURE_DURING, SENSITIVE_DURING,
+        STOP_HIDDEN, OBSCURED, PARTIAL
+    }
+
+    @Override public void onCreate(Bundle arguments) {
+        super.onCreate(arguments);
+        start();
+    }
+
+    @Override public void onStart() {
+        Bundle result = new Bundle();
+        int passed = 0;
+        try {
+            check(APP.equals(getTargetContext().getPackageName()), "target");
+            for (Case scenario : Case.values()) {
+                runCase(scenario);
+                passed++;
+            }
+            result.putString("summary", "PASS " + passed + " synthetic safety checks");
+            finish(Activity.RESULT_OK, result);
+        } catch (Throwable error) {
+            String name = passed < Case.values().length ? Case.values()[passed].name() : "setup";
+            String reason = error instanceof AssertionError ? error.getMessage() : error.getClass().getSimpleName();
+            result.putString("summary", "FAIL " + name + " " + reason);
+            finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+
+    private static void check(boolean ok, String reason) {
+        if (!ok) throw new AssertionError(reason);
+    }
+
+    // Propagate failures to the runner instead of crashing the app's main looper.
+    private void ui(Runnable action) {
+        Throwable[] failure = new Throwable[1];
+        runOnMainSync(() -> {
+            try { action.run(); } catch (Throwable error) { failure[0] = error; }
+        });
+        if (failure[0] != null) {
+            if (failure[0] instanceof AssertionError) throw (AssertionError) failure[0];
+            throw new AssertionError(failure[0].getClass().getSimpleName());
+        }
+    }
+
+    private static TextView find(View view, String label) {
+        if (view instanceof TextView && label.contentEquals(((TextView) view).getText())) {
+            return (TextView) view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                TextView child = find(group.getChildAt(i), label);
+                if (child != null) return child;
+            }
+        }
+        return null;
+    }
+
+    private static void interruptedTouch(Activity activity, int flags) {
+        MotionEvent.PointerProperties p = new MotionEvent.PointerProperties();
+        p.id = 0;
+        p.toolType = MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
+        coords.x = 20;
+        coords.y = 20;
+        long now = SystemClock.uptimeMillis();
+        MotionEvent event = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 1,
+                new MotionEvent.PointerProperties[]{p}, new MotionEvent.PointerCoords[]{coords},
+                0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, flags);
+        try {
+            check((event.getFlags() & flags) == flags, "missing event flag");
+            check(activity.dispatchTouchEvent(event), "obscured event passed through");
+        } finally { event.recycle(); }
+    }
+
+    private void runCase(Case scenario) {
+        Activity activity = startActivitySync(new Intent().setClassName(APP, APP + ".MainActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        try {
+            waitForIdleSync();
+            boolean[] focused = {false};
+            for (int i = 0; i < 60 && !focused[0]; i++) {
+                ui(() -> focused[0] = activity.hasWindowFocus());
+                if (!focused[0]) SystemClock.sleep(100);
+            }
+            check(focused[0], "no focus");
+            int[] changes = {0};
+            Button[] start = new Button[1];
+            CheckBox[] grants = new CheckBox[2];
+            ui(() -> {
+                // Bind only the known synthetic controls before applying any protection.
+                View root = activity.getWindow().getDecorView();
+                CheckBox last = null;
+                for (String name : new String[]{"Water", "Map", "Torch"}) {
+                    last = (CheckBox) find(root, name);
+                    check(last != null && !last.isChecked(), "initial state");
+                    last.setOnCheckedChangeListener((button, checked) -> changes[0]++);
+                }
+                start[0] = (Button) find(root, "Pack missing items");
+                grants[0] = (CheckBox) find(root, "I consent to one run");
+                grants[1] = (CheckBox) find(root, "Allow only Dayplan (" + APP + ")");
+                for (CheckBox grant : grants) grant.performClick();
+                if (scenario == Case.OBSCURED || scenario == Case.PARTIAL) {
+                    // Before a run, an ordinary touch here would not clear consent.
+                    interruptedTouch(activity, scenario == Case.OBSCURED
+                            ? MotionEvent.FLAG_WINDOW_IS_OBSCURED : MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED);
+                    check(!grants[0].isChecked() && !grants[1].isChecked(), "grants survived");
+                    return;
+                }
+                View stop = find(root, "Stop");
+                if (scenario == Case.SECURE_BEFORE) activity.getWindow().addFlags(SECURE);
+                if (scenario == Case.SENSITIVE_BEFORE) last.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
+                if (scenario == Case.STOP_HIDDEN) stop.setVisibility(View.INVISIBLE);
+                check(start[0].performClick(), "start");
+                boolean shouldStart = scenario == Case.CONTROL || scenario == Case.SECURE_DURING ||
+                        scenario == Case.SENSITIVE_DURING;
+                check(start[0].isShown() != shouldStart, "incorrect initial admission");
+                if (scenario == Case.SECURE_DURING) activity.getWindow().addFlags(SECURE);
+                if (scenario == Case.SENSITIVE_DURING) last.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
+                if (scenario == Case.SECURE_BEFORE || scenario == Case.SECURE_DURING)
+                    check((activity.getWindow().getAttributes().flags & SECURE) != 0, "secure flag absent");
+                if (scenario == Case.SENSITIVE_BEFORE || scenario == Case.SENSITIVE_DURING)
+                    check(last.isAccessibilityDataSensitive(), "sensitivity absent");
+            });
+            // Run past the first scheduled step. The control must actually execute.
+            SystemClock.sleep(scenario == Case.CONTROL ? 5200 : 2100);
+            ui(() -> {
+                check(activity.hasWindowFocus(), "lost focus");
+                check(changes[0] == (scenario == Case.CONTROL ? 3 : 0), "unexpected mutation count");
+                check(start[0].isShown(), "work still pending");
+                check(!grants[0].isChecked() && !grants[1].isChecked(), "grants not cleared");
+            });
+        } finally {
+            ui(activity::finish);
+            waitForIdleSync();
+        }
+    }
+}

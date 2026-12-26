@@ -37,15 +37,16 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `f3b5bc1` | Verified guide outline placement and removal on API 36 and tested refusal of Back on the wrong window. | Calendar left the expected foreground package. The return check stayed blocked. |
 | `55abdb3` | A changed package ID initially passed the manifest guard. After hardening, both rebuilds passed 35 negative cases total. Signed and unsigned APK contents matched. | Checks the packaged surface only. |
 | `acb8d39` | Fixed interrupted handoff setup on API 34. Both full builds passed 19 session and 23 planner cases, voice assertions, Back and AppFunctions checks and 37 negative manifest checks total. Verified signatures and matching package contents. | Earlier API 35 and 36 results apply to the revisions tested there. |
+| `9b2ccf8`, `1025149` | Recorded all 17 API 34 black-box suites across both builds and corrected launcher identity on resume. | External outcomes remained unverified. |
 | `9b2ccf8` | Reproduced and fixed a test launch mismatch on Android 14. The same task resumed after Home with its pending approval canceled. | Synthetic data and one emulator profile. |
 
 ## Emulator evidence
 
 ### Android 16 · API 36
 
-The official Google APIs x86_64 revision 7 image matched the size and checksum in Google's SDK index. The installed emulator 36.1.9 used a temporary account-free profile, 1080×2400 at 420 dpi, with network restrictions for both virtual interfaces, airplane mode enabled, guest Wi-Fi and mobile data off, and no host microphone. Only the two Dayplan APKs are authorized for installation.
+The official Google APIs x86_64 revision 7 image matched the size and checksum in Google's SDK index. The installed emulator 36.1.9 used a temporary account-free profile, 1080×2400 at 420 dpi, with network restrictions for both virtual interfaces, airplane mode enabled, guest Wi-Fi and mobile data off, and no host microphone. The separate local instrumentation APK was approved afterward for this temporary emulator.
 
-**16 suites passed across both variants. One remains blocked.** Tests were distributed across the two builds with targeted reruns after fixes. This is coverage on one image.
+**16 black-box suites passed across both variants. One black-box return remains blocked.** Tests were distributed across the two builds with targeted reruns after fixes. This is coverage on one image.
 
 | Variant | Passing suites |
 | --- | --- |
@@ -64,6 +65,8 @@ The default planner refused a 30-minute budget requiring Study and preserved the
 Both variants passed the AppFunctions and gesture checks. The voice APK cleared pre-dialog grants on Android microphone denial. Fresh in-app grants could not start listening or return a proposal. Android reported the permission denied. The preview also passed guide advancement, Home and resume, off-target override, Stop between clicks and landscape recreation.
 
 The `outline` test used checkbox positions from the UI tree and checked the middle half of each row’s top stroke inside the guest. It observed white before guidance, green only on Water, then green only on Torch after checking Water, then white on all rows after Stop. Map was already checked. No frames were saved or exported. This checks placement and removal on one layout.
+
+After the API 34 change, a fresh API 36 profile passed `back-gesture`, `guide`, `packing` and `required` on the default variant and `voice`, `back-gesture` and `privacy` on the preview. Both variants passed all eight [instrumentation checks](../app/src/androidTest/java/dev/local/packlist/test/SafetyChecks.java). The control changed all three synthetic rows. A secure window or a sensitive non-target row blocked initial admission and interrupted an admitted run. A hidden Stop blocked admission. Synthetic full and partial obscuration flags cleared pre-run grants. No screenshots or other apps were involved in instrumentation.
 
 ### Android 15 · API 35
 
@@ -100,7 +103,7 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 
 ## Next evidence needed
 
-1. **Runtime acceptance.** API 34, 35 and 36 images are installed. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring separate audio authorization or other fixtures for obscured touches, secure windows and sensitive rows. Do not use real accounts.
+1. **Runtime acceptance.** API 34, 35 and 36 images are installed. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring separate audio authorization or additional fixtures for a real overlay and credential-protected lock. Do not use real accounts.
 2. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
 
 ## Phase 1 · Local planning and scoped actions
@@ -116,7 +119,8 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Verify the two installed Google recipients take focus after explicit approval on API 35. Check unverified return and no reused authority. Field mapping in the receiver and actual outcomes remain open.
 - [x] Exercise interruption, screen sleep, rotation, missing handlers and both 60-second expiry paths on API 36. The 1080×1300 Calendar test refused clipped approval.
 - [x] Repeat local consent, cancellation, planning, rotation, guide, deadline and handoff return checks on API 34.
-- [ ] Test obscured touches, credential lock, secure windows and sensitive views on authorized fixtures. Validate actual destination fields and outcomes independently with synthetic data.
+- [x] On Android 16 exercise both variants with real secure-window and accessibility sensitivity flags before and during packing. Verify hidden Stop refusal and both obscured touch flags in-process.
+- [ ] Test delivery of real obscured touches and credential lock on authorized fixtures. Validate actual destination fields and outcomes independently with synthetic data.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
 - [ ] Review current distribution policies again before considering release.
 - [x] Validate local time-budget proposals independently. Reject unknown keys, refusals, incomplete proposals, stale schedules, reordering, duplicates, unselected stops and over-budget results. Read back the local schedule after approval.
@@ -151,4 +155,4 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 
 ## Constraints
 
-Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Platform 36 and the API 36 and 34 emulator images were approved separately. Ask before downloads or other installations. Only disposable emulator testing of the two APKs and pushes to the authorized private repository are in scope. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.
+Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Platform 36 and the API 36 and 34 emulator images were approved separately. Ask before downloads or other installations. Only disposable emulator testing of the two Dayplan APKs and the separately approved local instrumentation package and pushes to the authorized private repository are in scope. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.

@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.local.packlist.test">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="36" />
+    <application android:label="Dayplan safety tests" android:testOnly="true"
+        android:allowBackup="false" android:usesCleartextTraffic="false" />
+    <instrumentation android:name=".SafetyChecks" android:targetPackage="dev.local.packlist" />
+</manifest>

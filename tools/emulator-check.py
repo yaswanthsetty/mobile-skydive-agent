@@ -16,7 +16,7 @@ parser.add_argument("--profile", required=True, type=Path, help="Expected isolat
 parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "handoff", "voice",
                                       "privacy", "clipped", "maps-return", "calendar-return",
                                       "review-timeout", "interrupt", "sleep", "required",
-                                      "clipped-plan", "back-gesture", "outline"])
+                                      "clipped-plan", "back-gesture", "outline", "safety"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -52,6 +52,7 @@ def check_target():
     require(shell("settings get global wifi_on") == "0", "Turn off guest Wi-Fi before testing")
     require(shell("settings get global mobile_data") == "0" and not shell("ip route"),
             "Require guest mobile data off and no IPv4 network route")
+    require(not shell("ip -6 route show default"), "Unexpected IPv6 default route")
     package = shell("dumpsys package " + PKG)
     require("Package [" + PKG + "]" in package, "Dayplan installation not found")
     require("android.permission.RECORD_AUDIO: granted=true" not in package,
@@ -65,6 +66,23 @@ def launch():
     shell(LAUNCHER + " -S -f 0x14200000")
     read()
     find("Build an outing")
+
+
+def instrumentation():
+    # Do not launch the black-box tests or use uiautomator during these cases.
+    check_target()
+    component = "dev.local.packlist.test/.SafetyChecks"
+    registered = shell("pm list instrumentation " + PKG).splitlines()
+    require(registered == [f"instrumentation:{component} (target={PKG})"],
+            "Expected the dedicated test-only APK targeting Dayplan")
+    result = subprocess.run([adb, "-s", args.serial, "shell", "am", "instrument", "-w", "-r", component],
+                            capture_output=True, timeout=120)
+    lines = result.stdout.decode("utf8", errors="replace").splitlines()
+    require(result.returncode == 0 and "INSTRUMENTATION_CODE: -1" in lines and
+            "INSTRUMENTATION_RESULT: summary=PASS 8 synthetic safety checks" in lines,
+            "Safety instrumentation did not pass all eight checks")
+    check_target()
+    print("PASS 8 synthetic safety checks")
 
 
 nodes = []
@@ -589,6 +607,9 @@ def voice():
 
 
 if __name__ == "__main__":
+    if args.suite == "safety":
+        instrumentation()
+        raise SystemExit(0)
     launch()
     {"packing": packing, "guide": guide, "timeout": timeout, "plan": plan,
      "handoff": handoff, "voice": voice, "privacy": privacy, "clipped": clipped,
