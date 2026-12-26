@@ -1,0 +1,153 @@
+package dev.local.packlist
+
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+private class Device : Gateway {
+    var elapsed = 100L
+    var wall = Instant.parse("2026-12-26T07:00:00Z")
+    var zone = ZoneId.of("UTC")
+    var env = Environment(AGENT_PACKAGE, true, true, false, true)
+    val flow = Handoff(this, { elapsed }, { wall }, { zone })
+    val morning = LocalDateTime.of(2026, 12, 26, 9, 0)
+    val stops = listOf(Errand.COFFEE, Errand.STUDY, Errand.WALK)
+    val plan = Planner.plan(stops, morning, 15, zone)
+    val draft = Request.Draft(Destination.GOOGLE, plan)
+    val map = Request.Search(Errand.STUDY)
+    var handler: HandlerId? = HandlerId(draft.app.pkg, "Editor", 10002, 33, "signer")
+    var queries = 0
+    var launches = 0
+    var onLaunch: () -> Unit = {}
+    var onResolve: () -> Unit = {}
+    override fun environment() = env
+    override fun resolve(request: Request): HandlerId? {
+        queries++
+        onResolve()
+        return handler
+    }
+    override fun launch(request: Request, target: HandlerId) {
+        check(target == handler && target.pkg == request.app.pkg)
+        launches++
+        onLaunch()
+    }
+    fun prepare(req: Request = draft) = checkNotNull(flow.prepare(req, true, setOf(req.app.pkg)))
+}
+
+private fun invalid(block: () -> Unit) {
+    check(runCatching(block).exceptionOrNull() is IllegalArgumentException)
+}
+
+fun main() {
+    var count = 0
+    fun test(name: String, run: Device.() -> Unit) {
+        Device().run()
+        count++
+        println("PASS  " + name)
+    }
+    test("ordered stops, transition time, draft and search projection") {
+        check(plan.description == "09:00–09:30  Coffee\n09:45–10:45  Study\n11:00–11:30  Walk")
+        check(draft.title == "Coffee → Study → Walk")
+        check(draft.end == Instant.parse("2026-12-26T11:30:00Z"))
+        check(map.task.search == "libraries")
+        invalid { Request.Draft(Destination.MAPS, plan) }
+    }
+    test("empty, duplicate, too many, invalid buffer and overnight plans") {
+        for (tasks in listOf(emptyList(), stops + stops.first(), Errand.entries)) {
+            invalid { Planner.plan(tasks, morning, 0, zone) }
+        }
+        invalid { Planner.plan(stops, morning, -1, zone) }
+        invalid { Planner.plan(stops, morning.withHour(23), 0, zone) }
+    }
+    test("DST gap, fold and crossing refuse silent normalization") {
+        zone = ZoneId.of("America/New_York")
+        for (local in listOf("2026-03-08T02:30", "2026-11-01T01:30", "2026-03-08T01:30")) {
+            invalid { Planner.plan(listOf(Errand.HIKE), LocalDateTime.parse(local), 0, zone) }
+        }
+    }
+    test("late starts roll to tomorrow") {
+        check(Planner.suggestStart(Instant.parse("2026-12-25T23:59:00Z"), zone) == morning)
+    }
+    test("no lookup without consent and an exact allowed package") {
+        check(flow.prepare(draft, false, setOf(draft.app.pkg)) == null)
+        for (apps in listOf(emptySet(), setOf("bank"), setOf(draft.app.pkg, map.app.pkg))) {
+            check(flow.prepare(draft, true, apps) == null)
+        }
+        check(queries == 0)
+    }
+    test("no lookup on unsafe surfaces") {
+        for (unsafe in listOf(env.copy(unlocked = false), env.copy(owner = "other"),
+            env.copy(foreground = false), env.copy(protectedWindow = true), env.copy(safePanel = false))) {
+            env = unsafe
+            check(flow.prepare(draft, true, setOf(draft.app.pkg)) == null)
+        }
+        check(queries == 0)
+    }
+    test("failed resolution, substituted app, changed install or handler") {
+        val good = handler!!
+        for (bad in listOf(null, good.copy(pkg = "bank"), good.copy(activity = "Other"),
+            good.copy(signer = "changed"), good.copy(updated = 34), good.copy(uid = 444))) {
+            handler = good
+            val ticket = prepare()
+            handler = bad
+            check(!flow.approve(ticket, draft) && flow.pending == null)
+        }
+        check(launches == 0)
+    }
+    test("explicit one-shot approval for each supported destination") {
+        for (req in listOf(draft, map, Request.Draft(Destination.SAMSUNG, plan))) {
+            handler = handler!!.copy(pkg = req.app.pkg)
+            val ticket = prepare(req)
+            onLaunch = { check(!flow.approve(ticket, req)) }
+            check(flow.approve(ticket, req) && !flow.approve(ticket, req))
+        }
+        check(launches == 3)
+    }
+    test("stop, stale callbacks and changed payload") {
+        val old = prepare()
+        flow.stop()
+        val current = prepare()
+        check(!flow.approve(old, draft) && flow.pending === current)
+        check(!flow.approve(current, Request.Draft(draft.app, Planner.plan(stops, morning, 10, zone))))
+        check(flow.pending == null && launches == 0)
+    }
+    test("deadline, timezone and start time revalidated") {
+        var ticket = prepare()
+        elapsed += TIME_LIMIT_MS
+        check(!flow.approve(ticket, draft))
+        ticket = prepare()
+        zone = ZoneId.of("Asia/Kolkata")
+        check(!flow.approve(ticket, draft))
+        zone = plan.zone
+        ticket = prepare()
+        wall = draft.begin
+        check(!flow.approve(ticket, draft) && launches == 0)
+    }
+    test("screen lock during lookup or review") {
+        val first = prepare()
+        env = env.copy(unlocked = false)
+        flow.poll(first)
+        check(flow.pending == null)
+        env = env.copy(unlocked = true)
+        val second = prepare()
+        onResolve = { env = env.copy(unlocked = false) }
+        check(!flow.approve(second, draft) && launches == 0)
+    }
+    test("lookup and launch errors fail closed without retry") {
+        val ticket = prepare()
+        onLaunch = { error("denied") }
+        check(!flow.approve(ticket, draft) && !flow.approve(ticket, draft))
+        onResolve = { error("missing") }
+        check(flow.prepare(draft, true, setOf(draft.app.pkg)) == null && launches == 1)
+    }
+    test("broken or unrelated results never confirm an event") {
+        val good = "content://com.android.calendar/events/12"
+        check(Receipt.classify(Destination.GOOGLE, true, good) == Receipt.INSERT_REPORTED)
+        check(Receipt.classify(Destination.MAPS, true, good) == Receipt.UNVERIFIED)
+        check(Receipt.classify(Destination.GOOGLE, false, good) == Receipt.UNVERIFIED)
+        for (bad in listOf(null, "", good + "?other=1", "content://other/events/1", good + "/x")) {
+            check(Receipt.classify(Destination.SAMSUNG, true, bad) == Receipt.UNVERIFIED)
+        }
+    }
+    println("$count planner tests passed")
+}

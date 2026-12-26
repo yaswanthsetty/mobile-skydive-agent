@@ -1,6 +1,7 @@
 package dev.local.packlist
 
-const val DEMO_PACKAGE = "dev.local.packlist"
+const val AGENT_PACKAGE = "dev.local.packlist"
+const val DEMO_PACKAGE = AGENT_PACKAGE
 const val TIME_LIMIT_MS = 60_000L
 
 enum class Item(val label: String) { WATER("Water"), MAP("Map"), TORCH("Torch") }
@@ -13,7 +14,9 @@ data class Environment(
     val unlocked: Boolean,
     val protectedWindow: Boolean,
     val safePanel: Boolean
-)
+) {
+    fun allowsAgent() = owner == AGENT_PACKAGE && foreground && unlocked && !protectedWindow && safePanel
+}
 
 // All calls, including user cancellation, are serialized on the UI thread.
 // No general text, coordinates, intents or arbitrary actions cross this boundary.
@@ -72,9 +75,7 @@ class Session(private val panel: Panel, private val now: () -> Long) {
     }
 
     private fun requireSafe() {
-        val env = panel.environment()
-        check(env.owner == DEMO_PACKAGE && env.foreground && env.unlocked &&
-            !env.protectedWindow && env.safePanel && now() < deadline)
+        check(panel.environment().allowsAgent() && now() < deadline)
     }
 
     private fun inspect(): List<Row> {

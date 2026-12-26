@@ -27,9 +27,10 @@ Push-Location $PSScriptRoot
 try {
     New-Item -ItemType Directory -Force -Path build | Out-Null
     $main = 'app/src/main/kotlin/dev/local/packlist'
-    $tests = 'app/src/test/kotlin/dev/local/packlist/SessionTest.kt'
-    Compile-Kotlin @("$main/Session.kt", $tests) 'build/tests.jar' $stdlib
+    $tests = 'app/src/test/kotlin/dev/local/packlist'
+    Compile-Kotlin @("$main/Session.kt", "$main/Itinerary.kt", "$main/Handoff.kt", $tests) 'build/tests.jar' $stdlib
     Invoke-Checked $java @('-cp', "build/tests.jar;$stdlib", 'dev.local.packlist.SessionTestKt')
+    Invoke-Checked $java @('-cp', "build/tests.jar;$stdlib", 'dev.local.packlist.PlannerTestKt')
     if ($TestOnly) { return }
 
     if (!$Sdk) { throw 'Provide -Sdk or set ANDROID_HOME.' }
