@@ -12,6 +12,13 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `d40950e` | 29 JVM cases. Added guide read-back, timeout, protection, stale events and no-click checks. Built and inspected APK. | Actual rendering untested. |
 | `a306778` | 29 JVM cases plus voice command and lifecycle assertions. Built default and separate microphone preview. | No speech, audio or service was accessed. |
 | `89c08bd` | Both APKs built with installed Build Tools 36.0.0 and Platform 35. 5 default and 6 voice negative manifest checks. Added explicit intent read-back. | Android intent code compiled, not executed. Build Tools 36 do not provide Platform 36. |
+| `a3a52c5` | 16 session and 16 planner JVM cases plus the voice assertion suite. Both APKs built with Build Tools 35.0.1, Platform 35 and target 36. All 11 negative manifest checks passed. Inspected both DEX files. Only the preview contained VoiceActivity. | The phrase → time limit → approved draft → unverified return scenario uses synthetic input and a fake gateway. |
+
+## Next evidence needed
+
+1. **Compile check.** Platform 36 is absent. If authorized and installed, repeat both builds with `-CompileSdk 36 -BuildTools 36.0.0`. No SDK download or installation has been performed.
+2. **Runtime acceptance.** Deployment and device testing are currently excluded. The [device test matrix](scope.md#device-checks-still-pending) requires separate authorization for an isolated test profile, synthetic data and explicit permission before microphone use. Do not use real accounts.
+3. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
 
 ## Phase 1 · Local planning and scoped actions
 
