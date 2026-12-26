@@ -190,6 +190,38 @@ fun main() {
         check(fit(105) == listOf(Errand.COFFEE, Errand.STUDY))
         check(fit(150) == stops)
     }
+    test("required stops override the larger optional subset and stay bound to the review") {
+        val selected = mutableSetOf(Errand.STUDY)
+        val fit = TimeBudget(plan, 90, selected)
+        selected.clear()
+        check(fit.requiredTitles == "Study")
+        check(fit.validate(fit.suggest(), plan)?.description == "09:00–10:00  Study")
+        val dropped = TimeBudget(plan, 90).suggest()
+        check(dropped != null && fit.validate(dropped, plan) == null)
+        check(fit.validate(fit.suggest(), Planner.plan(stops, morning.plusHours(1), 15, zone)) == null)
+        check(queries == 0 && launches == 0)
+    }
+    test("required stops count travel time and reject impossible or foreign selections") {
+        val both = setOf(Errand.WALK, Errand.STUDY)
+        val exact = TimeBudget(plan, 105, both)
+        check(exact.requiredTitles == "Study, Walk")
+        check(exact.validate(exact.suggest(), plan)?.title == "Study → Walk")
+        val short = TimeBudget(plan, 104, both)
+        check(short.suggest() == null && short.validate(exact.suggest(), plan) == null)
+        check(TimeBudget(plan, 30, setOf(Errand.STUDY)).suggest() == null)
+        invalid { TimeBudget(plan, 90, setOf(Errand.HIKE)) }
+    }
+    test("all required subsets of five stops respect the minimum duration") {
+        val five = Errand.entries.take(5)
+        val longPlan = Planner.plan(five, morning, 10, zone)
+        for (mask in 1..31) {
+            val must = five.filterIndexed { i, _ -> mask and (1 shl i) != 0 }
+            val minimum = must.sumOf { it.minutes } + 10 * (must.size - 1)
+            val exact = TimeBudget(longPlan, minimum, must.toSet())
+            check(exact.validate(exact.suggest(), longPlan)?.slots?.map { it.task } == must)
+            check(TimeBudget(longPlan, minimum - 1, must.toSet()).suggest() == null)
+        }
+    }
     test("proposals reject refusal, extra keys, new stops, reordering and stale schedules") {
         val budget = TimeBudget(plan, 90)
         val valid = budget.suggest()!!

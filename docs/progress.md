@@ -61,6 +61,8 @@ All 13 suites passed across the two variants during this iteration. After the co
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
 - [ ] Review current distribution policies again before considering release.
 - [x] Validate local time-budget proposals independently. Reject unknown keys, refusals, incomplete proposals, stale schedules, reordering, duplicates, unselected stops and over-budget results. Read back the local schedule after approval.
+- [x] Preserve user-selected required stops in visit order. Reject dropped requirements and do not apply an impossible budget. JVM coverage includes the 31 nonempty required sets for a five-stop plan, exact minimums and budgets one minute short.
+- [ ] On API 36, exercise required-stop review, refusal and approval. Verify that clipped local results stay unverified and visible schedules pass read-back after layout.
 - [ ] Evaluate any future model adapter with the same tests plus provider-specific malformed and error responses. There is no model client. No model is authorized to execute a request or extend the allowlist. Live evaluation needs provider and data authorization.
 
 ## Phase 2 · Observation and voice

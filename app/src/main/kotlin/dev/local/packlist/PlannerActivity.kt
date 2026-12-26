@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.time.Instant
@@ -181,8 +182,10 @@ class PlannerActivity : GuardedActivity() {
         backStop.watch(true)
         head("How much time do you have?")
         note(plan.description)
-        note("Keep the most stops that fit, counting the gaps. Earlier choices win ties. " +
-            "You decide whether to use the shorter plan.")
+        note("Choose any stops that must stay. Times may shift. Dayplan fits as many other stops " +
+            "as possible, counting gaps and favoring earlier choices on ties.")
+        val required = plan.slots.associate { it.task to option("Keep " + it.task.title) }
+        required.values.chunked(2).forEach { row(*it.toTypedArray()) }
         val consent = option("I consent to one local suggestion")
         val allow = option("Allow only Dayplan ($AGENT_PACKAGE)")
         page.addView(consent)
@@ -193,7 +196,7 @@ class PlannerActivity : GuardedActivity() {
                     if (!consent.isChecked || !allow.isChecked) {
                         status.text = "Both grants are required."
                     } else if (choosingBudget && currentPlan() == plan && safePanel()) {
-                        propose(TimeBudget(plan, minutes))
+                        propose(TimeBudget(plan, minutes, required.filterValues { it.isChecked }.keys))
                     } else cancel()
                 }
             }.toTypedArray())
@@ -206,7 +209,8 @@ class PlannerActivity : GuardedActivity() {
     private fun propose(budget: TimeBudget) {
         val candidate = budget.suggest()
         val result = budget.validate(candidate, currentPlan())
-            ?: return home("No stops fit. Your original plan is unchanged.")
+            ?: return home(if (budget.requiredTitles.isEmpty()) "No stops fit. Plan unchanged."
+                else "Required stops do not fit. Plan unchanged.")
         if (result == budget.original) return home("All stops already fit. No changes.")
         reset("Review · ${budget.minutes} min limit")
         fitting = budget
@@ -214,7 +218,8 @@ class PlannerActivity : GuardedActivity() {
         val deadline = SystemClock.elapsedRealtime() + TIME_LIMIT_MS
         val kept = result.slots.map { it.task }
         val removed = tasks.filterNot { it in kept }.joinToString { it.title }
-        val preview = result.day + "\n" + result.description + "\n\nLeave out  " + removed
+        val required = if (budget.requiredTitles.isEmpty()) "" else "\n\nRequired  " + budget.requiredTitles
+        val preview = result.day + "\n" + result.description + required + "\n\nLeave out  " + removed
         val details = label(preview, 16)
         page.addView(details)
         note("Only this local plan changes. Stop keeps the original.")
@@ -242,13 +247,28 @@ class PlannerActivity : GuardedActivity() {
                     fitting = null
                     tasks.clear()
                     tasks.addAll(kept)
-                    home("Checking updated plan…")
-                    status.text = if (safePanel() && currentPlan() == result &&
-                        renderedPlan?.text?.toString() == result.description) "Verified local plan."
-                    else "Update unverified. Check your plan."
+                    home("Update unverified. Check your plan.")
+                    verifySchedule(result)
                 }
             }
         }, 700)
+    }
+
+    // A newly built TextView can have the expected text before it has any
+    // visible bounds. Read it once after layout, never on a replacement page.
+    private fun verifySchedule(expected: Itinerary) {
+        val schedule = renderedPlan ?: return
+        val tree = schedule.viewTreeObserver
+        tree.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (tree.isAlive) tree.removeOnPreDrawListener(this)
+                if (renderedPlan === schedule && safePanel() && currentPlan() == expected &&
+                    fullyVisible(schedule) && schedule.text.toString() == expected.description) {
+                    status.text = "Verified local plan."
+                }
+                return true
+            }
+        })
     }
 
     private fun options(plan: Itinerary) {

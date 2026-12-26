@@ -20,9 +20,11 @@ Plans and grants are transient. Recreation can lose the plan. The package identi
 
 ### Fit a plan to the time available
 
-With at least two stops, select **Fit to a time limit**, grant Dayplan one local suggestion and choose a budget. The planner checks every nonempty subset in visit order. It maximizes the stop count, preferring earlier choices on ties, and counts the gaps. It never adds a stop.
+With at least two stops, select **Fit to a time limit**, check **Keep** beside any required stops, grant Dayplan one local suggestion and choose a budget. The planner checks every nonempty subset in visit order. It keeps the most stops possible including all required stops, counts the gaps and prefers earlier choices on ties. Keeping a stop allows its time to change. These choices apply to one proposal only.
 
-For Coffee, Study and Walk at 09:00 with 15-minute gaps, a 90-minute budget suggests Coffee and Walk ending at 10:15. The preview lists Study as omitted. **Use shorter plan** applies the local change and checks the rendered schedule. Stop keeps the original. A clipped or expired review fails closed. App handoffs still require their own consent and approval.
+For Coffee, Study and Walk at 09:00 with 15-minute gaps, a 90-minute budget suggests Coffee and Walk ending at 10:15. **Keep Study** changes that suggestion to Study alone from 09:00 to 10:00. A 30-minute limit cannot fit Study and leaves the original plan intact.
+
+Review the new times, required stops and omissions. **Use shorter plan** applies the local change. Stop keeps the original. A clipped or expired review fails closed. After approval Dayplan waits for layout before checking the visible schedule. An unverified update may already have changed the plan. Review it manually before continuing. App handoffs still require fresh consent and approval.
 
 ## Build and test offline
 
