@@ -39,6 +39,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `acb8d39` | Fixed interrupted handoff setup on API 34. Both full builds passed 19 session and 23 planner cases, voice assertions, Back and AppFunctions checks and 37 negative manifest checks total. Verified signatures and matching package contents. | Earlier API 35 and 36 results apply to the revisions tested there. |
 | `9b2ccf8`, `1025149` | Recorded all 17 API 34 black-box suites across both builds and corrected launcher identity on resume. | External outcomes remained unverified. |
 | `7c01e74` | The separate test-only runner exercised eight cases on each API 36 build. Real secure and sensitive flags prevented mutations. | Touch obscuration flags were synthetic. |
+| `e2684c8` | Both variants passed 12 Android 16 safety fixtures and the full host suites, including 37 manifest mutations. Reran planning and handoff reviews on the default APK, voice denial and Back gestures on the preview. | Earlier Android versions were tested before this visibility fix. |
 
 ## Emulator evidence
 
@@ -69,6 +70,8 @@ The `outline` test used checkbox positions from the UI tree and checked the midd
 After the API 34 change, a fresh API 36 profile passed `back-gesture`, `guide`, `packing` and `required` on the default variant and `voice`, `back-gesture` and `privacy` on the preview. Both variants passed the initial eight [instrumentation checks](../app/src/androidTest/java/dev/local/packlist/test/SafetyChecks.java). The control changed all three synthetic rows. A secure window or a sensitive non-target row blocked initial admission and interrupted an admitted run. A hidden Stop blocked admission. Synthetic full and partial obscuration flags cleared pre-run grants. No screenshots or other apps were involved in instrumentation.
 
 A follow-up test reproduced admission with a transparent Stop button. The updated visibility check rejects transparent or sensitive ancestors as well as missing or clipped controls. After rebuilding, both API 36 variants passed all 12 instrumentation cases. The additional cases covered a transparent Stop, a transparent parent bar, a displaced Stop outside the viewport and a sensitive Stop. Normal approval, schedule verification and canceled handoffs still passed on the default build. These are targeted retests. The full API 34 and 35 matrices were not repeated after this change.
+
+The API 36 profiles were stopped and removed. Their test packages, temporary identities, ADB keys, guest data, logs and download archive were removed from the project scratch area. The SDK images and unsigned project builds remain local.
 
 ### Android 15 · API 35
 
