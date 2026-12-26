@@ -14,8 +14,12 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--serial", required=True)
 parser.add_argument("--profile", required=True, type=Path, help="Expected isolated emulator data path")
 parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "handoff", "voice",
-                                      "privacy", "clipped"])
+                                      "privacy", "clipped", "maps-return", "calendar-return"])
+parser.add_argument("--account-free", action="store_true",
+                    help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
+if args.suite.endswith("-return") and not args.account_free:
+    parser.error("Return tests open the named app. Confirm an isolated fixture with --account-free")
 if not re.fullmatch(r"emulator-[0-9]+", args.serial):
     parser.error("Only local Android emulators are supported")
 adb = Path(os.environ["ANDROID_HOME"]) / "platform-tools" / "adb.exe"
@@ -233,6 +237,59 @@ def handoff():
             print("PASS unavailable handler refused", label)
 
 
+def roundtrip(label, package, approval, expected):
+    # Explicit opt-in suite for the account-free, network-isolated test fixture only.
+    require(shell("settings get global mobile_data") == "0" and not shell("ip route"),
+            "Requires mobile data off and no network route")
+    press("Coffee ·")
+    press("Review app options")
+    press(label)
+    find(package)
+    press("I consent", "Allow only", "Check app and review", delay=1)
+    find("Ready for approval")
+    find(package + "\n")
+    if package.endswith(".maps"):
+        find("Search query\ncoffee shops\n\nView  geo:0,0?q=coffee%20shops")
+    else:
+        draft = find("Insert  content://com.android.calendar/events")["text"]
+        require("Title\nCoffee\n" in draft and "Description\n" in draft, "Unexpected preview")
+    check_target()
+    require(not shell("ip route"), "Unexpected network route")
+    shell(tap(approval))
+    # Check window ownership only. Never dump the recipient UI or tap inside it.
+    time.sleep(3)
+    focus = shell("dumpsys window | grep mCurrentFocus")
+    require(package + "/" in focus, "Expected recipient did not take focus")
+    print("PASS target focused", package)
+    for _ in range(3):
+        focus = shell("dumpsys window | grep mCurrentFocus")
+        if PKG + "/" in focus:
+            break
+        require(package + "/" in focus, "Unexpected window after handoff")
+        shell("input keyevent BACK")
+        time.sleep(1.5)
+    read()
+    find(expected)
+    find("Review app options")
+    require(not matches("Open Google"), "Reused approval")
+    press("Review app options")
+    press(label)
+    for grant in ("I consent", "Allow only"):
+        require(find(grant)["checked"] == "false", "Grant reused on return")
+    press("Stop")
+    print("PASS unverified return and fresh grants", package)
+
+
+def maps_return():
+    roundtrip("Find coffee shops", "com.google.android.apps.maps", "Open Google Maps once",
+              "Maps returned. Search results unverified.")
+
+
+def calendar_return():
+    roundtrip("Google Calendar", "com.google.android.calendar", "Open Google Calendar once",
+              "Save unverified. Check Calendar before trying again.")
+
+
 def privacy():
     press("Privacy and connections")
     press("Check on this device")
@@ -314,4 +371,5 @@ def voice():
 if __name__ == "__main__":
     launch()
     {"packing": packing, "guide": guide, "timeout": timeout, "plan": plan,
-     "handoff": handoff, "voice": voice, "privacy": privacy, "clipped": clipped}[args.suite]()
+     "handoff": handoff, "voice": voice, "privacy": privacy, "clipped": clipped,
+     "maps-return": maps_return, "calendar-return": calendar_return}[args.suite]()

@@ -19,6 +19,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `ab4e354` | A regression test reproduced Stop being lost during initial lookup. After the fix both API 36 builds passed 16 session and 20 planner cases, voice assertions, Back and AppFunctions host suites, and 17 negative manifest checks across both APKs. DEX inspection found VoiceActivity only in the preview. | A fake gateway exercised interruption and replay. Actual activity delivery, app behavior and microphone teardown remain untested. |
 | `5e8451e` | Verified APK signatures on both disposable test copies and installed them sequentially on one isolated API 35 x86_64 emulator. | No release key, physical device or account. |
 | `98cb31f` | Added seven black-box suites. Reproduced enabled Calendar approval with an incomplete preview on a short screen during further testing. | No handoff dispatch in those suites. |
+| `dba5657` | Both API 36 builds passed 16 session and 20 planner cases, voice assertions, Back and AppFunctions tests and 17 manifest mutations total. Verified signatures and reinstalled both on API 35. Both rejected clipped reviews. Retested ordinary reviews and packing on the default build and denial on the preview. | Microphone access remained denied. |
 
 ## Emulator evidence
 
@@ -29,7 +30,8 @@ The existing API 35 Google Play image ran with temporary offline data and no hos
 | `packing`, `timeout` | Missing or partial consent caused no changes. Stop, a row touch and Back interrupted before the scheduled click. Pack preserved a manual check. Approving one removal left the other two items checked. Waiting 62 seconds expired approval. |
 | `guide` | Manual steps skipped a checked item. Returning from Home showed the same three checkmarks, cleared grants and no pending removal. Outline pixels were not inspected. |
 | `plan`, `privacy` | Both variants rejected missing grants, preserved the plan on Stop, displayed the omission and verified the shorter schedule after approval. The local capability check showed no microphone grant and closed on Stop. |
-| `handoff` | Samsung Calendar was unavailable. Google Calendar and Maps resolved on this image. Stop canceled each review. No external app opened and no save or search was verified. |
+| `handoff` | Samsung Calendar was unavailable. Google Calendar and Maps resolved on this image. Stop canceled each review before launch. |
+| `maps-return`, `calendar-return` | Separate offline tests approved a synthetic coffee shop query and a Coffee calendar draft. Android focused the matching package each time. After Back, Dayplan reported an unverified outcome and both grants were blank on the next review. No external UI tree, login, save or search result was inspected. |
 | `voice` | Android microphone permission denied, including the repeated prompt. Dayplan reported denial and cleared both pre-dialog grants. New in-app grants alone failed to start listening or create a proposal. No microphone or recognition service test with granted access. |
 | `clipped` | Reproduced enabled approval at 1080×1300 and 420 dpi. The updated preview canceled the review before offering approval. This conservative rule may prevent handoffs on small screens or with larger fonts. |
 
@@ -47,6 +49,7 @@ The existing API 35 Google Play image ran with temporary offline data and no hos
 - [x] Do not infer a saved event or successful search from launch. Recognize only a matching calendar result shape as an app report. Never retry or perform a follow-up based on it.
 - [x] Exercise local execution, Stop, override, expiry and handoff cancellation on the existing API 35 image with synthetic data.
 - [x] Refuse approval if the full recipient and payload do not fit. Recheck before enabling approval, during review and on the final tap. Test both a clipped Calendar preview and ordinary Calendar and Maps previews.
+- [x] Verify the two installed Google recipients take focus after explicit approval on API 35. Check unverified return and no reused authority. Field mapping in the receiver and actual outcomes remain open.
 - [ ] Verify Android interaction on authorized API 34 and 36 devices. Test interruption, obscured touches, lock, rotation, protected views, timeouts, missing handlers, actual field mapping and canceled results. Check outcomes independently with synthetic data.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
 - [ ] Review current distribution policies again before considering release.

@@ -61,6 +61,8 @@ Run one suite at a time. The normal fixture is English, API 35, 1080×2400 portr
 
 The `clipped` regression uses the same Google Calendar handler with an intentionally short 1080×1300 portrait viewport at 420 dpi. Expect a refusal and a return to the editable plan. The runner does not change display settings.
 
+**Offline handoff tests open the named app.** Use `--account-free maps-return` or `--account-free calendar-return` only on a disposable emulator with no accounts and networking isolated at the host. The flag confirms the operator checked that condition. The script also checks guest settings and the IPv4 routing table. It approves one synthetic Coffee request, checks foreground package ownership, uses Back and reads the status and fresh grants in Dayplan. It never taps Save, signs in or reads the receiving app’s controls. These tests cannot verify search results or saved fields.
+
 ## Optional voice preview
 
 The ordinary build excludes the speech activity and requests no permissions. Run `.\build.ps1 -VoicePreview` with the same installed tools to package a separate unsigned `build/voice-preview-unsigned.apk`. This variant adds only `RECORD_AUDIO`, visibility for Android's speech service and a private voice activity. Both builds use the same package ID. Both have been tested on one offline API 35 emulator.
