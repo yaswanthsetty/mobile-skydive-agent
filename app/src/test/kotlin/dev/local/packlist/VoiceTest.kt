@@ -1,5 +1,8 @@
 package dev.local.packlist
 
+private fun VoiceGate.finish(run: VoiceGate.Run, alternatives: List<String>) =
+    finish(run, alternatives) { true }
+
 fun main() {
     var now = 0L
     var safe = true
@@ -47,6 +50,31 @@ fun main() {
     val delayed = VoiceGate({ now }, { if (++probes == 2) now += 12_000; true })
     val late = checkNotNull(delayed.begin(true, true))
     check(!delayed.installed(late, language, emptyList()) && delayed.current == null)
+    lateinit var revoked: VoiceGate
+    revoked = VoiceGate({ now }, { revoked.stop(); true })
+    check(revoked.begin(true, true) == null && revoked.current == null)
+    val slowSetup = VoiceGate({ now }, { now += 12_000; true })
+    check(slowSetup.begin(true, true) == null && slowSetup.current == null)
+    safe = true
+    val proposal = listOf("coffee")
+    check(gate.finish(ready(), proposal) { now += 12_000; true } == null)
+    check(gate.finish(ready(), proposal) { gate.stop(); true } == null)
+    check(gate.finish(ready(), proposal) { false } == null)
+    check(gate.finish(ready(), proposal) { error("service failure") } == null)
+    check(gate.finish(ready(), proposal) { safe = false; true } == null)
+    safe = true
+    val closing = ready()
+    var releases = 0
+    check(gate.finish(closing, proposal) {
+        releases++
+        check(gate.finish(closing, proposal) { releases++; true } == null)
+        true
+    } == listOf(Errand.COFFEE))
+    check(releases == 1 && gate.current == null)
+    check(gate.finish(ready(), proposal) { ready(); true } == null)
+    check(gate.current != null)
+    gate.stop()
+    println("PASS  voice setup and teardown cancellation, deadline and nested callbacks")
     for (cancelFails in listOf(false, true)) for (destroyFails in listOf(false, true)) {
         val cleanup = RecognitionCleanup()
         val calls = mutableListOf<String>()

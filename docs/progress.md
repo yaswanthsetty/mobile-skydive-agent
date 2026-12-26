@@ -47,6 +47,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `8bff69b` | Both host builds passed 21 session, 26 planner, voice and platform suites and all 37 manifest mutations. Signed contents matched. Both API 36 variants passed 11 handoff contracts. Preview repeated safety and voice results. Default repeated `plan` and `required`. | The real Calendar return remains blocked. |
 | `763c34f` | Added the API 36 `large-text` guide and override check tested on the preceding default APK at 160%. | One portrait profile. |
 | `c6592dd` | 21 session and 29 planner cases, voice, Back, AppFunctions and 37 manifest checks. Signed contents matched. Both API 36 builds passed 11 intercepted handoffs and refused new packing work in focused multi-window mode. Default repeated Maps return after one incomplete run. | No search result verified. No signed-in receiver. |
+| `eae8678` | Both API 36 builds passed the extended split-screen test for an existing approval and a new run. Default repeated all 20 safety cases. | Synthetic local budget approval, one device profile. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -163,6 +164,7 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Exercise Android permission denial on API 34, 35 and 36 emulators. Reject listening and keep the plan unchanged.
 - [x] Run synthetic private voice activity results on API 36. A canceled response, duplicates and invalid IDs cannot edit the plan. A valid suggestion grants no handoff authority.
 - [x] Interrupt on stop words within partial alternatives. Fail closed on malformed partials, safety probe failure, deadline crossing or cleanup exceptions. Host tests exercise these paths with fakes. Android service behavior remains untested.
+- [x] Start the 12-second deadline before the first voice safety probe. Recheck authority after setup and cleanup. Reject Stop inside either step, unavailable protection checks, expiration, duplicate callbacks and cleanup failure. Synthetic host callbacks only.
 - [ ] Establish trust in the device recognition service, verify its offline operation, microphone teardown and interruption on an authorized test device.
 - [x] Evaluate need for visual fallback. Owned widgets are directly observable. Map results and calendar saves belong to the destination app. A screenshot is unnecessary for the current local tasks and would expand exposure without providing trusted verification.
 - [ ] For a future task with a demonstrated visual gap, require separate capture consent, least scope, revocation, foreground disclosure, bounded queues and no frames after Stop. No approval for a backend, transmission or external account.

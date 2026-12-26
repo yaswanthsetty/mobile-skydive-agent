@@ -45,13 +45,22 @@ class VoiceGate(private val now: () -> Long, private val safe: () -> Boolean) {
     var current: Run? = null
         private set
     private var ready = false
+    private var generation = Any()
 
-    fun stop() { current = null; ready = false }
+    fun stop() {
+        generation = Any()
+        current = null
+        ready = false
+    }
 
     fun begin(consent: Boolean, ownAppOnly: Boolean): Run? {
         stop()
-        if (!consent || !ownAppOnly || !permitted()) return null
-        return Run(now() + 12_000L).also { current = it }
+        if (!consent || !ownAppOnly) return null
+        val attempt = generation
+        val run = Run(now() + 12_000L)
+        if (!permitted() || now() >= run.deadline || generation !== attempt) return null
+        current = run
+        return run
     }
 
     fun live(run: Run): Boolean {
@@ -68,14 +77,27 @@ class VoiceGate(private val now: () -> Long, private val safe: () -> Boolean) {
             stop()
             return false
         }
+        if (!live(run)) return false
         ready = true
         return true
     }
 
-    fun finish(run: Run, alternatives: List<String>): List<Errand>? {
+    fun finish(run: Run, alternatives: List<String>, release: () -> Boolean): List<Errand>? {
         if (!live(run)) return null
-        val result = if (ready) alternatives.singleOrNull()?.let(LocalCommands::stops) else null
-        stop()
-        return result
+        // Consume before touching the result or service. Ignore late callbacks,
+        // but Stop and a new run must still revoke a return during teardown.
+        val attempt = generation
+        val listening = ready
+        current = null
+        ready = false
+        return try {
+            if (!listening) return null
+            val result = alternatives.singleOrNull()?.let(LocalCommands::stops) ?: return null
+            if (generation !== attempt || !release() || generation !== attempt ||
+                now() >= run.deadline || !permitted() || now() >= run.deadline ||
+                generation !== attempt) null else result
+        } catch (_: Exception) {
+            null
+        }
     }
 }

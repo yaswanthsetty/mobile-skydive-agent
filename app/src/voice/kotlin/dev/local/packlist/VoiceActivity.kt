@@ -67,14 +67,19 @@ class VoiceActivity : GuardedActivity() {
         backStop.watch(false)
         gate.stop()
         handler.removeCallbacksAndMessages(null)
-        val old = recognizer
-        recognizer = null
-        if (old != null) cleanup.close(old::cancel, old::destroy)
+        releaseRecognizer()
         consent.isChecked = false
         local.isChecked = false
         status.text = if (cleanup.failed)
             "Could not confirm speech shutdown. Check Android’s microphone indicator. Close this preview."
         else "Voice session ended."
+    }
+
+    private fun releaseRecognizer(): Boolean {
+        val old = recognizer ?: return false
+        recognizer = null
+        cleanup.close(old::cancel, old::destroy)
+        return !cleanup.failed
     }
 
     private fun end(message: String) {
@@ -91,8 +96,10 @@ class VoiceActivity : GuardedActivity() {
         monitor(run)
         try {
             check(SpeechRecognizer.isOnDeviceRecognitionAvailable(this))
+            check(gate.live(run))
             val service = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             recognizer = service
+            check(gate.live(run))
             val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
@@ -101,6 +108,7 @@ class VoiceActivity : GuardedActivity() {
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             }
             service.setRecognitionListener(Listener(run))
+            check(gate.live(run))
             service.checkRecognitionSupport(request, mainExecutor, object : RecognitionSupportCallback {
                 override fun onSupportResult(support: RecognitionSupport) {
                     if (gate.current !== run) return
@@ -134,7 +142,8 @@ class VoiceActivity : GuardedActivity() {
         override fun onResults(results: Bundle?) {
             if (gate.current !== run) return
             val tasks = try {
-                gate.finish(run, results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())
+                gate.finish(run, results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty(),
+                    ::releaseRecognizer)
             } catch (_: Exception) { null }
             cancel()
             if (cleanup.failed) return
@@ -152,7 +161,7 @@ class VoiceActivity : GuardedActivity() {
             val stopRequested = runCatching {
                 LocalCommands.interrupt(partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
             }.getOrDefault(true)
-            if (stopRequested) cancel()
+            if (stopRequested || !gate.live(run)) cancel()
         }
 
         override fun onError(error: Int) {
