@@ -104,7 +104,10 @@ public final class SafetyChecks extends Instrumentation {
         return null;
     }
 
-    private enum Return { CANCELLED, NO_DATA, MALFORMED, OVERFLOW, REPORTED, MAPS }
+    private enum Return {
+        CANCELLED, NO_DATA, MALFORMED, OVERFLOW, REPORTED, MAPS,
+        TRUNCATED, CLIPPED, WRONG_ACTION, SENSITIVE_RECIPIENT, SECURE_ON_APPROVAL
+    }
 
     private static final String EVENTS = "content://com.android.calendar/events";
 
@@ -189,8 +192,38 @@ public final class SafetyChecks extends Instrumentation {
                 press(root, consent);
                 press(root, allow);
                 press(root, "Check app and review");
+                if (reply == Return.TRUNCATED) {
+                    ViewGroup page = (ViewGroup) find(root, consent).getParent();
+                    TextView payload = (TextView) page.getChildAt(2);
+                    payload.setMaxLines(1);
+                    payload.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                }
             });
             SystemClock.sleep(1050);
+            if (reply == Return.TRUNCATED || reply == Return.CLIPPED || reply == Return.WRONG_ACTION ||
+                    reply == Return.SENSITIVE_RECIPIENT || reply == Return.SECURE_ON_APPROVAL) {
+                ui(() -> {
+                    if (reply == Return.TRUNCATED) {
+                        check(find(root, "Stopped. Full preview unavailable. No data sent.") != null,
+                                "truncated review retained");
+                    } else {
+                        // Mutate after the delay with no timer tick before the tap.
+                        ViewGroup page = (ViewGroup) find(root, consent).getParent();
+                        Button button = (Button) find(root, "Open " + title + " once");
+                        check(button != null && button.isEnabled() && button.isShown(), "approval not armed");
+                        if (reply == Return.CLIPPED)
+                            page.getChildAt(2).setClipBounds(new android.graphics.Rect(0, 0, 10, 10));
+                        if (reply == Return.WRONG_ACTION) button.setText("Open Google Maps once");
+                        if (reply == Return.SENSITIVE_RECIPIENT)
+                            page.getChildAt(1).setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
+                        if (reply == Return.SECURE_ON_APPROVAL) activity.getWindow().addFlags(SECURE);
+                        check(button.performClick(), "approval listener absent");
+                        check(!button.isShown(), "unsafe review retained");
+                    }
+                    check(capture.calls == 0, "unsafe dispatch");
+                });
+                return;
+            }
             ui(() -> {
                 check(capture.calls == 0, "premature dispatch");
                 ViewGroup page = (ViewGroup) find(root, consent).getParent();

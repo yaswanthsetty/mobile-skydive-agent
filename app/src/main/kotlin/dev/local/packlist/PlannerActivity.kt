@@ -238,8 +238,9 @@ class PlannerActivity : GuardedActivity() {
         val details = label(preview, 16)
         page.addView(details)
         note("Only this local plan changes. Stop keeps the original.")
+        val actionLabel = "Use shorter plan"
         fun valid() = fitting === budget && safePanel() && SystemClock.elapsedRealtime() < deadline &&
-            fullyVisible(details) && details.text.toString() == preview
+            visibleApproval(actionLabel) && fullyVisible(details) && details.text.toString() == preview
         fun watchBudget() {
             handler.postDelayed({
                 if (fitting === budget) {
@@ -248,14 +249,15 @@ class PlannerActivity : GuardedActivity() {
             }, 500)
         }
         watchBudget()
-        approve.text = "Use shorter plan"
+        approve.text = actionLabel
         approve.isEnabled = false
         approve.visibility = View.VISIBLE
         handler.postDelayed({
             if (fitting === budget) {
+                if (!valid()) return@postDelayed home("Review unavailable or expired. Plan unchanged.")
                 approve.isEnabled = true
                 approve.setOnClickListener {
-                    if (!valid() || budget.validate(candidate, currentPlan()) != result) {
+                    if (!approve.isEnabled || !valid() || budget.validate(candidate, currentPlan()) != result) {
                         cancel()
                         return@setOnClickListener
                     }
@@ -353,19 +355,22 @@ class PlannerActivity : GuardedActivity() {
             recipient.text = component
             status.text = "Ready for approval · Touch elsewhere to stop"
             scroll.scrollTo(0, 0)
-            approve.text = "Open " + app.title + " once"
+            val actionLabel = "Open " + app.title + " once"
+            approve.text = actionLabel
             approve.isEnabled = false
             approve.visibility = View.VISIBLE
             // isShown also holds for content outside the scroll viewport.
             fun completePreview() = reviewing === request && consent.isChecked && allow.isChecked &&
+                visibleApproval(actionLabel) &&
                 fullyVisible(recipient) && recipient.text.toString() == component &&
                 fullyVisible(details) && details.text.toString() == summary(request)
             handler.postDelayed({
                 if (handoff.pending === ticket) {
-                    if (!completePreview()) return@postDelayed refusePreview()
+                    handoff.poll(ticket)
+                    if (handoff.pending !== ticket || !completePreview()) return@postDelayed refusePreview()
                     approve.isEnabled = true
                     approve.setOnClickListener {
-                        if (completePreview() && fullyVisible(approve) && handoff.approve(ticket, request)) {
+                        if (approve.isEnabled && completePreview() && handoff.approve(ticket, request)) {
                             home("Control passed to " + app.title + ". Outcome unverified.")
                         } else home("Stopped. Could not verify this handoff.")
                     }

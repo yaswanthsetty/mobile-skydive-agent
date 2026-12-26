@@ -68,19 +68,33 @@ abstract class GuardedActivity : Activity() {
     protected abstract fun running(): Boolean
     protected open fun allowedControl(): View? = approve
 
-    protected fun fullyVisible(view: View): Boolean {
+    protected fun fullyVisible(view: View, requireEnabled: Boolean = true): Boolean {
         // isShown and getGlobalVisibleRect ignore alpha. Require an opaque
         // view hierarchy for Stop, approval controls and reviewed data.
         var current: View? = view
         while (current != null) {
-            if (current.alpha != 1f || current.isAccessibilityDataSensitive) return false
+            if (current.alpha != 1f || current.isAccessibilityDataSensitive ||
+                current.clipBounds != null || !current.matrix.isIdentity) return false
             current = current.parent as? View
         }
         val bounds = Rect()
-        return view.isShown && view.isEnabled && view.width > 0 && view.height > 0 &&
+        if (view is TextView) {
+            // A visible TextView can still hide an ellipsized or truncated payload.
+            val layout = view.layout ?: return false
+            val lines = layout.lineCount
+            if (lines < 1 || view.scrollX != 0 || view.scrollY != 0 ||
+                layout.text.toString() != view.text.toString() ||
+                layout.getLineEnd(lines - 1) != view.text.length ||
+                layout.height > view.height - view.compoundPaddingTop - view.compoundPaddingBottom ||
+                (0 until lines).any { layout.getEllipsisCount(it) > 0 }) return false
+        }
+        return view.isShown && (!requireEnabled || view.isEnabled) && view.width > 0 && view.height > 0 &&
             view.getGlobalVisibleRect(bounds) &&
             bounds.width() == view.width && bounds.height() == view.height
     }
+
+    protected fun visibleApproval(expected: String) =
+        fullyVisible(approve, requireEnabled = false) && approve.text == expected
 
     protected fun installPage(title: String): LinearLayout {
         if (Build.VERSION.SDK_INT < 35) {

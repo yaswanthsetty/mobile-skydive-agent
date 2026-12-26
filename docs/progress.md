@@ -43,6 +43,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `16abf07` | Both API 36 variants passed five intercepted outgoing intent and return tests. Reconfirmed the account-free Calendar redirect on the default APK. | No field-level verification inside a receiver. |
 | `c0f3af5` | Both builds passed six intercepted contracts. Preview passed four synthetic voice results and OS denial. Default passed actual Maps return with fresh grants. | No search or calendar outcome verified. |
 | `e788dc9` | Both host builds passed 19 session cases, 26 planner cases, voice, Back, AppFunctions and 37 manifest checks. API 36 preview repeated denial, four synthetic voice results and six intercepted contracts. | Partial interruptions and cleanup exceptions used fakes. No audio. |
+| `96decc9` | 21 session and 26 planner cases, voice, platform checks and 37 manifest mutations across both builds. Signed contents matched. Both variants passed 20 safety cases on API 36. Default passed packing, guide and interruption including rotation. | A later test reproduced a retained one-line Calendar review on this revision. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -62,6 +63,8 @@ The official Google APIs x86_64 revision 7 image matched the size and checksum i
 **Blocked · `calendar-return` on both variants.** Google Calendar took focus after approval, then Google Play services appeared. The runner withheld input on the unexpected window. No account interaction or event save was attempted. A matching recipient launch does not establish a return, field mapping or save. Completing this case needs a Calendar handler that can stay in the foreground without account setup. No alternative receiver is authorized.
 
 **Separate intercepted tests.** The `contracts` instrumentation suite intercepts the outgoing Android Intent at the activity boundary before any receiver starts. Both variants passed six cases on API 36. The fixture compared the exact resolved recipient, URI, title, description, times, timezone and extras with the synthetic Coffee preview. Canceled even with a plausible URI, missing data, overflowing IDs and malformed data all left saves unverified. A well-formed result produced an insertion report only. A Maps return containing an event URI stayed unverified. Every case required fresh grants and observed one launch attempt. These checks cannot establish what a receiving app displayed or saved.
+
+The new truncation fixture failed on `96decc9` with the review still present. After checking Android text layout, both variants passed the expanded 11-case suite on the same API 36 image. Six requests reached the instrumented boundary. Five unsafe reviews were canceled before dispatch. On the preview the 20 safety cases and four synthetic voice returns passed again. No receiving app ran in these fixtures.
 
 The single-use result update passed 19 session and 26 planner host cases, voice and platform assertions and 37 negative manifest checks across the builds. Targeted Android 16 checks passed the six intercepted contracts on both builds, the actual Maps return on the default APK, and four synthetic voice suggestions and microphone denial on the preview. The real Calendar redirect remains unresolved.
 
@@ -133,6 +136,7 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Consume a result code before reading its payload, isolate voice suggestions from external receipts, reject stale codes after Stop or recreation and fail closed on exhaustion. Reject Calendar IDs beyond the signed 64-bit range.
 - [x] Exercise local execution, Stop, override, expiry and handoff cancellation on the existing API 35 image with synthetic data.
 - [x] Refuse approval if the full recipient and payload do not fit. Recheck before enabling approval, during review and on the final tap. Test both a clipped Calendar preview and ordinary Calendar and Maps previews.
+- [x] Require the exact visible approval label and complete laid-out text on both budget and handoff reviews. Exercise truncation, explicit clipping, a changed action, a sensitive recipient and a secure window on the intercepted Calendar path. All five must end review with zero dispatches.
 - [x] Verify the two installed Google recipients take focus after explicit approval on API 35. Check unverified return and no reused authority. Field mapping in the receiver and actual outcomes remain open.
 - [x] Exercise interruption, screen sleep, rotation, missing handlers and both 60-second expiry paths on API 36. The 1080×1300 Calendar test refused clipped approval.
 - [x] Repeat local consent, cancellation, planning, rotation, guide, deadline and handoff return checks on API 34.
