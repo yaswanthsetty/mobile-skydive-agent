@@ -16,6 +16,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `5870f25` | Rebuilt both variants with Platform 36 revision 2 and Build Tools 36.0.0. 32 JVM cases and voice assertions passed. Checked minimum, target and compile SDK values and rejected 8 default and 9 voice manifest mutations. | Unsigned APKs only. |
 | `c017407` | Both builds passed the SDK-interface test for predictive Back registration, interrupted gestures and late callbacks. | Fake dispatcher. No Android gesture was generated. |
 | `7b7b5a0` | Both builds passed AppFunctions availability tests. Checked the public service and permission constants and manager class in the API 36 JAR. | No live service, provider, or caller eligibility check. |
+| `ab4e354` | A regression test reproduced Stop being lost during initial lookup. After the fix both API 36 builds passed 16 session and 20 planner cases, voice assertions, Back and AppFunctions host suites, and 17 negative manifest checks across both APKs. DEX inspection found VoiceActivity only in the preview. | A fake gateway exercised interruption and replay. Actual activity delivery, app behavior and microphone teardown remain untested. |
 
 ## Next evidence needed
 
