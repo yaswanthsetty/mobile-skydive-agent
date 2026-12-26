@@ -19,6 +19,7 @@ class VoiceActivity : GuardedActivity() {
     private lateinit var consent: CheckBox
     private lateinit var local: CheckBox
     private var recognizer: SpeechRecognizer? = null
+    private val cleanup = RecognitionCleanup()
     private val gate = VoiceGate(SystemClock::elapsedRealtime) {
         runCatching { permitted() && environmentFor(page).allowsAgent() }.getOrDefault(false)
     }
@@ -40,7 +41,7 @@ class VoiceActivity : GuardedActivity() {
         page.addView(label(Errand.entries.joinToString(" · ") { it.title }, 15))
         page.addView(action("Request microphone permission", ink) {
             if (!permitted()) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
-            else status.text = "Permission granted. Microphone off."
+            else if (!cleanup.failed) status.text = "Permission granted. Ready for consent."
         })
         consent = option("I consent to one microphone session")
         local = option("Allow Dayplan and on-device speech only")
@@ -48,7 +49,7 @@ class VoiceActivity : GuardedActivity() {
         page.addView(local)
         page.addView(action("Check support and listen once", green) { begin() })
         page.addView(action("Back to plan", ink) { finish() })
-        status.text = "Microphone off"
+        status.text = "Listening has not started."
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>,
@@ -58,7 +59,7 @@ class VoiceActivity : GuardedActivity() {
         // Permission is never consent to start. Discard any pre-dialog grants.
         val granted = permissions.singleOrNull() == Manifest.permission.RECORD_AUDIO &&
             grantResults.singleOrNull() == PackageManager.PERMISSION_GRANTED && permitted()
-        end(if (granted) "Permission granted. Microphone off. Choose both grants to continue."
+        end(if (granted) "Permission granted. Choose both grants to continue."
             else "Microphone permission not granted. No listening started.")
     }
 
@@ -68,20 +69,21 @@ class VoiceActivity : GuardedActivity() {
         handler.removeCallbacksAndMessages(null)
         val old = recognizer
         recognizer = null
-        runCatching { old?.cancel() }
-        runCatching { old?.destroy() }
+        if (old != null) cleanup.close(old::cancel, old::destroy)
         consent.isChecked = false
         local.isChecked = false
-        status.text = "Stopped · Microphone off"
+        status.text = if (cleanup.failed)
+            "Could not confirm speech shutdown. Check Android’s microphone indicator. Close this preview."
+        else "Voice session ended."
     }
 
     private fun end(message: String) {
         cancel()
-        status.text = message
+        if (!cleanup.failed) status.text = message
     }
 
     private fun begin() {
-        if (running()) return cancel()
+        if (running() || cleanup.failed) return cancel()
         val run = gate.begin(consent.isChecked, local.isChecked)
             ?: return end("Check microphone access, both grants and screen safety.")
         backStop.watch(true)
@@ -135,8 +137,9 @@ class VoiceActivity : GuardedActivity() {
                 gate.finish(run, results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())
             } catch (_: Exception) { null }
             cancel()
+            if (cleanup.failed) return
             if (tasks == null) {
-                status.text = "No matching plan. Microphone off."
+                status.text = "No matching plan. Voice session ended."
                 return
             }
             // Return only closed vocabulary identifiers. No transcript leaves this activity.
@@ -147,9 +150,7 @@ class VoiceActivity : GuardedActivity() {
         override fun onPartialResults(partialResults: Bundle?) {
             if (gate.current !== run) return
             val stopRequested = runCatching {
-                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.any {
-                    it.equals("stop", true) || it.equals("cancel", true)
-                } == true
+                LocalCommands.interrupt(partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
             }.getOrDefault(true)
             if (stopRequested) cancel()
         }

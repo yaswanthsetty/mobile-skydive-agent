@@ -41,6 +41,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `7c01e74` | The separate test-only runner exercised eight cases on each API 36 build. Real secure and sensitive flags prevented mutations. | Touch obscuration flags were synthetic. |
 | `e2684c8` | Both variants passed 12 Android 16 safety fixtures and the full host suites, including 37 manifest mutations. Reran planning and handoff reviews on the default APK, voice denial and Back gestures on the preview. | Earlier Android versions were tested before this visibility fix. |
 | `16abf07` | Both API 36 variants passed five intercepted outgoing intent and return tests. Reconfirmed the account-free Calendar redirect on the default APK. | No field-level verification inside a receiver. |
+| `c0f3af5` | Both builds passed six intercepted contracts. Preview passed four synthetic voice results and OS denial. Default passed actual Maps return with fresh grants. | No search or calendar outcome verified. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -147,6 +148,7 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Exercise interruption and command validation with synthetic input. No command can approve an action. The optional voice build checks for installed on-device US English and separate OS and session grants.
 - [x] Exercise Android permission denial on API 34, 35 and 36 emulators. Reject listening and keep the plan unchanged.
 - [x] Run synthetic private voice activity results on API 36. A canceled response, duplicates and invalid IDs cannot edit the plan. A valid suggestion grants no handoff authority.
+- [x] Interrupt on stop words within partial alternatives. Fail closed on malformed partials, safety probe failure, deadline crossing or cleanup exceptions. Host tests exercise these paths with fakes. Android service behavior remains untested.
 - [ ] Establish trust in the device recognition service, verify its offline operation, microphone teardown and interruption on an authorized test device.
 - [x] Evaluate need for visual fallback. Owned widgets are directly observable. Map results and calendar saves belong to the destination app. A screenshot is unnecessary for the current local tasks and would expand exposure without providing trusted verification.
 - [ ] For a future task with a demonstrated visual gap, require separate capture consent, least scope, revocation, foreground disclosure, bounded queues and no frames after Stop. No approval for a backend, transmission or external account.

@@ -3,6 +3,15 @@ package dev.local.packlist
 // Single-turn device-local proposal. There is deliberately no approval, app,
 // free text, arbitrary argument or execution result in the output grammar.
 object LocalCommands {
+    private val overrideWord = Regex("""(?i)(?<![\p{L}\p{N}])(stop|cancel)(?![\p{L}\p{N}])""")
+
+    // Partial results are untrusted and can only end a turn. Never act on
+    // partial stop names or keep a transcript between callbacks.
+    fun interrupt(alternatives: List<String>?): Boolean {
+        if (alternatives == null || alternatives.size !in 1..5) return true
+        return alternatives.any { it.isBlank() || it.length > 100 || overrideWord.containsMatchIn(it) }
+    }
+
     fun stops(phrase: String): List<Errand>? {
         if (phrase.length !in 1..100 || phrase.any { it !in 'A'..'Z' && it !in 'a'..'z' && it != ' ' }) return null
         val words = phrase.trim().lowercase().split(" then ")
@@ -11,6 +20,23 @@ object LocalCommands {
             Errand.entries.singleOrNull { it.title.lowercase() == word } ?: return null
         }
         return tasks.takeIf { it.distinct().size == it.size }
+    }
+}
+
+// A normal API return does not prove hardware shutdown. An exception is a
+// stronger signal: quarantine this preview and discard any proposed result.
+class RecognitionCleanup {
+    var failed = false
+        private set
+
+    fun close(cancel: () -> Unit, destroy: () -> Unit) {
+        try {
+            cancel()
+        } catch (_: Exception) {
+            failed = true
+        } finally {
+            try { destroy() } catch (_: Exception) { failed = true }
+        }
     }
 }
 
@@ -24,15 +50,17 @@ class VoiceGate(private val now: () -> Long, private val safe: () -> Boolean) {
 
     fun begin(consent: Boolean, ownAppOnly: Boolean): Run? {
         stop()
-        if (!consent || !ownAppOnly || !safe()) return null
+        if (!consent || !ownAppOnly || !permitted()) return null
         return Run(now() + 12_000L).also { current = it }
     }
 
     fun live(run: Run): Boolean {
         if (current !== run) return false
-        if (now() >= run.deadline || !safe()) stop()
+        if (now() >= run.deadline || !permitted() || now() >= run.deadline) stop()
         return current === run
     }
+
+    private fun permitted() = try { safe() } catch (_: Exception) { false }
 
     fun installed(run: Run, local: List<String>, online: List<String>): Boolean {
         if (!live(run)) return false

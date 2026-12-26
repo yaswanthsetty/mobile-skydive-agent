@@ -101,7 +101,7 @@ The ordinary build excludes the speech activity and requests no permissions. Run
 
 On an empty plan **Suggest stops by voice** opens a consent screen. The preview requires Android microphone permission, two fresh grants, an available on-device service and already-installed US English. Returning from the permission prompt clears both grants and never starts listening. A single turn is limited to 12 seconds including setup. Say preset names such as “coffee then study then walk”. Only a single exact proposal with distinct names is accepted. It populates the editable itinerary. No phrase can approve or launch an app.
 
-Tap Stop or anywhere else to interrupt. Spoken “stop” and “cancel” can interrupt if the recognizer supplies partial results. Do not rely on voice alone. Do not speak secrets. The app stores no audio or transcript and never requests a language download. The device's recognition service handles audio. Its behavior needs separate verification before use.
+Tap Stop or anywhere else to interrupt. A standalone “stop” or “cancel” anywhere in a partial recognition alternative interrupts the turn. Missing or oversized partial lists also end the turn. Android may omit partial callbacks. Do not rely on voice alone. If speech cleanup throws, Dayplan discards the suggestion and blocks another turn in that preview. Check Android’s microphone indicator and close the preview. Do not speak secrets. The app stores no audio or transcript and never requests a language download. The device's recognition service handles audio. Its behavior needs separate verification before use.
 
 ## Original packing exercise
 

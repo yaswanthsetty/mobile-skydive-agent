@@ -34,5 +34,29 @@ fun main() {
         check(LocalCommands.stops(bad) == null)
     }
     Errand.entries.forEach { check(LocalCommands.stops(it.title) == listOf(it)) }
+    for (phrase in listOf("STOP!", "coffee then stop", "please CANCEL", "stop, now",
+        "coffee—cancel", " ", "a".repeat(101))) {
+        check(LocalCommands.interrupt(listOf("walk", phrase)))
+    }
+    check(LocalCommands.interrupt(null) && LocalCommands.interrupt(emptyList()))
+    check(LocalCommands.interrupt(List(6) { "walk" }))
+    check(!LocalCommands.interrupt(listOf("coffee then study", "nonstop", "cancellation")))
+    val broken = VoiceGate({ now }, { error("missing platform state") })
+    check(broken.begin(true, true) == null)
+    var probes = 0
+    val delayed = VoiceGate({ now }, { if (++probes == 2) now += 12_000; true })
+    val late = checkNotNull(delayed.begin(true, true))
+    check(!delayed.installed(late, language, emptyList()) && delayed.current == null)
+    for (cancelFails in listOf(false, true)) for (destroyFails in listOf(false, true)) {
+        val cleanup = RecognitionCleanup()
+        val calls = mutableListOf<String>()
+        cleanup.close(
+            { calls += "cancel"; if (cancelFails) error("cancel") },
+            { calls += "destroy"; if (destroyFails) error("destroy") })
+        check(calls == listOf("cancel", "destroy"))
+        cleanup.close({}, {})
+        check(cleanup.failed == (cancelFails || destroyFails))
+    }
+    println("PASS  partial voice interruption, slow safety checks and cleanup failures")
     println("PASS  local vocabulary, consent, offline support, expiry, revocation and replay")
 }
