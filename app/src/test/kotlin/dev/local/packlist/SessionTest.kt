@@ -123,6 +123,17 @@ fun main() {
         stopped()
         check(clicks == 0 && reads == 1)
     }
+    test("pending approval is revoked on lock without reading the panel") {
+        packed()
+        start(Goal.CLEAR)
+        val old = ticket()
+        env = env.copy(unlocked = false)
+        step()
+        stopped()
+        env = env.copy(unlocked = true)
+        session.approveClear(old)
+        check(clicks == 0 && reads == 1)
+    }
     test("deadline applies to actions and approvals") {
         start()
         time += TIME_LIMIT_MS

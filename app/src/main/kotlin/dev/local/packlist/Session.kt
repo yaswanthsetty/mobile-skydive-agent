@@ -58,7 +58,7 @@ class Session(private val panel: Panel, private val now: () -> Long) {
     fun tick(ticket: Status.Pending) {
         if (dispatching || status !== ticket) return
         if (now() >= deadline) return stop("Session expired.")
-        if (ticket.goal == Goal.PACK) execute(ticket)
+        if (ticket.goal == Goal.PACK) execute(ticket) else guarded { requireSafe() }
     }
 
     fun approveClear(ticket: Status.Pending) {

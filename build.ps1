@@ -45,8 +45,18 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path 'build/code.zip').Path,
         (Resolve-Path 'build').Path, $true)
     Invoke-Checked (Join-Path $Jdk 'bin\jar.exe') @('uf', 'build/base.apk', '-C', 'build', 'classes.dex')
-    Invoke-Checked "$tools\zipalign.exe" @('-f', '4', 'build/base.apk', 'build/packlist-unsigned.apk')
-    Invoke-Checked $aapt @('dump', 'badging', 'build/packlist-unsigned.apk')
+    $apk = 'build/packlist-unsigned.apk'
+    Invoke-Checked "$tools\zipalign.exe" @('-f', '4', 'build/base.apk', $apk)
+    Invoke-Checked "$tools\zipalign.exe" @('-c', '4', $apk)
+    $permissions = Invoke-Checked $aapt @('dump', 'permissions', $apk)
+    if ($permissions -match 'uses-permission') { throw 'The local demo must not request permissions.' }
+    $manifest = Invoke-Checked $aapt @('dump', 'badging', $apk)
+    if (!($manifest -match "^targetSdkVersion:'36'") -or
+        !($manifest -match "^launchable-activity: name='dev\.local\.packlist\.MainActivity'")) {
+        throw 'Unexpected target SDK or launcher.'
+    }
+    $manifest
+    Write-Output "Verified $apk (unsigned, no requested permissions)"
 } finally {
     Pop-Location
 }
