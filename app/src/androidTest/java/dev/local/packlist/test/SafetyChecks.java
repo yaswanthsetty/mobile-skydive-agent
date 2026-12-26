@@ -44,7 +44,7 @@ public final class SafetyChecks extends Instrumentation {
             check(APP.equals(getTargetContext().getPackageName()), "target");
             if ("split".equals(suite)) {
                 runSplit();
-                result.putString("summary", "PASS focused multi-window refused");
+                result.putString("summary", "PASS split revoked review and refused new work");
                 finish(Activity.RESULT_OK, result);
                 return;
             }
@@ -349,10 +349,27 @@ public final class SafetyChecks extends Instrumentation {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         ActivityMonitor monitor = addMonitor(APP + ".MainActivity", null, false);
         Activity[] packing = new Activity[1];
+        Button[] originalApproval = new Button[1];
         try {
             awaitFocus(planner);
             ui(() -> {
                 check(!planner.isInMultiWindowMode(), "expected fullscreen start");
+                View root = planner.getWindow().getDecorView();
+                press(root, "Coffee · 30m");
+                press(root, "Study · 60m");
+                press(root, "Fit to a time limit");
+                press(root, "I consent to one local suggestion");
+                press(root, "Allow only Dayplan (" + APP + ")");
+                press(root, "60 min");
+            });
+            SystemClock.sleep(1050);
+            ui(() -> {
+                // Retain the original widget solely to check that the approval
+                // listener is revoked even if Android destroys the old window.
+                Button approval = (Button) find(planner.getWindow().getDecorView(), "Use shorter plan");
+                check(approval != null && approval.isShown() && approval.isEnabled() &&
+                        approval.hasOnClickListeners(), "fullscreen review not armed");
+                originalApproval[0] = approval;
                 planner.startActivity(new Intent().setClassName(APP, APP + ".MainActivity")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK |
                                 Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT));
@@ -365,6 +382,8 @@ public final class SafetyChecks extends Instrumentation {
             ui(() -> {
                 Activity activity = packing[0];
                 check(activity.hasWindowFocus() && activity.isInMultiWindowMode(), "no focused split");
+                check(!originalApproval[0].isShown() && !originalApproval[0].hasOnClickListeners(),
+                        "original review still actionable");
                 View root = activity.getWindow().getDecorView();
                 for (String label : new String[]{"Water", "Map", "Torch"}) {
                     CheckBox row = (CheckBox) find(root, label);

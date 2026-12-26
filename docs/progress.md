@@ -46,6 +46,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `96decc9` | 21 session and 26 planner cases, voice, platform checks and 37 manifest mutations across both builds. Signed contents matched. Both variants passed 20 safety cases on API 36. Default passed packing, guide and interruption including rotation. | A later test reproduced a retained one-line Calendar review on this revision. |
 | `8bff69b` | Both host builds passed 21 session, 26 planner, voice and platform suites and all 37 manifest mutations. Signed contents matched. Both API 36 variants passed 11 handoff contracts. Preview repeated safety and voice results. Default repeated `plan` and `required`. | The real Calendar return remains blocked. |
 | `763c34f` | Added the API 36 `large-text` guide and override check tested on the preceding default APK at 160%. | One portrait profile. |
+| `c6592dd` | 21 session and 29 planner cases, voice, Back, AppFunctions and 37 manifest checks. Signed contents matched. Both API 36 builds passed 11 intercepted handoffs and refused new packing work in focused multi-window mode. Default repeated Maps return after one incomplete run. | No search result verified. No signed-in receiver. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -175,7 +176,8 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Verify outline placement and removal, touch routing and Stop availability on API 34 and 36 emulators. Physical displays remain untested.
 - [x] At 160% system font scale on the default API 36 APK (`8bff69b`), verify that Guide starts, the first manual check advances to Map, Stop leaves only Water checked and both grants clear. The temporary profile’s scale was restored. This test checks the UI tree, not outline pixels.
 - [x] On Android 16, open only Dayplan activities side by side. Check focus and actual multi-window mode before and after the first action deadline, refusal at admission, cleared grants and zero mutations.
-- [ ] Exercise transition into multi-window during active work and test more physical display configurations.
+- [x] Enter split screen during active budget review. On both API 36 variants the original approval was visible and armed before entry. It was hidden with its listener removed afterwards. The test retained a reference only to that owned button.
+- [ ] Evaluate additional physical display configurations on separately authorized devices.
 - [x] Audit packaged permissions, components and visibility on every full build. Check app ID, visible label and per-element attributes. Reject changes to backup, cleartext traffic, export status, task handling, lock-screen display and Back configuration. Verify 18 negative cases for the ordinary APK and 19 for the microphone preview.
 
 ## Phase 4 · Optional integrations

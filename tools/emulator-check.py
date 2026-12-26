@@ -77,7 +77,7 @@ def instrumentation():
     require(registered == [f"instrumentation:{component} (target={PKG})"],
             "Expected the dedicated test-only APK targeting Dayplan")
     summary = {"safety": "PASS 20 synthetic safety checks",
-               "split": "PASS focused multi-window refused",
+               "split": "PASS split revoked review and refused new work",
                "contracts": "PASS 11 intercepted handoff contracts",
                "voice-results": "PASS 4 intercepted voice results"}[args.suite]
     result = subprocess.run([adb, "-s", args.serial, "shell", "am", "instrument", "-w", "-r",
