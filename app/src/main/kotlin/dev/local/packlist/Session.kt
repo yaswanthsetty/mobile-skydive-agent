@@ -1,6 +1,5 @@
 package dev.local.packlist
 
-const val AGENT_PACKAGE = "dev.local.packlist"
 const val DEMO_PACKAGE = AGENT_PACKAGE
 const val TIME_LIMIT_MS = 60_000L
 

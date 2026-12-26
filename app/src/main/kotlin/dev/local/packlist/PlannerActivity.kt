@@ -21,7 +21,7 @@ import java.util.Locale
 class PlannerActivity : GuardedActivity() {
     private lateinit var page: LinearLayout
     private val tasks = mutableListOf<Errand>()
-    private var start = Planner.suggestStart(Instant.now(), ZoneId.systemDefault())
+    private var start = initialStart()
     private var buffer = 15
     private var reviewing: Request? = null
     private var choosingBudget = false
@@ -35,7 +35,7 @@ class PlannerActivity : GuardedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         returns = ReturnGate(savedInstanceState?.getInt(NEXT_REQUEST, 1) ?: 1)
-        page = installPage("Dayplan")
+        page = installPage(APP_TITLE)
         stop.setOnClickListener {
             returns.discard()
             cancel()
@@ -294,15 +294,17 @@ class PlannerActivity : GuardedActivity() {
         note(plan.description)
         head("Draft the whole outing")
         if (plan.begin > Instant.now()) {
-            for (app in listOf(Destination.GOOGLE, Destination.SAMSUNG)) {
+            for (app in Destination.calendars) {
                 page.addView(action(app.title, green) { preview(Request.Draft(app, plan)) })
             }
         } else note("Choose a future start time to create a calendar draft.")
-        head("Look for a place")
-        plan.slots.forEach { slot ->
-            page.addView(action("Find " + slot.task.search + " in Maps", ink) {
-                preview(Request.Search(slot.task))
-            })
+        if (Destination.search != null) {
+            head("Look for a place")
+            plan.slots.forEach { slot ->
+                page.addView(action("Find " + slot.task.search + " in Maps", ink) {
+                    preview(Request.Search(slot.task))
+                })
+            }
         }
         page.addView(action("Edit plan", ink) { home() })
     }
@@ -432,14 +434,14 @@ class PlannerActivity : GuardedActivity() {
         }
         val app = (source as ReturnGate.Source.External).app
         val result = try {
-            if (app == Destination.MAPS || resultCode != RESULT_OK) Receipt.UNVERIFIED
+            if (app == Destination.search || resultCode != RESULT_OK) Receipt.UNVERIFIED
             else Receipt.classify(app, true, data?.dataString)
         } catch (_: Exception) {
             Receipt.UNVERIFIED
         }
         val message = when {
             result == Receipt.INSERT_REPORTED -> "Calendar reported a new event. Check its details in Calendar."
-            app == Destination.MAPS -> "Maps returned. Search results unverified."
+            app == Destination.search -> "Maps returned. Search results unverified."
             else -> "Save unverified. Check Calendar before trying again."
         }
         home(message)

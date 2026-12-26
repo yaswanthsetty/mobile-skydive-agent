@@ -3,16 +3,10 @@ package dev.local.packlist
 import java.time.Instant
 import java.time.ZoneId
 
-enum class Destination(val title: String, val pkg: String) {
-    MAPS("Google Maps", "com.google.android.apps.maps"),
-    GOOGLE("Google Calendar", "com.google.android.calendar"),
-    SAMSUNG("Samsung Calendar", "com.samsung.android.calendar")
-}
-
 sealed interface Request {
     val app: Destination
     data class Search(val task: Errand) : Request {
-        override val app = Destination.MAPS
+        override val app = checkNotNull(Destination.search)
     }
 
     // Copy the rendered values. Later edits must never change an approved payload.
@@ -26,7 +20,7 @@ sealed interface Request {
     ) : Request {
         constructor(app: Destination, plan: Itinerary) :
             this(app, plan.title, plan.description, plan.begin, plan.end, plan.zone)
-        init { require(app != Destination.MAPS && begin < end) }
+        init { require(app in Destination.calendars && begin < end) }
     }
 }
 
@@ -155,7 +149,7 @@ enum class Receipt {
     companion object {
         // No provider read, URI retention, or trust in arbitrary returned extras.
         fun classify(app: Destination, ok: Boolean, uri: String?): Receipt {
-            if (app == Destination.MAPS || !ok || uri == null || uri.length > 80) return UNVERIFIED
+            if (app !in Destination.calendars || !ok || uri == null || uri.length > 80) return UNVERIFIED
             val id = Regex("content://com[.]android[.]calendar/events/([1-9][0-9]{0,18})")
                 .matchEntire(uri)?.groupValues?.get(1)?.toLongOrNull()
             return if (id != null) INSERT_REPORTED else UNVERIFIED

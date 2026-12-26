@@ -30,7 +30,7 @@ try {
     New-Item -ItemType Directory -Force -Path build | Out-Null
     $main = 'app/src/main/kotlin/dev/local/packlist'
     $tests = 'app/src/test/kotlin/dev/local/packlist'
-    $core = @("$main/Session.kt", "$main/Itinerary.kt", "$main/Handoff.kt",
+    $core = @("$main/AppCatalog.kt", "$main/Session.kt", "$main/Itinerary.kt", "$main/Handoff.kt",
         "$main/TimeBudget.kt", "$main/LocalCommands.kt")
     Compile-Kotlin ($core + $tests) 'build/tests.jar' $stdlib
     Invoke-Checked $java @('-cp', "build/tests.jar;$stdlib", 'dev.local.packlist.SessionTestKt')
@@ -76,11 +76,22 @@ try {
     & .\tools\check-manifest.ps1 -Tree $tree -Voice:$VoicePreview -CompileSdk $CompileSdk
     $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $apk).Path)
     try {
+        if (($archive.Entries.FullName -match '\.dex$') -join ',' -cne 'classes.dex') {
+            throw 'Expected a single DEX file.'
+        }
         $dex = $archive.GetEntry('classes.dex').Open()
         try {
-            if ((Get-FileHash -InputStream $dex).Hash -ne (Get-FileHash build/classes.dex).Hash) {
-                throw 'Packaged DEX does not match D8 output.'
-            }
+            $memory = [IO.MemoryStream]::new()
+            try {
+                $dex.CopyTo($memory)
+                if ([Text.Encoding]::ASCII.GetString($memory.ToArray()) -match 'dev[./]local[./]dayplan[./](sender|receiver)') {
+                    throw 'Isolated fixture leaked into the ordinary build.'
+                }
+                $memory.Position = 0
+                if ((Get-FileHash -InputStream $memory).Hash -ne (Get-FileHash build/classes.dex).Hash) {
+                    throw 'Packaged DEX does not match D8 output.'
+                }
+            } finally { $memory.Dispose() }
         } finally { $dex.Dispose() }
     } finally { $archive.Dispose() }
     $manifest = Invoke-Checked $aapt @('dump', 'badging', $apk)

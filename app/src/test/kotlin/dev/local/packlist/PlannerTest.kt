@@ -80,6 +80,13 @@ fun main() {
         onStage = { wall = draft.begin }
         check(!flow.approve(prepare(), draft) && launches == 0 && flow.pending == null)
     }
+    test("only the three ordinary approved packages are compiled in") {
+        check(AGENT_PACKAGE == "dev.local.packlist" && APP_TITLE == "Dayplan")
+        check(Destination.entries.map { it.pkg } == listOf(
+            "com.google.android.apps.maps", "com.google.android.calendar", "com.samsung.android.calendar"))
+        check(Destination.search == Destination.MAPS)
+        check(Destination.calendars == listOf(Destination.GOOGLE, Destination.SAMSUNG))
+    }
     test("ordered stops, transition time, draft and search projection") {
         check(plan.description == "09:00–09:30  Coffee\n09:45–10:45  Study\n11:00–11:30  Walk")
         check(draft.title == "Coffee → Study → Walk")
