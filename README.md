@@ -6,6 +6,8 @@ See [the progress record and acceptance backlog](docs/progress.md) and [platform
 
 ## Plan an outing
 
+For each run, select both grants and begin within **60 seconds of the first selection**. This applies to local suggestions, app handoffs, packing and the voice preview. You can scroll between the boxes. Each label must be fully visible when selected. If setup expires, reselect both grants. A review has its own deadline and requires separate approval.
+
 1. Set a date, start time and the minutes between stops. Pick up to five activities in order. For example, Coffee at 09:00 followed by Study with a 15-minute gap produces 09:00–09:30 and 09:45–10:45. Durations are fixed estimates. No traffic, location or calendar data is read.
 2. Choose **Review app options**. Select one Maps search or a calendar draft for the whole plan. Calendar needs a future start. Adjust the plan with **Undo** or edit the time.
 3. Review the exact recipient package and fields. Consent and allow only that app for one run. **Check app and review** resolves the recipient locally. If the final recipient and data cannot fit together on screen, Dayplan cancels. The separate **Open** action authorizes one explicit handoff within 60 seconds. Stop or touch elsewhere to cancel while armed.
@@ -71,7 +73,7 @@ The `clipped` regression requires a Google Calendar handler and a short 1080×13
 
 The `required` suite checks the impossible and feasible Study examples on the standard display. The `clipped-plan` fixture uses 1080×1100 at 420 dpi so the preview fits but the result extends below the viewport. The status must remain unverified, even after scrolling. The `back-gesture` suite requires gesture navigation on the standard display. It checks an idle swipe, reads Dayplan while an edge drag is in progress and reverses it before release.
 
-The `interrupt` suite expects the standard fixture locked to portrait. It rotates the emulator to landscape for one check and restores portrait in a cleanup step. The `timeout` and `review-timeout` suites each wait 62 seconds for an actual approval to expire.
+The `interrupt` suite expects the standard fixture locked to portrait. It rotates the emulator to landscape for one check and restores portrait in a cleanup step. The `timeout` and `review-timeout` suites each wait 62 seconds for an actual approval to expire. The `grant-timeout` suite waits 62 seconds during setup, checks both choices have cleared, then requires new selections to reach review and stops there.
 
 The `sleep` suite puts the emulator to sleep during a run and wakes it. It requires a disposable fixture that returns directly to Dayplan. If Android shows a lock screen, the test stops without attempting to unlock it.
 
@@ -93,7 +95,7 @@ $adb = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 python .\tools\emulator-check.py --serial $serial --profile "$profile" safety
 ```
 
-Run this suite alone. It starts a fresh owned activity per case, binds only the known synthetic controls, counts checkbox state changes and checks that grants are cleared. The control must change all three items. The expanded suite also changes the target, Stop listener or approval label, hides the row at the moment of approval and marks a different row sensitive during review. Secure windows, sensitive rows, a hidden, transparent, clipped or sensitive Stop button, a transparent parent and simulated obscured touches must produce zero changes. The suite uses real Android window and row flags, with synthetic MotionEvent flags for obscuration. It takes no screenshots, installs no overlays and reads no other app. A real overlay or credential-protected lock requires separate validation.
+Run this suite alone. It starts a fresh owned activity per case, binds only the known synthetic controls, counts checkbox state changes and checks that grants are cleared. The control must change all three items. The expanded suite also changes the target, Stop listener or approval label, hides the row at the moment of approval and marks a different row sensitive during review. Secure windows, sensitive rows, a hidden, transparent, clipped or sensitive Stop button, a transparent parent and simulated obscured touches must produce zero changes. The suite uses real Android window and row flags, with synthetic MotionEvent flags for obscuration. It takes no screenshots, installs no overlays and reads no other app. A real overlay or credential-protected lock requires separate validation. The six grant cases cover programmatic checks, a transparent control, a modified label, a sensitive grant, programmatic reselection and a removed click handler.
 
 Use `split` with the same test runner to open only the two Dayplan activities in adjacent tasks. Start with a daytime clock. The initial full-screen budget approval must lose its click listener when split starts. A focused packing activity must report multi-window mode, refuse the run and clear its grants without any mutations. A device that ignores [Android’s adjacent launch request](https://developer.android.com/develop/ui/views/layout/support-multi-window-mode) cannot pass this fixture.
 

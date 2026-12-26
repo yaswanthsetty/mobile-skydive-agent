@@ -13,8 +13,7 @@ class MainActivity : GuardedActivity() {
     private val rows = mutableMapOf<Item, CheckBox>()
     private lateinit var list: LinearLayout
     private lateinit var setup: LinearLayout
-    private lateinit var consent: CheckBox
-    private lateinit var allow: CheckBox
+    private lateinit var grants: RunGrants
     private var automatedClick = false
     private var highlighted: CheckBox? = null
     private val outline by lazy {
@@ -54,10 +53,9 @@ class MainActivity : GuardedActivity() {
             "one minute. Pack checks missing items. Clear asks before each removal. " +
             "Guide highlights the next item for you to check. Nothing is saved or sent. " +
             "Tap Stop to take over.", 15))
-        consent = option("I consent to one run")
-        allow = option("Allow only Dayplan ($DEMO_PACKAGE)")
-        setup.addView(consent)
-        setup.addView(allow)
+        grants = RunGrants("I consent to one run", "Allow only Dayplan ($DEMO_PACKAGE)")
+        setup.addView(grants.consent)
+        setup.addView(grants.allow)
         setup.addView(action("Pack missing items", green) { start(Goal.PACK) })
         setup.addView(action("Guide me through packing", green) { start(Goal.GUIDE) })
         setup.addView(action("Review and clear", ink) { start(Goal.CLEAR) })
@@ -65,10 +63,8 @@ class MainActivity : GuardedActivity() {
     }
 
     private fun start(goal: Goal) {
-        val apps = if (allow.isChecked) setOf(DEMO_PACKAGE) else emptySet()
-        session.start(goal, consent.isChecked, apps)
-        consent.isChecked = false
-        allow.isChecked = false
+        val granted = grants.consume()
+        session.start(goal, granted, if (granted) setOf(DEMO_PACKAGE) else emptySet())
         scroll.scrollTo(0, 0)
         render()
     }
@@ -143,8 +139,7 @@ class MainActivity : GuardedActivity() {
 
     override fun cancel() {
         session.stop()
-        consent.isChecked = false
-        allow.isChecked = false
+        grants.clear()
         render()
     }
 

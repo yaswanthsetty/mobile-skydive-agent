@@ -30,7 +30,7 @@ try {
     New-Item -ItemType Directory -Force -Path build | Out-Null
     $main = 'app/src/main/kotlin/dev/local/packlist'
     $tests = 'app/src/test/kotlin/dev/local/packlist'
-    $core = @("$main/AppCatalog.kt", "$main/Session.kt", "$main/Itinerary.kt", "$main/Handoff.kt",
+    $core = @("$main/AppCatalog.kt", "$main/Session.kt", "$main/GrantWindow.kt", "$main/Itinerary.kt", "$main/Handoff.kt",
         "$main/TimeBudget.kt", "$main/LocalCommands.kt")
     Compile-Kotlin ($core + $tests) 'build/tests.jar' $stdlib
     Invoke-Checked $java @('-cp', "build/tests.jar;$stdlib", 'dev.local.packlist.SessionTestKt')

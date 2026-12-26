@@ -61,6 +61,7 @@ class PlannerActivity : GuardedActivity() {
     }
 
     private fun reset(message: String) {
+        clearSetup()
         backStop.watch(false)
         handoff.stop()
         reviewing = null
@@ -201,14 +202,13 @@ class PlannerActivity : GuardedActivity() {
             "as possible, counting gaps and favoring earlier choices on ties.")
         val required = plan.slots.associate { it.task to option("Keep " + it.task.title) }
         required.values.chunked(2).forEach { row(*it.toTypedArray()) }
-        val consent = option("I consent to one local suggestion")
-        val allow = option("Allow only Dayplan ($AGENT_PACKAGE)")
-        page.addView(consent)
-        page.addView(allow)
+        val grants = RunGrants("I consent to one local suggestion", "Allow only Dayplan ($AGENT_PACKAGE)")
+        page.addView(grants.consent)
+        page.addView(grants.allow)
         listOf(30, 60, 90, 120, 180, 240).chunked(2).forEach { pair ->
             row(*pair.map { minutes ->
                 action("$minutes min", green) {
-                    if (!consent.isChecked || !allow.isChecked) {
+                    if (!grants.consume()) {
                         status.text = "Both grants are required."
                     } else if (choosingBudget && currentPlan() == plan && safePanel()) {
                         propose(TimeBudget(plan, minutes, required.filterValues { it.isChecked }.keys))
@@ -337,23 +337,26 @@ class PlannerActivity : GuardedActivity() {
         page.addView(details)
         note("Dayplan checks this app only and sends the fields above once if you approve. " +
             "Control then passes to the app. Stop cancels before launch.")
-        val consent = option("I consent to this one handoff")
-        val allow = option("Allow only " + app.title + " for this run")
-        page.addView(consent)
-        page.addView(allow)
+        val grants = RunGrants("I consent to this one handoff", "Allow only " + app.title + " for this run")
+        page.addView(grants.consent)
+        page.addView(grants.allow)
+        val setup = column()
         val prepare = action("Check app and review", green) {
             if (reviewing !== request || running()) return@action
-            if (!consent.isChecked || !allow.isChecked) {
+            val granted = grants.consume()
+            if (!granted) {
                 status.text = "Both grants are required."
                 return@action
             }
-            val ticket = handoff.prepare(request, consent.isChecked, setOf(app.pkg))
+            val ticket = handoff.prepare(request, granted, setOf(app.pkg))
             if (ticket == null) {
                 home("Stopped. App unavailable, unsupported, or safety check failed.")
                 return@action
             }
-            consent.isEnabled = false
-            allow.isEnabled = false
+            clearSetup()
+            grants.consent.visibility = View.GONE
+            grants.allow.visibility = View.GONE
+            setup.visibility = View.GONE
             val component = app.pkg + "\n" + ticket.target.activity
             recipient.text = component
             status.text = "Ready for approval · Touch elsewhere to stop"
@@ -363,7 +366,7 @@ class PlannerActivity : GuardedActivity() {
             approve.isEnabled = false
             approve.visibility = View.VISIBLE
             // isShown also holds for content outside the scroll viewport.
-            fun completePreview() = reviewing === request && consent.isChecked && allow.isChecked &&
+            fun completePreview() = reviewing === request &&
                 visibleApproval(actionLabel) &&
                 fullyVisible(recipient) && recipient.text.toString() == component &&
                 fullyVisible(details) && details.text.toString() == summary(request)
@@ -382,8 +385,9 @@ class PlannerActivity : GuardedActivity() {
             }, 700)
             watch(ticket, ::completePreview)
         }
-        page.addView(prepare)
-        page.addView(action("Cancel", ink) { cancel() })
+        setup.addView(prepare)
+        setup.addView(action("Cancel", ink) { cancel() })
+        page.addView(setup)
     }
 
     private fun refusePreview() = home("Stopped. Full preview unavailable. No data sent.")

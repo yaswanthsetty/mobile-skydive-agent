@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -35,6 +36,7 @@ abstract class GuardedActivity : Activity() {
     protected val backStop by lazy { BackStop(onBackInvokedDispatcher, ::cancel) }
     private var foreground = false
     private var swallowingGesture = false
+    private var setupGrants: RunGrants? = null
 
     protected fun dp(n: Int) = (n * resources.displayMetrics.density + 0.5f).toInt()
     protected fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -68,7 +70,75 @@ abstract class GuardedActivity : Activity() {
     protected abstract fun running(): Boolean
     protected open fun allowedControl(): View? = approve
 
-    protected fun fullyVisible(view: View, requireEnabled: Boolean = true): Boolean {
+    protected fun clearSetup() {
+        setupGrants?.clear()
+        setupGrants = null
+    }
+
+    protected inner class RunGrants(consentLabel: String, appLabel: String) {
+        val consent = option(consentLabel)
+        val allow = option(appLabel)
+        private val labels = mapOf(consent to consentLabel, allow to appLabel)
+        private val window = GrantWindow(SystemClock::elapsedRealtime)
+        private val monitor = object : Runnable {
+            override fun run() {
+                if (setupGrants !== this@RunGrants || !window.active) return
+                if (!window.live() || !intact()) return revoke()
+                handler.postDelayed(this, 500)
+            }
+        }
+
+        init {
+            clearSetup()
+            setupGrants = this
+            bind(consent, GrantWindow.Grant.CONSENT)
+            bind(allow, GrantWindow.Grant.APP)
+        }
+
+        private fun bind(box: CheckBox, grant: GrantWindow.Grant) {
+            box.setOnCheckedChangeListener { _, checked ->
+                if (!checked) window.uncheck(grant)
+            }
+            box.setOnClickListener {
+                if (setupGrants !== this) return@setOnClickListener
+                if (!intact() || !fullyVisible(box)) return@setOnClickListener revoke()
+                if (!box.isChecked) return@setOnClickListener
+                if (!window.select(grant)) return@setOnClickListener revoke()
+                handler.removeCallbacks(monitor)
+                handler.postDelayed(monitor, 500)
+            }
+        }
+
+        // Users on compact screens may scroll between the two selections.
+        // Require the whole label at selection, then the same attached controls.
+        private fun intact() = runCatching {
+            labels.keys.all { safeHierarchy(it) && environmentFor(it).allowsAgent() } &&
+                labels.all { (box, expected) ->
+                    box.isEnabled && box.isClickable && box.hasOnClickListeners() && box.text == expected
+                }
+        }.getOrDefault(false)
+
+        fun clear() {
+            handler.removeCallbacks(monitor)
+            window.clear()
+            consent.isChecked = false
+            allow.isChecked = false
+        }
+
+        private fun revoke() {
+            clear()
+            status.text = "Setup expired or unsafe. Choose both grants again."
+        }
+
+        fun consume(): Boolean {
+            val accepted = setupGrants === this && intact() && consent.isChecked && allow.isChecked &&
+                window.consume()
+            clear()
+            return accepted
+        }
+    }
+
+    private fun safeHierarchy(view: View): Boolean {
         // isShown and getGlobalVisibleRect ignore alpha. Require an opaque
         // view hierarchy for Stop, approval controls and reviewed data.
         var current: View? = view
@@ -77,6 +147,11 @@ abstract class GuardedActivity : Activity() {
                 current.clipBounds != null || !current.matrix.isIdentity) return false
             current = current.parent as? View
         }
+        return true
+    }
+
+    protected fun fullyVisible(view: View, requireEnabled: Boolean = true): Boolean {
+        if (!safeHierarchy(view)) return false
         val bounds = Rect()
         if (view is TextView) {
             // A visible TextView can still hide an ellipsized or truncated payload.

@@ -12,6 +12,12 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-26
 
+**Current test cycle.** Setup now expires one minute from the first grant. Both variants passed 24 session and 30 planner tests each, plus voice, Back, AppFunctions and 37 manifest negatives across the two builds. Both signed payloads matched the unsigned builds. Nine Python runner tests passed. The isolated sender and receiver rebuilt with both templates, 36 receiver rejections and 20 manifest negatives. No production destination changed.
+
+On the offline API 36 Google APIs x86_64 revision 7 profile, the initial default build passed 25 safety cases, split, 12 intercepted contracts, setup expiry, plan edits, required stops and the three handoff reviews. The Samsung handler was unavailable. Both Google reviews were stopped before dispatch. A subsequent revision checks protection before reading grant labels and adds a missing-listener case.
+
+**Previous cycle**
+
 The ordinary app code is at `de07834`. The separate test pair landed in `dc30b60`, followed by the interruption and planning tests in `83dce71` and the visible dialog in `95b4005`. All four were pushed to private `origin/main`. The disposable Android 16 profile was stopped and removed with the signed copies and test keys. Installed SDK images and ignored unsigned builds remain local. No deployment, external sign-in or additional download was performed.
 
 | Evidence | Scope and result |
@@ -170,6 +176,8 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 2. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
 
 ## Phase 1 · Local planning and scoped actions
+
+- [x] Expire even a partial grant pair 60 seconds after the first click. Require attached, labeled and responsive controls, reject checked state alone and consume both choices on a setup attempt. On API 36 verify that setup expires before lookup and only fresh selections can arm review.
 
 - [x] Preserve the original packing session. Re-read the owned widget tree after each click, verify exactly one expected change and halt on mismatch.
 - [x] Discard observations interrupted by Stop, protection changes or expiry. Refuse nested approvals before and during a click. Reproduce cancellation inside the initial read with a fake panel and verify no work resumes.

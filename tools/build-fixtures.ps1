@@ -139,7 +139,7 @@ if ($ReceiverOnly) {
 }
 
 # Closed source list. No runtime destination override, string rewriting or ordinary resolver.
-$shared = 'Session','BackStop','GuardedActivity','Handoff','IntentGateway','Itinerary','TimeBudget',
+$shared = 'Session','GrantWindow','BackStop','GuardedActivity','Handoff','IntentGateway','Itinerary','TimeBudget',
     'MainActivity','PlannerActivity','ConnectionChecks','LocalCommands' | ForEach-Object { "$main\$_.kt" }
 $compiler = @('-cp',"$Kotlin\lib\*",'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
     '-no-stdlib','-no-reflect','-jvm-target','1.8')

@@ -28,7 +28,8 @@ public final class SafetyChecks extends Instrumentation {
         CONTROL, SECURE_BEFORE, SENSITIVE_BEFORE, SECURE_DURING, SENSITIVE_DURING,
         STOP_HIDDEN, OBSCURED, PARTIAL, STOP_TRANSPARENT, BAR_TRANSPARENT, STOP_CLIPPED, STOP_SENSITIVE,
         STOP_INERT, STOP_RELABELED, PACK_TRANSPARENT, PACK_CLIPPED, PACK_RELABELED,
-        CLEAR_SENSITIVE, CLEAR_TRANSPARENT, CLEAR_RELABELED
+        CLEAR_SENSITIVE, CLEAR_TRANSPARENT, CLEAR_RELABELED,
+        GRANTS_CHECKED_ONLY, GRANT_TRANSPARENT, GRANT_RELABEL, GRANT_SENSITIVE, GRANT_RECHECK, GRANT_INERT
     }
 
     @Override public void onCreate(Bundle arguments) {
@@ -201,6 +202,9 @@ public final class SafetyChecks extends Instrumentation {
                 if (reply == Return.TWO_STOPS) press(root, "Study · 60m");
                 press(root, "Review app options");
                 press(root, option);
+            });
+            waitForIdleSync();
+            ui(() -> {
                 press(root, consent);
                 press(root, allow);
                 press(root, "Check app and review");
@@ -365,6 +369,10 @@ public final class SafetyChecks extends Instrumentation {
                 press(root, "Coffee · 30m");
                 press(root, "Study · 60m");
                 press(root, "Fit to a time limit");
+            });
+            waitForIdleSync();
+            ui(() -> {
+                View root = planner.getWindow().getDecorView();
                 press(root, "I consent to one local suggestion");
                 press(root, "Allow only Dayplan (" + APP + ")");
                 press(root, "60 min");
@@ -400,7 +408,7 @@ public final class SafetyChecks extends Instrumentation {
                 press(root, "I consent to one run");
                 press(root, "Allow only Dayplan (" + APP + ")");
                 press(root, "Pack missing items");
-                check(find(root, "Stopped. Unsafe or unexpected state. Check the list.") != null,
+                check(find(root, "Stopped. Consent and the Dayplan grant are both required.") != null,
                         "run admitted");
             });
             SystemClock.sleep(2000);
@@ -447,8 +455,22 @@ public final class SafetyChecks extends Instrumentation {
                 start[0] = (Button) find(root, clear ? "Review and clear" : "Pack missing items");
                 grants[0] = (CheckBox) find(root, "I consent to one run");
                 grants[1] = (CheckBox) find(root, "Allow only Dayplan (" + APP + ")");
-                for (CheckBox grant : grants) grant.performClick();
+                if (scenario == Case.GRANT_TRANSPARENT) grants[1].setAlpha(0f);
+                for (CheckBox grant : grants) {
+                    if (scenario == Case.GRANTS_CHECKED_ONLY) grant.setChecked(true);
+                    else grant.performClick();
+                }
+                if (scenario == Case.GRANT_TRANSPARENT) grants[1].setAlpha(1f);
+                if (scenario == Case.GRANT_RELABEL) grants[1].setText("Allow another app");
+                if (scenario == Case.GRANT_INERT) grants[1].setOnClickListener(null);
+                if (scenario == Case.GRANT_SENSITIVE)
+                    grants[0].setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
+                if (scenario == Case.GRANT_RECHECK) {
+                    grants[0].setChecked(false);
+                    grants[0].setChecked(true);
+                }
                 if (scenario == Case.OBSCURED || scenario == Case.PARTIAL) {
+                    check(grants[0].isChecked() && grants[1].isChecked(), "missing control grants");
                     // Before a run, an ordinary touch here would not clear consent.
                     interruptedTouch(activity, scenario == Case.OBSCURED
                             ? MotionEvent.FLAG_WINDOW_IS_OBSCURED : MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED);

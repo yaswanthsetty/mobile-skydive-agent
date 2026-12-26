@@ -20,7 +20,7 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "clipped-plan", "back-gesture", "outline", "safety", "contracts",
                                       "voice-results", "large-text", "split", "stale-window",
                                       "fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan",
-                                      "fixture-dialog"])
+                                      "fixture-dialog", "grant-timeout"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -93,7 +93,7 @@ def instrumentation():
     registered = shell("pm list instrumentation " + PKG).splitlines()
     require(registered == [f"instrumentation:{component} (target={PKG})"],
             "Expected the dedicated test-only APK targeting Dayplan")
-    summary = {"safety": "PASS 20 synthetic safety checks",
+    summary = {"safety": "PASS 26 synthetic safety checks",
                "split": "PASS split revoked review and refused new work",
                "contracts": "PASS 12 intercepted handoff contracts",
                "voice-results": "PASS 4 intercepted voice results"}[args.suite]
@@ -586,6 +586,27 @@ def timeout():
     print("PASS 60 second deadline without approval")
 
 
+def grant_timeout():
+    press("Coffee ·")
+    press("Review app options")
+    press("Find coffee shops")
+    press("I consent", "Allow only")
+    for grant in ("I consent", "Allow only"):
+        require(find(grant)["checked"] == "true", "Grant was never selected")
+    time.sleep(62)
+    read()
+    find("Setup expired or unsafe.")
+    for grant in ("I consent", "Allow only"):
+        require(find(grant)["checked"] == "false", "Setup grant survived")
+    press("Check app and review")
+    find("Both grants are required.")
+    require(not matches("Open Google"), "Expired selection authorized lookup")
+    press("I consent", "Allow only", "Check app and review", delay=1)
+    find("Ready for approval")
+    press("Stop")
+    print("PASS grants expired before lookup and fresh choices restored review")
+
+
 def review_timeout():
     press("Coffee ·")
     press("Review app options")
@@ -982,4 +1003,4 @@ if __name__ == "__main__":
      "outline": outline, "large-text": large_text, "stale-window": stale_window,
      "fixture": fixture, "fixture-interrupt": fixture_interrupt,
      "fixture-unavailable": fixture_unavailable, "fixture-plan": fixture_plan,
-     "fixture-dialog": fixture_dialog}[args.suite]()
+     "fixture-dialog": fixture_dialog, "grant-timeout": grant_timeout}[args.suite]()

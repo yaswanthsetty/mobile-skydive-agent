@@ -34,6 +34,41 @@ fun main() {
         count++
     }
 
+    val consent = GrantWindow.Grant.CONSENT
+    val app = GrantWindow.Grant.APP
+    test("setup needs two distinct selections and is single-use") {
+        val window = GrantWindow { time }
+        check(!window.consume())
+        check(window.select(consent) && window.select(consent) && !window.consume())
+        check(window.select(app) && window.select(consent) && window.consume())
+        check(!window.consume() && !window.active)
+    }
+    test("second selection and changes cannot extend setup expiry") {
+        val window = GrantWindow { time }
+        check(window.select(app))
+        time = TIME_LIMIT_MS - 1
+        check(window.select(consent))
+        window.uncheck(app)
+        check(window.select(app) && window.live())
+        time++
+        check(!window.consume() && !window.active)
+        check(window.select(app))
+        time += TIME_LIMIT_MS
+        check(!window.select(consent) && !window.active)
+    }
+    test("setup revocation, backward time and unchecking invalidate approval") {
+        val window = GrantWindow { time }
+        time = 1_000
+        check(window.select(app) && window.select(consent))
+        time--
+        check(!window.consume())
+        check(window.select(app) && window.select(consent))
+        window.uncheck(app)
+        check(!window.consume())
+        check(window.select(app) && window.select(consent))
+        window.clear()
+        check(!window.consume())
+    }
     test("no consent, absent or expanded allowlist cannot inspect") {
         session.start(Goal.PACK, false, setOf(DEMO_PACKAGE))
         stopped()

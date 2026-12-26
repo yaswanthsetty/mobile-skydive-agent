@@ -10,14 +10,12 @@ import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.widget.CheckBox
 import android.widget.LinearLayout
 
 // Compiled only for the optional, non-exported voice preview.
 class VoiceActivity : GuardedActivity() {
     private lateinit var page: LinearLayout
-    private lateinit var consent: CheckBox
-    private lateinit var local: CheckBox
+    private lateinit var grants: RunGrants
     private var recognizer: SpeechRecognizer? = null
     private val cleanup = RecognitionCleanup()
     private val gate = VoiceGate(SystemClock::elapsedRealtime) {
@@ -43,10 +41,9 @@ class VoiceActivity : GuardedActivity() {
             if (!permitted()) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
             else if (!cleanup.failed) status.text = "Permission granted. Ready for consent."
         })
-        consent = option("I consent to one microphone session")
-        local = option("Allow Dayplan and on-device speech only")
-        page.addView(consent)
-        page.addView(local)
+        grants = RunGrants("I consent to one microphone session", "Allow Dayplan and on-device speech only")
+        page.addView(grants.consent)
+        page.addView(grants.allow)
         page.addView(action("Check support and listen once", green) { begin() })
         page.addView(action("Back to plan", ink) { finish() })
         status.text = "Listening has not started."
@@ -68,8 +65,7 @@ class VoiceActivity : GuardedActivity() {
         gate.stop()
         handler.removeCallbacksAndMessages(null)
         releaseRecognizer()
-        consent.isChecked = false
-        local.isChecked = false
+        grants.clear()
         status.text = if (cleanup.failed)
             "Could not confirm speech shutdown. Check Android’s microphone indicator. Close this preview."
         else "Voice session ended."
@@ -89,7 +85,8 @@ class VoiceActivity : GuardedActivity() {
 
     private fun begin() {
         if (running() || cleanup.failed) return cancel()
-        val run = gate.begin(consent.isChecked, local.isChecked)
+        val granted = grants.consume()
+        val run = gate.begin(granted, granted)
             ?: return end("Check microphone access, both grants and screen safety.")
         backStop.watch(true)
         status.text = "Checking local support · Tap to stop"
