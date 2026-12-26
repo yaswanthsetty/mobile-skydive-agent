@@ -3,6 +3,7 @@ package dev.local.packlist.test;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.InputDevice;
@@ -13,11 +14,16 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.TextView;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /** In-process synthetic checks. No UI automation service, window dumps or images. */
 public final class SafetyChecks extends Instrumentation {
     private static final String APP = "dev.local.packlist";
     private static final int SECURE = WindowManager.LayoutParams.FLAG_SECURE;
+    private boolean contracts;
     private enum Case {
         CONTROL, SECURE_BEFORE, SENSITIVE_BEFORE, SECURE_DURING, SENSITIVE_DURING,
         STOP_HIDDEN, OBSCURED, PARTIAL, STOP_TRANSPARENT, BAR_TRANSPARENT, STOP_CLIPPED, STOP_SENSITIVE
@@ -25,6 +31,7 @@ public final class SafetyChecks extends Instrumentation {
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
+        contracts = arguments != null && "contracts".equals(arguments.getString("suite"));
         start();
     }
 
@@ -33,6 +40,15 @@ public final class SafetyChecks extends Instrumentation {
         int passed = 0;
         try {
             check(APP.equals(getTargetContext().getPackageName()), "target");
+            if (contracts) {
+                for (Return reply : Return.values()) {
+                    runContract(reply);
+                    passed++;
+                }
+                result.putString("summary", "PASS " + passed + " intercepted handoff contracts");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             for (Case scenario : Case.values()) {
                 runCase(scenario);
                 passed++;
@@ -40,7 +56,8 @@ public final class SafetyChecks extends Instrumentation {
             result.putString("summary", "PASS " + passed + " synthetic safety checks");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
-            String name = passed < Case.values().length ? Case.values()[passed].name() : "setup";
+            Enum<?>[] cases = contracts ? Return.values() : Case.values();
+            String name = passed < cases.length ? cases[passed].name() : "finish";
             String reason = error instanceof AssertionError ? error.getMessage() : error.getClass().getSimpleName();
             result.putString("summary", "FAIL " + name + " " + reason);
             finish(Activity.RESULT_CANCELED, result);
@@ -77,6 +94,121 @@ public final class SafetyChecks extends Instrumentation {
         return null;
     }
 
+    private enum Return { CANCELLED, NO_DATA, MALFORMED, REPORTED, MAPS }
+
+    private static final String EVENTS = "content://com.android.calendar/events";
+
+    // Always intercept, even an unexpected component. A failed assertion must
+    // never fall through to a real app. The only fixture data is one Coffee stop.
+    private static final class Capture extends ActivityMonitor {
+        final Return reply;
+        int calls;
+        Intent outbound;
+
+        Capture(Return reply) { this.reply = reply; }
+
+        @Override public ActivityResult onStartActivity(Intent intent) {
+            calls++;
+            outbound = new Intent(intent);
+            String uri = EVENTS + (reply == Return.MALFORMED ? "/7?unexpected=1" : "/7");
+            Intent synthetic = new Intent().setData(Uri.parse(uri));
+            return new ActivityResult(reply == Return.CANCELLED ? Activity.RESULT_CANCELED : Activity.RESULT_OK,
+                    reply == Return.NO_DATA ? null : synthetic);
+        }
+    }
+
+    private static void press(View root, String label) {
+        TextView button = find(root, label);
+        check(button != null && button.isShown() && button.isEnabled() && button.isClickable(),
+                "missing fixture control " + label);
+        button.performClick();
+    }
+
+    private static void verifyIntent(Intent sent, String recipient, String preview, boolean maps) {
+        String pkg = maps ? "com.google.android.apps.maps" : "com.google.android.calendar";
+        check(sent != null && sent.getComponent() != null && pkg.equals(sent.getPackage()) &&
+                pkg.equals(sent.getComponent().getPackageName()), "explicit destination");
+        check(recipient.equals(pkg + "\n" + sent.getComponent().getClassName()), "preview recipient");
+        check(sent.getFlags() == 0 && sent.getSelector() == null && sent.getClipData() == null &&
+                sent.getCategories() == null && sent.getType() == null, "unexpected intent content");
+        if (maps) {
+            check(Intent.ACTION_VIEW.equals(sent.getAction()) && sent.getExtras() == null &&
+                    "geo:0,0?q=coffee%20shops".equals(sent.getDataString()), "map fields");
+            check(preview.equals("Search query\ncoffee shops\n\nView  " + sent.getDataString() +
+                    "\n\nNo coordinates sent. Maps may use its own location or search history."),
+                    "map preview");
+            return;
+        }
+        check(Intent.ACTION_INSERT.equals(sent.getAction()) && EVENTS.equals(sent.getDataString()) &&
+                sent.getExtras() != null && sent.getExtras().size() == 4, "calendar contract");
+        long begin = sent.getLongExtra("beginTime", -1);
+        long end = sent.getLongExtra("endTime", -1);
+        check(begin > System.currentTimeMillis() && end - begin == 1800000, "calendar interval");
+        ZoneId zone = ZoneId.systemDefault();
+        DateTimeFormatter clock = DateTimeFormatter.ofPattern("HH:mm", Locale.US).withZone(zone);
+        DateTimeFormatter date = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm XXX", Locale.US).withZone(zone);
+        Instant start = Instant.ofEpochMilli(begin);
+        Instant finish = Instant.ofEpochMilli(end);
+        String description = clock.format(start) + "–" + clock.format(finish) + "  Coffee";
+        check("Coffee".equals(sent.getStringExtra("title")) &&
+                description.equals(sent.getStringExtra("description")), "calendar title or description");
+        String expected = "Insert  " + EVENTS + "\n\nTitle\nCoffee\n\nStart  " + date.format(start) +
+                "\nEnd    " + date.format(finish) + "\n" + zone.getId() + "\n\nDescription\n" + description +
+                "\n\nCheck the times and choose whether to save in Calendar. Saved events may sync.";
+        check(preview.equals(expected), "calendar preview");
+    }
+
+    private void runContract(Return reply) {
+        Activity activity = startActivitySync(new Intent().setClassName(APP, APP + ".PlannerActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        Capture capture = new Capture(reply);
+        addMonitor(capture);
+        try {
+            awaitFocus(activity);
+            boolean maps = reply == Return.MAPS;
+            String title = maps ? "Google Maps" : "Google Calendar";
+            String option = maps ? "Find coffee shops in Maps" : title;
+            String consent = "I consent to this one handoff";
+            String allow = "Allow only " + title + " for this run";
+            View root = activity.getWindow().getDecorView();
+            ui(() -> {
+                press(root, "Coffee · 30m");
+                press(root, "Review app options");
+                press(root, option);
+                press(root, consent);
+                press(root, allow);
+                press(root, "Check app and review");
+            });
+            SystemClock.sleep(1050);
+            ui(() -> {
+                check(capture.calls == 0, "premature dispatch");
+                ViewGroup page = (ViewGroup) find(root, consent).getParent();
+                String recipient = ((TextView) page.getChildAt(1)).getText().toString();
+                String preview = ((TextView) page.getChildAt(2)).getText().toString();
+                press(root, "Open " + title + " once");
+                check(capture.calls == 1, "missing or repeated dispatch");
+                verifyIntent(capture.outbound, recipient, preview, maps);
+            });
+            waitForIdleSync();
+            ui(() -> {
+                String expected = maps ? "Maps returned. Search results unverified." :
+                        reply == Return.REPORTED ? "Calendar reported a new event. Check its details in Calendar." :
+                        "Save unverified. Check Calendar before trying again.";
+                check(find(root, expected) != null, "return classification");
+                press(root, "Review app options");
+                press(root, option);
+                check(!((CheckBox) find(root, consent)).isChecked() && !((CheckBox) find(root, allow)).isChecked(),
+                        "grants reused");
+                press(root, "Stop");
+                check(capture.calls == 1, "follow-up dispatch");
+            });
+        } finally {
+            ui(activity::finish);
+            waitForIdleSync();
+            removeMonitor(capture);
+        }
+    }
+
     private static void interruptedTouch(Activity activity, int flags) {
         MotionEvent.PointerProperties p = new MotionEvent.PointerProperties();
         p.id = 0;
@@ -94,17 +226,21 @@ public final class SafetyChecks extends Instrumentation {
         } finally { event.recycle(); }
     }
 
+    private void awaitFocus(Activity activity) {
+        waitForIdleSync();
+        boolean[] focused = {false};
+        for (int i = 0; i < 60 && !focused[0]; i++) {
+            ui(() -> focused[0] = activity.hasWindowFocus());
+            if (!focused[0]) SystemClock.sleep(100);
+        }
+        check(focused[0], "no focus");
+    }
+
     private void runCase(Case scenario) {
         Activity activity = startActivitySync(new Intent().setClassName(APP, APP + ".MainActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         try {
-            waitForIdleSync();
-            boolean[] focused = {false};
-            for (int i = 0; i < 60 && !focused[0]; i++) {
-                ui(() -> focused[0] = activity.hasWindowFocus());
-                if (!focused[0]) SystemClock.sleep(100);
-            }
-            check(focused[0], "no focus");
+            awaitFocus(activity);
             int[] changes = {0};
             Button[] start = new Button[1];
             CheckBox[] grants = new CheckBox[2];

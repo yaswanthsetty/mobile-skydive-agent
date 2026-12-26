@@ -16,7 +16,7 @@ parser.add_argument("--profile", required=True, type=Path, help="Expected isolat
 parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "handoff", "voice",
                                       "privacy", "clipped", "maps-return", "calendar-return",
                                       "review-timeout", "interrupt", "sleep", "required",
-                                      "clipped-plan", "back-gesture", "outline", "safety"])
+                                      "clipped-plan", "back-gesture", "outline", "safety", "contracts"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -75,14 +75,17 @@ def instrumentation():
     registered = shell("pm list instrumentation " + PKG).splitlines()
     require(registered == [f"instrumentation:{component} (target={PKG})"],
             "Expected the dedicated test-only APK targeting Dayplan")
-    result = subprocess.run([adb, "-s", args.serial, "shell", "am", "instrument", "-w", "-r", component],
+    summary = {"safety": "PASS 12 synthetic safety checks",
+               "contracts": "PASS 5 intercepted handoff contracts"}[args.suite]
+    result = subprocess.run([adb, "-s", args.serial, "shell", "am", "instrument", "-w", "-r",
+                             "-e", "suite", args.suite, component],
                             capture_output=True, timeout=120)
     lines = result.stdout.decode("utf8", errors="replace").splitlines()
     require(result.returncode == 0 and "INSTRUMENTATION_CODE: -1" in lines and
-            "INSTRUMENTATION_RESULT: summary=PASS 12 synthetic safety checks" in lines,
-            "Safety instrumentation did not pass all twelve checks")
+            "INSTRUMENTATION_RESULT: summary=" + summary in lines,
+            "Instrumentation did not pass the requested suite")
     check_target()
-    print("PASS 12 synthetic safety checks")
+    print(summary)
 
 
 nodes = []
@@ -607,7 +610,7 @@ def voice():
 
 
 if __name__ == "__main__":
-    if args.suite == "safety":
+    if args.suite in ("safety", "contracts"):
         instrumentation()
         raise SystemExit(0)
     launch()

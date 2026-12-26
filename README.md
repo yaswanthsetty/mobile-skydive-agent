@@ -91,6 +91,8 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" safety
 
 Run this suite alone. It starts a fresh owned activity per case, binds only the known synthetic controls, counts checkbox state changes and checks that grants are cleared. The control must change all three items. Secure windows, sensitive rows, a hidden, transparent, clipped or sensitive Stop button, a transparent parent and simulated obscured touches must produce zero changes. The suite uses real Android window and row flags, with synthetic MotionEvent flags for obscuration. It takes no screenshots, installs no overlays and reads no other app. A real overlay or credential-protected lock requires separate validation.
 
+For an isolated handoff check, run the same command with `contracts` instead of `safety`. This requires Google Calendar and Maps handlers on the emulator for package resolution. An Android [ActivityMonitor](https://developer.android.com/reference/android/app/Instrumentation.ActivityMonitor) intercepts every outgoing launch during each fixture and returns a synthetic result. Tests compare the outgoing Android object to the displayed receiver and fields, check the status on return and require fresh grants. No event is saved and no Maps lookup runs.
+
 ## Optional voice preview
 
 The ordinary build excludes the speech activity and requests no permissions. Run `.\build.ps1 -VoicePreview` with the same installed tools to package a separate unsigned `build/voice-preview-unsigned.apk`. This variant adds only `RECORD_AUDIO`, visibility for Android's speech service and a private voice activity. Both builds use the same package ID.
