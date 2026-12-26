@@ -13,6 +13,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `a306778` | 29 JVM cases plus voice command and lifecycle assertions. Built default and separate microphone preview. | No speech, audio or service was accessed. |
 | `89c08bd` | Both APKs built with installed Build Tools 36.0.0 and Platform 35. 5 default and 6 voice negative manifest checks. Added explicit intent read-back. | Android intent code compiled, not executed. Build Tools 36 do not provide Platform 36. |
 | `a3a52c5` | 16 session and 16 planner JVM cases plus the voice assertion suite. Both APKs built with Build Tools 35.0.1, Platform 35 and target 36. All 11 negative manifest checks passed. Inspected both DEX files. Only the preview contained VoiceActivity. | The phrase → time limit → approved draft → unverified return scenario uses synthetic input and a fake gateway. |
+| `5870f25` | Rebuilt both variants with Platform 36 revision 2 and Build Tools 36.0.0. 32 JVM cases and voice assertions passed. Checked minimum, target and compile SDK values and rejected 8 default and 9 voice manifest mutations. | Unsigned APKs only. |
 
 ## Next evidence needed
 
@@ -42,6 +43,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 ## Phase 3 · Guide and hardening
 
 - [x] Implement a highlight in an owned view without synthesizing clicks. Advance only on matching user changes. Exit on ambiguity or override.
+- [x] Cancel active work on predictive Back callbacks and interrupted touch streams. Host tests cover dispatcher registration, commit, cancellation, stale callbacks and release.
+- [ ] Verify gesture-start delivery on Android 14 and 16, including an abandoned Back gesture. Idle navigation must remain available.
 - [ ] Verify actual overlay placement, removal, touch routing and Stop visibility on a device.
 - [x] Audit packaged permissions, components and visibility on every full build. Mutate the in-memory manifest dump to check rejection of extra permissions, substituted packages, changed export status, backups and providers. The voice build also rejects permission substitution.
 

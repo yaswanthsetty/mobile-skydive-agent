@@ -78,6 +78,7 @@ class MainActivity : GuardedActivity() {
         highlighted?.overlay?.remove(outline)
         highlighted = null
         val current = session.status
+        backStop.watch(current is Status.Pending)
         setup.visibility = if (current is Status.Done) View.VISIBLE else View.GONE
         approve.visibility = View.GONE
         approve.setOnClickListener(null)

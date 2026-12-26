@@ -52,6 +52,7 @@ class VoiceActivity : GuardedActivity() {
     }
 
     override fun cancel() {
+        backStop.watch(false)
         gate.stop()
         handler.removeCallbacksAndMessages(null)
         val old = recognizer
@@ -72,6 +73,7 @@ class VoiceActivity : GuardedActivity() {
         if (running()) return cancel()
         val run = gate.begin(consent.isChecked, local.isChecked)
             ?: return end("Check microphone access, both grants and screen safety.")
+        backStop.watch(true)
         status.text = "Checking local support · Tap to stop"
         monitor(run)
         try {

@@ -41,6 +41,8 @@ From the project root, run the commands below. The script accepts `-Jdk`, `-Kotl
 
 The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with a fake panel, gateway and clock. The full build repeats them, compiles the Android code, packages `build/packlist-unsigned.apk` and checks DEX identity, alignment, target SDK, launcher, allowed components, package queries and permissions. The [manifest checks](tools/check-manifest.ps1) also run against deliberately altered copies in memory. No Gradle wrapper or dependency resolution step is involved.
 
+Full builds also run [host tests against Android SDK interfaces](app/src/platformTest/kotlin/dev/local/packlist/). These exercise the Back callback with a fake dispatcher. Actual Android gesture delivery still needs device testing. While a review or run is active, starting Back cancels it even if the swipe is abandoned.
+
 **Android 14+ (API 34)** is required for the sensitivity checks. The default build compiles against API 36. The packaged [manifest](app/src/main/AndroidManifest.xml) must match the selected compile SDK, minimum 34 and target 36. Both variants are unsigned. Android 16 runtime compatibility and Play readiness remain unverified.
 
 ## Optional voice preview

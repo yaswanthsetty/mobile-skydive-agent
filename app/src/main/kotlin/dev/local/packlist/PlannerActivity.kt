@@ -43,6 +43,7 @@ class PlannerActivity : GuardedActivity() {
     }
 
     private fun reset(message: String) {
+        backStop.watch(false)
         handoff.stop()
         reviewing = null
         choosingBudget = false
@@ -143,6 +144,7 @@ class PlannerActivity : GuardedActivity() {
     private fun pickBudget(plan: Itinerary) {
         reset("Local suggestion · No app handoff")
         choosingBudget = true
+        backStop.watch(true)
         head("How much time do you have?")
         note(plan.description)
         note("Keep the most stops that fit, counting the gaps. Earlier choices win ties. " +
@@ -174,6 +176,7 @@ class PlannerActivity : GuardedActivity() {
         if (result == budget.original) return home("All stops already fit. No changes.")
         reset("Review · ${budget.minutes} min limit")
         fitting = budget
+        backStop.watch(true)
         val deadline = SystemClock.elapsedRealtime() + TIME_LIMIT_MS
         val kept = result.slots.map { it.task }
         val removed = tasks.filterNot { it in kept }.joinToString { it.title }
@@ -251,6 +254,7 @@ class PlannerActivity : GuardedActivity() {
     private fun preview(request: Request) {
         reset("Review · No data sent")
         reviewing = request
+        backStop.watch(true)
         val app = request.app
         head(app.title)
         val recipient = label(app.pkg, 15)

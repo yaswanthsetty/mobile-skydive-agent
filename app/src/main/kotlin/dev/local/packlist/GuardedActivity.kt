@@ -32,6 +32,7 @@ abstract class GuardedActivity : Activity() {
     protected lateinit var stop: Button
     protected lateinit var approve: Button
     protected lateinit var scroll: ScrollView
+    protected val backStop by lazy { BackStop(onBackInvokedDispatcher, ::cancel) }
     private var foreground = false
     private var swallowingGesture = false
 
@@ -110,7 +111,8 @@ abstract class GuardedActivity : Activity() {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) swallowingGesture = false
         val obscured = event.flags and (MotionEvent.FLAG_WINDOW_IS_OBSCURED or
             MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0
-        if (obscured || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+        if (obscured || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN ||
+            (running() && event.actionMasked == MotionEvent.ACTION_CANCEL)) {
             if (::stop.isInitialized) cancel()
             swallowingGesture = true
         } else if (event.actionMasked == MotionEvent.ACTION_DOWN && running()) {
@@ -147,6 +149,7 @@ abstract class GuardedActivity : Activity() {
 
     override fun onPause() {
         foreground = false
+        backStop.watch(false)
         cancel()
         super.onPause()
     }
