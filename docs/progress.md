@@ -21,10 +21,13 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `98cb31f` | Added seven black-box suites. Reproduced enabled Calendar approval with an incomplete preview on a short screen during further testing. | No handoff dispatch in those suites. |
 | `dba5657` | Both API 36 builds passed 16 session and 20 planner cases, voice assertions, Back and AppFunctions tests and 17 manifest mutations total. Verified signatures and reinstalled both on API 35. Both rejected clipped reviews. Retested ordinary reviews and packing on the default build and denial on the preview. | Microphone access remained denied. |
 | `faccc3c` | Exercised the real Android intent adapter, package focus, Back, result notices and reset of both grants on the default APK. | Offline synthetic requests only. No evidence of an event save or search results. |
+| `b319e94` | Added and passed Stop between clicks, wrong-row guide override, landscape recreation, screen sleep and real handoff deadline checks on API 35. | No credential lock or protected screen was opened. |
 
 ## Emulator evidence
 
 The existing API 35 Google Play image ran with temporary offline data and no host microphone. The registered AVD's data directory was missing, so the emulator ran directly from the installed image. Both test APKs used the same package and test identity. [UI tests](../tools/emulator-check.py) read synthetic Dayplan controls and the Android permission denial button in memory.
+
+All 13 suites passed across the two variants during this iteration. After the code changes both builds ran the host suites again and both passed the clipped review regression. Targeted emulator retests are listed above. This was not a full run of every suite on each variant. The temporary emulator was shut down and the project scratch directory, signed copies and test key removed.
 
 | Suite | Observed result |
 | --- | --- |
