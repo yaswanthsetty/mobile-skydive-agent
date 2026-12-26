@@ -1,5 +1,5 @@
 # Only signs local emulator copies. Does not start a device or install anything.
-param([string]$Jdk = $env:JAVA_HOME, [string]$Sdk = $env:ANDROID_HOME)
+param([string]$Jdk = $env:JAVA_HOME, [string]$Sdk = $env:ANDROID_HOME, [switch]$AgentPreview)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if (!$Jdk -or !$Sdk) { throw 'Specify -Jdk and -Sdk.' }
@@ -18,7 +18,8 @@ try {
         & "$Jdk\bin\keytool.exe" @params
         if ($LASTEXITCODE) { throw 'Could not create the emulator signing key.' }
     }
-    foreach ($name in 'packlist','voice-preview') {
+    $variants = if ($AgentPreview) { @('agent-preview') } else { @('packlist','voice-preview') }
+    foreach ($name in $variants) {
         $source = Join-Path $PSScriptRoot "..\build\$name-unsigned.apk"
         $target = Join-Path $output "$name-emulator.apk"
         $params = @('-jar', $signer, 'sign', '--ks', $store, '--ks-key-alias', 'emulator',

@@ -20,12 +20,14 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "clipped-plan", "back-gesture", "outline", "safety", "contracts",
                                       "voice-results", "large-text", "split", "stale-window",
                                       "fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan",
-                                      "fixture-dialog", "grant-timeout", "sleep-review", "lock", "budget"])
+                                      "fixture-dialog", "grant-timeout", "sleep-review", "lock", "budget",
+                                      "agent", "agent-ui", "agent-timeout", "agent-lock", "agent-sleep-review"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
 isolated = args.suite.startswith("fixture")
-lock_review = args.suite in ("sleep-review", "lock")
+agent = args.suite.startswith("agent")
+lock_review = args.suite in ("sleep-review", "lock", "agent-lock", "agent-sleep-review")
 if lock_review and not args.account_free:
     parser.error("Review interruption requires an isolated --account-free fixture")
 if isolated and not args.account_free:
@@ -33,6 +35,8 @@ if isolated and not args.account_free:
 PKG = SENDER if isolated else "dev.local.packlist"
 LAUNCHER = ("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "
             f"-n {PKG}/dev.local.packlist.PlannerActivity")
+if agent:
+    LAUNCHER = LAUNCHER.replace(".PlannerActivity", ".agent.PreviewLauncher")
 if args.suite.endswith("-return") and not args.account_free:
     parser.error("Return tests open the named app. Confirm an isolated fixture with --account-free")
 if args.suite == "outline" and not args.account_free:
@@ -70,6 +74,11 @@ def check_target():
     require("Package [" + PKG + "]" in package, "Dayplan installation not found")
     require("android.permission.RECORD_AUDIO: granted=true" not in package,
             "Refusing to run with microphone access")
+    if agent:
+        local = Path(__file__).resolve().parents[1] / "build/emulator-check/agent-preview-emulator.apk"
+        remote = re.fullmatch(r"package:(/data/app/[A-Za-z0-9_./=~+-]+/base\.apk)", shell("pm path " + PKG))
+        require(remote is not None and shell("sha256sum " + remote.group(1)).split()[0] ==
+                hashlib.sha256(local.read_bytes()).hexdigest(), "Unexpected Agent Preview installation")
     if PKG == SENDER:
         for role, name in (("sender", SENDER), ("receiver", RECEIVER)):
             local = Path(__file__).resolve().parents[1] / "build" / "emulator-check" / f"fixture-{role}.apk"
@@ -86,15 +95,20 @@ def launch():
     # can instead restore a receiver left on top of a previous test's task.
     shell(LAUNCHER + " -S -f 0x14200000")
     read()
-    find("Build an outing")
+    if agent:
+        press("Enter preview")
+        find("Review one click")
+    else:
+        find("Build an outing")
 
 
 def sleep_armed_review():
     check_target()
     require(shell("am get-current-user") == "0", "Unexpected test user")
     window = focused_window(shell("dumpsys window | grep mCurrentFocus"), (PKG,))
-    require(window.split("/", 1)[1] in (".PlannerActivity}", PKG + ".PlannerActivity}") and
-            " u0 " in window, "Expected foreground Dayplan planner")
+    expected = (".agent.AgentPreviewActivity" if agent else ".PlannerActivity") + "}"
+    require(window.split("/", 1)[1] in (expected, PKG + expected) and
+            " u0 " in window, "Expected foreground review activity")
     shell(guarded_input("input keyevent KEYCODE_SLEEP", window))
 
 
@@ -132,6 +146,9 @@ def instrumentation():
     require(registered == [f"instrumentation:{component} (target={PKG})"],
             "Expected the dedicated test-only APK targeting Dayplan")
     summary = {"lock": "PASS lock revoked armed review without dispatch",
+               "agent-lock": "PASS agent-lock revoked armed review without dispatch",
+               "agent-sleep-review": "PASS agent-sleep-review revoked armed review without dispatch",
+               "agent": "PASS 13 owned Agent Preview checks",
                "sleep-review": "PASS sleep-review revoked armed review without dispatch",
                "safety": "PASS 26 synthetic safety checks",
                "budget": "PASS 8 budget control checks",
@@ -1035,11 +1052,57 @@ def voice():
     print("PASS no microphone grant, no voice proposal")
 
 
+def agent_ui():
+    def idle(checked=False):
+        find("Stop")
+        require(not matches("Approve ·") and find("Review one click")["enabled"] == "true", "Review survived")
+        for label in ("Day pass", "Travel bag", "I consent", "Allow only"):
+            state = "true" if label == "Day pass" and checked else "false"
+            require(find(label)["checked"] == state, "Unexpected row or grant")
+
+    def arm():
+        press("I consent", "Allow only", "Review one click", delay=1.1)
+        find("Check Day pass once")
+        find("Stop")
+        require(find("Approve · Check Day pass")["enabled"] == "true", "Missing approval")
+
+    idle()
+    if args.suite == "agent-timeout":
+        arm()
+        time.sleep(62)
+        read()
+        idle()
+        find("Stopped")
+        print("PASS Agent Preview deadline cleared both grants with zero changes")
+        return
+    press("Review one click")
+    idle()
+    find("Stopped")
+    for action in ("Stop", "Travel bag", "Back"):
+        arm()
+        if action == "Back":
+            shell(guarded_input("input keyevent BACK"))
+            time.sleep(.6)
+            read()
+        else:
+            press(action)
+        idle()
+        find("Stopped")
+    arm()
+    press("Approve · Check Day pass")
+    idle(checked=True)
+    find("Verified · Only Day pass changed")
+    print("PASS Agent Preview missing consent, Stop, override, Back, one click and read-back")
+
+
 if __name__ == "__main__":
-    if lock_review or args.suite in ("safety", "contracts", "voice-results", "split", "budget"):
+    if lock_review or args.suite in ("safety", "contracts", "voice-results", "split", "budget", "agent"):
         instrumentation()
         raise SystemExit(0)
     launch()
+    if agent:
+        agent_ui()
+        raise SystemExit(0)
     {"packing": packing, "guide": guide, "timeout": timeout, "plan": plan,
      "handoff": handoff, "voice": voice, "privacy": privacy, "clipped": clipped,
      "maps-return": maps_return, "calendar-return": calendar_return,

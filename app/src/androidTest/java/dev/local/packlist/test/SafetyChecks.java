@@ -54,8 +54,17 @@ public final class SafetyChecks extends Instrumentation {
                 finish(Activity.RESULT_OK, result);
                 return;
             }
-            if ("lock".equals(suite) || "sleep-review".equals(suite)) {
-                runLock("lock".equals(suite));
+            if ("agent".equals(suite)) {
+                for (AgentCase scenario : AgentCase.values()) {
+                    runAgent(scenario);
+                    passed++;
+                }
+                result.putString("summary", "PASS " + passed + " owned Agent Preview checks");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (lockSuite()) {
+                runLock(suite.endsWith("lock"));
                 result.putString("summary", "PASS " + suite + " revoked armed review without dispatch");
                 finish(Activity.RESULT_OK, result);
                 return;
@@ -89,9 +98,9 @@ public final class SafetyChecks extends Instrumentation {
             result.putString("summary", "PASS " + passed + " synthetic safety checks");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
-            Enum<?>[] cases = "contracts".equals(suite) ? Return.values() :
+            Enum<?>[] cases = "agent".equals(suite) ? AgentCase.values() : "contracts".equals(suite) ? Return.values() :
                     "budget".equals(suite) ? BudgetCase.values() : Case.values();
-            String name = ("lock".equals(suite) || "sleep-review".equals(suite)) ? "LOCK" :
+            String name = lockSuite() ? "LOCK" :
                     "split".equals(suite) ? "SPLIT" : "voice-results".equals(suite) ? "VOICE" :
                     passed < cases.length ? cases[passed].name() : "finish";
             String reason = error instanceof AssertionError ? error.getMessage() : error.getClass().getSimpleName();
@@ -374,6 +383,93 @@ public final class SafetyChecks extends Instrumentation {
         check(focused[0], "no focus");
     }
 
+    private static final String PREVIEW = ".agent.AgentPreviewActivity";
+    private static final String APPROVE_PASS = "Approve · Check Day pass";
+    private static final String ONE = "I consent to one local review";
+    private static final String ONLY = "Allow only Dayplan (" + APP + ")";
+    private enum AgentCase {
+        SUCCESS, STOP, SECURE, SENSITIVE, CLIPPED, DISABLED, AMBIGUOUS, MISSING, RELABEL,
+        INACCESSIBLE, WRONG_APPROVAL, INTERRUPT_AFTER_CLICK, SECURE_AFTER_CLICK
+    }
+
+    private void armPreview(View root) {
+        press(root, ONE);
+        press(root, ONLY);
+        press(root, "Review one click");
+    }
+
+    private void runAgent(AgentCase scenario) {
+        Activity activity = startActivitySync(new Intent().setClassName(APP, APP + PREVIEW)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        Capture capture = new Capture(Return.CANCELLED);
+        addMonitor(capture);
+        try {
+            awaitFocus(activity);
+            View root = activity.getWindow().getDecorView();
+            CheckBox[] rows = new CheckBox[2];
+            int[] clicks = {0};
+            ui(() -> {
+                rows[0] = (CheckBox) find(root, "Day pass");
+                rows[1] = (CheckBox) find(root, "Travel bag");
+                rows[0].setOnClickListener(v -> clicks[0]++);
+                armPreview(root);
+            });
+            SystemClock.sleep(1050);
+            ui(() -> {
+                Button approve = (Button) find(root, APPROVE_PASS);
+                check(approve != null && approve.isEnabled() && approve.isShown(), "not armed");
+                CheckBox pass = rows[0];
+                ViewGroup page = (ViewGroup) pass.getParent();
+                switch (scenario) {
+                    case STOP: press(root, "Stop"); break;
+                    case SECURE: activity.getWindow().addFlags(SECURE); break;
+                    case SENSITIVE: rows[1].setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES); break;
+                    case CLIPPED: pass.setTranslationX(root.getWidth()); break;
+                    case DISABLED: pass.setEnabled(false); break;
+                    case AMBIGUOUS:
+                        CheckBox extra = new CheckBox(activity);
+                        extra.setText("Day pass");
+                        page.addView(extra);
+                        break;
+                    case MISSING: page.removeView(pass); break;
+                    case RELABEL: pass.setText("Other"); break;
+                    case INACCESSIBLE: pass.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); break;
+                    case WRONG_APPROVAL: approve.setText("Approve another row"); break;
+                    default: break;
+                }
+                approve.performClick();
+                approve.performClick();
+                if (scenario == AgentCase.INTERRUPT_AFTER_CLICK) press(root, "Stop");
+                if (scenario == AgentCase.SECURE_AFTER_CLICK) activity.getWindow().addFlags(SECURE);
+            });
+            SystemClock.sleep(450);
+            ui(() -> {
+                if (scenario == AgentCase.SECURE || scenario == AgentCase.SECURE_AFTER_CLICK)
+                    activity.getWindow().clearFlags(SECURE);
+                if (scenario == AgentCase.SENSITIVE)
+                    rows[1].setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_AUTO);
+                boolean verified = scenario == AgentCase.SUCCESS;
+                boolean clicked = verified || scenario == AgentCase.INTERRUPT_AFTER_CLICK ||
+                        scenario == AgentCase.SECURE_AFTER_CLICK;
+                check(clicks[0] == (clicked ? 1 : 0) && rows[0].isChecked() == clicked &&
+                        !rows[1].isChecked() && capture.calls == 0, "unexpected action");
+                check(find(root, verified ? "Verified · Only Day pass changed" : clicked ?
+                        "Unverified · Check both rows. No retry." : "Stopped · No action approved") != null,
+                        "wrong outcome");
+                check(!((CheckBox) find(root, ONE)).isChecked() && !((CheckBox) find(root, ONLY)).isChecked() &&
+                        find(root, "Review one click").isEnabled(), "grants or review survived");
+            });
+        } finally {
+            removeMonitor(capture);
+            ui(activity::finish);
+        }
+    }
+
+    private boolean lockSuite() {
+        return "lock".equals(suite) || "sleep-review".equals(suite) ||
+                "agent-lock".equals(suite) || "agent-sleep-review".equals(suite);
+    }
+
     // The external test driver may put an authorized disposable emulator to
     // sleep only after the armed marker. Never configure or unlock it here.
     private void runLock(boolean secure) {
@@ -381,15 +477,21 @@ public final class SafetyChecks extends Instrumentation {
         PowerManager power = getTargetContext().getSystemService(PowerManager.class);
         check(guard != null && power != null && guard.isDeviceSecure() == secure &&
                 !guard.isDeviceLocked() && !guard.isKeyguardLocked() && power.isInteractive(), "initial lock state");
-        Activity activity = startActivitySync(new Intent().setClassName(APP, APP + ".PlannerActivity")
+        boolean agent = suite.startsWith("agent-");
+        Activity activity = startActivitySync(new Intent().setClassName(APP, APP + (agent ? PREVIEW : ".PlannerActivity"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         Capture capture = new Capture(Return.CANCELLED);
         addMonitor(capture);
         Button[] approval = new Button[1];
+        int[] clicks = {0};
         try {
             awaitFocus(activity);
             View root = activity.getWindow().getDecorView();
             ui(() -> {
+                if (agent) {
+                    find(root, "Day pass").setOnClickListener(v -> clicks[0]++);
+                    return;
+                }
                 press(root, "Coffee · 30m");
                 press(root, "Review app options");
                 press(root, "Find coffee shops in Maps");
@@ -397,13 +499,14 @@ public final class SafetyChecks extends Instrumentation {
             waitForIdleSync();
             long start = SystemClock.elapsedRealtime();
             ui(() -> {
+                if (agent) { armPreview(root); return; }
                 press(root, "I consent to this one handoff");
                 press(root, "Allow only Google Maps for this run");
                 press(root, "Check app and review");
             });
             SystemClock.sleep(1050);
             ui(() -> {
-                approval[0] = (Button) find(root, "Open Google Maps once");
+                approval[0] = (Button) find(root, agent ? APPROVE_PASS : "Open Google Maps once");
                 check(activity.hasWindowFocus() && approval[0] != null && approval[0].isShown() &&
                         approval[0].isEnabled() && approval[0].hasOnClickListeners() && capture.calls == 0,
                         "review never armed");
@@ -426,7 +529,7 @@ public final class SafetyChecks extends Instrumentation {
             check(!secure || (guard.isDeviceLocked() && guard.isKeyguardLocked()), "no credential lock");
             ui(() -> check(revoked[0] && approval[0].getVisibility() == View.GONE &&
                     !approval[0].hasOnClickListeners() && capture.calls == 0 &&
-                    SystemClock.elapsedRealtime() - start < 45000, "review survived interruption"));
+                    clicks[0] == 0 && SystemClock.elapsedRealtime() - start < 45000, "review survived interruption"));
         } finally {
             removeMonitor(capture);
             ui(activity::finish);

@@ -12,6 +12,16 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-26
 
+**Agent Preview.** Baseline `903d9d5` includes the voice payload checks below. The first opt-in preview uses only its own two-row trip checklist. The ordinary launcher, manifest and app flows are unchanged by this preview. See the [gap analysis](scope.md#gap-analysis-for-the-one-click-preview) and [reproduction steps](../README.md#agent-preview--one-synthetic-click).
+
+| Check | Evidence for the first preview build |
+| --- | --- |
+| Offline host | Both existing builds and `-AgentPreview` passed 24 session, 30 planner, voice and 47 agent cases. SDK Back checks ran on all three. Preview passed pre-draw cancellation and replay. Ordinary and voice builds passed AppFunctions checks. Twelve Python guard tests passed. |
+| Packaged surface | 18 ordinary, 19 voice and 20 preview negative manifest checks. Each packaged DEX matched D8 output. Preview class descriptors were absent from both other APKs. Signed payloads matched each unsigned APK. |
+| Instrumentation | On API 36 Google APIs x86_64 revision 7, 1080×2400 portrait at 420 dpi, 13 synthetic cases passed. One verified click, ten refusals and two interrupted or protected post-click outcomes. No external launches. |
+| Visible flow | `agent-ui` passed missing consent, Stop, outside touch, Back, fresh grants and one verified click. `agent-timeout` waited 62 seconds with no action and cleared grants. These tests used the owned app and an offline temporary emulator only. |
+| Remaining | No physical device, API 34 or 35 runtime evidence for this preview. No external tasks, screen capture, model, voice, overlay or credential entry in the preview. |
+
 **Current test cycle.** `7b94d0a` was pushed. Setup now expires one minute from the first grant. Both variants passed 24 session and 30 planner tests each, plus voice, Back, AppFunctions and 37 manifest negatives across the two builds. Both signed payloads matched the unsigned builds. Nine Python runner tests passed. The isolated sender and receiver rebuilt with both templates, 36 receiver rejections and 20 manifest negatives. No production destination changed.
 
 On the offline API 36 Google APIs x86_64 revision 7 profile, the initial default build passed 25 safety cases, split, 12 intercepted contracts, setup expiry, plan edits, required stops and the three handoff reviews. The Samsung handler was unavailable. Both Google reviews were stopped before dispatch. A subsequent revision checks protection before reading grant labels and adds a missing-listener case. The final default build at `7b94d0a` passed 26 safety cases, 12 intercepted handoffs and split. A separate sleep-only rehearsal revoked an enabled Maps approval before expiry with zero outgoing activities. Eleven Python tests passed, including rejection of changed window ownership, a different user and absent or repeated ready markers. The preview also passed all 26 safety cases, 12 handoff contracts, split, permission denial, four intercepted voice results and Guide at 160% font scale. The microphone stayed ungranted. The interruption runner landed in `42ac84a`.
@@ -178,6 +188,9 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 2. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
 
 ## Phase 1 · Local planning and scoped actions
+
+- [x] Build an opt-in, permission-free source set with a non-exported review activity. Require one approval for one known widget click. Verify original row identities and exactly one expected change. Reject missing, duplicate, clipped, inaccessible or changed targets, stale approvals and replay. Clear grants on interruption and never retry an uncertain dispatch.
+- [ ] Before expanding the typed action set, demonstrate the same one-click refusals on API 34 and compact displays. Define an independently observable postcondition for any new operation. No new execution surface is authorized by these tests.
 
 - [x] Expire even a partial grant pair 60 seconds after the first click. Require attached, labeled and responsive controls, reject checked state alone and consume both choices on a setup attempt. On API 36 verify that setup expires before lookup and only fresh selections can arm review.
 

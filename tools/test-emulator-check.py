@@ -47,6 +47,26 @@ class WindowChecks(unittest.TestCase):
                         sleep()
         self.assertEqual(inputs, [self.api["guarded_input"]("input keyevent KEYCODE_SLEEP", self.window)])
 
+    def test_preview_interruption_rejects_launcher_and_ordinary_planner(self):
+        sleep = self.api["sleep_armed_review"]
+        inputs = []
+        preview = self.focus.replace(".PlannerActivity", ".agent.AgentPreviewActivity")
+        for focus in (self.focus, preview.replace("AgentPreviewActivity", "PreviewLauncher"), preview):
+            def shell(command):
+                if command == "am get-current-user":
+                    return "0"
+                if command == "dumpsys window | grep mCurrentFocus":
+                    return focus
+                inputs.append(command)
+            with patch.dict(sleep.__globals__, agent=True, check_target=lambda: None, shell=shell):
+                if focus == preview:
+                    sleep()
+                else:
+                    with self.assertRaises(RuntimeError):
+                        sleep()
+        self.assertEqual(inputs, [self.api["guarded_input"]("input keyevent KEYCODE_SLEEP",
+                                                           preview.split("=", 1)[1])])
+
     def test_review_sleep_needs_one_live_marker_and_never_retries(self):
         interrupt = self.api["review_interruption"]
         marker = b"INSTRUMENTATION_STATUS: phase=LOCK_READY\n"

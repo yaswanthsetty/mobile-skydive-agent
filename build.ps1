@@ -1,6 +1,7 @@
 param(
     [switch]$TestOnly,
     [switch]$VoicePreview,
+    [switch]$AgentPreview,
     [string]$Jdk = $env:JAVA_HOME,
     [string]$Kotlin = $env:KOTLIN_HOME,
     [string]$Sdk = $env:ANDROID_HOME,
@@ -9,6 +10,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($VoicePreview -and $AgentPreview) { throw 'Choose one preview only.' }
 
 function Invoke-Checked([string]$Program, [string[]]$Arguments) {
     & $Program @Arguments
@@ -32,10 +34,12 @@ try {
     $tests = 'app/src/test/kotlin/dev/local/packlist'
     $core = @("$main/AppCatalog.kt", "$main/Session.kt", "$main/GrantWindow.kt", "$main/Itinerary.kt", "$main/Handoff.kt",
         "$main/TimeBudget.kt", "$main/LocalCommands.kt")
-    Compile-Kotlin ($core + $tests) 'build/tests.jar' $stdlib
+    $agent = 'app/src/agent/kotlin/dev/local/packlist/agent'
+    Compile-Kotlin ($core + $tests + "$agent/AgentSession.kt") 'build/tests.jar' $stdlib
     Invoke-Checked $java @('-cp', "build/tests.jar;$stdlib", 'dev.local.packlist.SessionTestKt')
     Invoke-Checked $java @('-cp', "build/tests.jar;$stdlib", 'dev.local.packlist.PlannerTestKt')
     Invoke-Checked $java @('-cp', "build/tests.jar;$stdlib", 'dev.local.packlist.VoiceTestKt')
+    Invoke-Checked $java @('-cp', "build/tests.jar;$stdlib", 'dev.local.packlist.agent.AgentSessionTestKt')
     if ($TestOnly) { return }
 
     if (!$Sdk) { throw 'Provide -Sdk or set ANDROID_HOME.' }
@@ -46,6 +50,14 @@ try {
     $sources = @($main)
     $manifestPath = 'app/src/main/AndroidManifest.xml'
     $apk = 'build/packlist-unsigned.apk'
+    $launcher = 'dev.local.packlist.PlannerActivity'
+    if ($AgentPreview) {
+        $sources = @("$main/Session.kt", "$main/GrantWindow.kt", "$main/BackStop.kt",
+            "$main/GuardedActivity.kt", 'app/src/agent/kotlin')
+        $apk = 'build/agent-preview-unsigned.apk'
+        $manifestPath = 'app/src/agent/AndroidManifest.xml'
+        $launcher = 'dev.local.packlist.agent.PreviewLauncher'
+    }
     if ($VoicePreview) {
         $sources += 'app/src/voice/kotlin'
         $apk = 'build/voice-preview-unsigned.apk'
@@ -59,9 +71,17 @@ try {
     }
     Compile-Kotlin $sources 'build/app.jar' "$stdlib;$android"
     $platformClasses = "build/app.jar;$stdlib;$android"
-    Compile-Kotlin @('app/src/platformTest/kotlin') 'build/platform-tests.jar' $platformClasses
+    $platform = 'app/src/platformTest/kotlin/dev/local/packlist'
+    $checks = @("$platform/BackStopTest.kt")
+    if ($AgentPreview) { $checks += "$platform/ReadBackFrameTest.kt" }
+    else { $checks += "$platform/ConnectionChecksTest.kt" }
+    Compile-Kotlin $checks 'build/platform-tests.jar' $platformClasses
     Invoke-Checked $java @('-cp', "build/platform-tests.jar;$platformClasses", 'dev.local.packlist.BackStopTestKt')
-    Invoke-Checked $java @('-cp', "build/platform-tests.jar;$platformClasses", 'dev.local.packlist.ConnectionChecksTestKt', "$CompileSdk")
+    if ($AgentPreview) {
+        Invoke-Checked $java @('-cp', "build/platform-tests.jar;$platformClasses", 'dev.local.packlist.agent.ReadBackFrameTestKt')
+    } else {
+        Invoke-Checked $java @('-cp', "build/platform-tests.jar;$platformClasses", 'dev.local.packlist.ConnectionChecksTestKt', "$CompileSdk")
+    }
     Invoke-Checked $aapt @('link', '-I', $android, '--manifest', $manifestPath,
         '-o', 'build/base.apk')
     Invoke-Checked $java @('-cp', "$tools\lib\d8.jar", 'com.android.tools.r8.D8',
@@ -73,7 +93,7 @@ try {
     Invoke-Checked "$tools\zipalign.exe" @('-f', '4', 'build/base.apk', $apk)
     Invoke-Checked "$tools\zipalign.exe" @('-c', '4', $apk)
     $tree = Invoke-Checked $aapt @('dump', 'xmltree', $apk, '--file', 'AndroidManifest.xml')
-    & .\tools\check-manifest.ps1 -Tree $tree -Voice:$VoicePreview -CompileSdk $CompileSdk
+    & .\tools\check-manifest.ps1 -Tree $tree -Voice:$VoicePreview -Agent:$AgentPreview -CompileSdk $CompileSdk
     $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $apk).Path)
     try {
         if (($archive.Entries.FullName -match '\.dex$') -join ',' -cne 'classes.dex') {
@@ -84,6 +104,17 @@ try {
             $memory = [IO.MemoryStream]::new()
             try {
                 $dex.CopyTo($memory)
+                $content = [Text.Encoding]::ASCII.GetString($memory.ToArray())
+                if ($AgentPreview) {
+                    foreach ($class in 'AgentPreviewActivity','PreviewLauncher','SessionController','ReadBackFrame') {
+                        if (!$content.Contains("Ldev/local/packlist/agent/$class;")) { throw "Missing $class" }
+                    }
+                    if ($content -match 'Ldev/local/packlist/(PlannerActivity|VoiceActivity|MainActivity|IntentGateway|Handoff|Destination);|com\.google\.android\.|com\.samsung\.android\.') {
+                        throw 'Unexpected app integration in Agent Preview.'
+                    }
+                } elseif ($content -match 'dev[./]local[./]packlist[./]agent[./]') {
+                    throw 'Agent Preview code leaked into another variant.'
+                }
                 if ([Text.Encoding]::ASCII.GetString($memory.ToArray()) -match 'dev[./]local[./]dayplan[./](sender|receiver)') {
                     throw 'Isolated fixture leaked into the ordinary build.'
                 }
@@ -96,7 +127,7 @@ try {
     } finally { $archive.Dispose() }
     $manifest = Invoke-Checked $aapt @('dump', 'badging', $apk)
     if (!($manifest -match "^targetSdkVersion:'36'") -or
-        !($manifest -match "^launchable-activity: name='dev\.local\.packlist\.PlannerActivity'")) {
+        !($manifest -cmatch ("^launchable-activity: name='" + [regex]::Escape($launcher) + "'"))) {
         throw 'Unexpected target SDK or launcher.'
     }
     $manifest

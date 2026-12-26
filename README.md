@@ -4,6 +4,32 @@ An Android-first Kotlin prototype. Dayplan turns selected activities into an iti
 
 See [the progress record and acceptance backlog](docs/progress.md) and [platform checks](docs/scope.md).
 
+## Agent Preview · one synthetic click
+
+This opt-in APK replaces the other test variants on the same disposable emulator. It has a separate launcher and a non-exported review screen. It cannot open Calendar or Maps, listen, capture the display, send data or automate another app. The [gap analysis](docs/scope.md#gap-analysis-for-the-one-click-preview) compares the report, ordinary Dayplan, the preview and remaining work.
+
+1. Choose **Enter preview**. Start with both sample rows unchecked. Select the one-review consent and the Dayplan-only grant. Select **Review one click** within one minute of the first selection.
+2. Read the proposed change. **Approve · Check Day pass** authorizes one click within the 60-second review. Stop, Back or a touch elsewhere cancels. The first interrupting touch is consumed.
+3. **Verified** means the same two widgets were read at the next pre-draw with only Day pass newly checked. **Unverified** means a click may have occurred. Check the rows manually. Dayplan never retries. A stopped review gives no authority for another attempt.
+
+The preview requires all controls and labels to fit. Use the standard offline portrait fixture below. A manual change clears pending grants. To repeat the example after success, uncheck Day pass manually and give fresh grants.
+
+Use the existing [offline prerequisites](#build-and-test-offline). The build switch cannot be combined with `-VoicePreview`. The root build script produces `build/agent-preview-unsigned.apk` and checks the compiled manifest and DEX. Signing creates a disposable emulator copy. Run installation commands only on an explicitly approved, isolated profile after verifying its serial and path.
+
+```powershell
+.\build.ps1 -AgentPreview
+.\tools\sign-emulator.ps1 -AgentPreview
+.\tools\build-instrumentation.ps1
+$adb = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
+& $adb -s $serial install -r --no-streaming .\build\emulator-check\agent-preview-emulator.apk
+& $adb -s $serial install -t -r --no-streaming .\build\emulator-check\safety-tests.apk
+python .\tools\emulator-check.py --serial $serial --profile "$profile" agent
+python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-ui
+python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-timeout
+```
+
+The `agent` suite exercises Android widgets with instrumentation. The latter two suites exercise the launcher and visible controls using the synthetic app tree. The runner compares the installed preview to the local signed APK. The separately authorized `agent-sleep-review` and `agent-lock` suites use the same restrictions as the [interruption tests](#offline-emulator-checks) and require `--account-free`. They monitor the Day pass click count and use no screen dump.
+
 ## Plan an outing
 
 For each run, select both grants and begin within **60 seconds of the first selection**. This applies to local suggestions, app handoffs, packing and the voice preview. You can scroll between the boxes. Each label must be fully visible when selected. If setup expires, reselect both grants. A review has its own deadline and requires separate approval.

@@ -1,10 +1,14 @@
 param(
     [Parameter(Mandatory)][string[]]$Tree,
     [ValidateSet(35, 36)][int]$CompileSdk = 36,
-    [switch]$Voice
+    [switch]$Voice,
+    [switch]$Agent
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($Agent -and $Voice) { throw 'Mixed previews are forbidden.' }
+$label = if ($Agent) { 'Dayplan Agent Preview' } else { 'Dayplan' }
+$launcher = if ($Agent) { '.agent.PreviewLauncher' } else { '.PlannerActivity' }
 
 # Compare the compiled component, visibility and permission surface to a closed list.
 # Changing a source manifest alone must never silently expand the build's privileges.
@@ -22,6 +26,12 @@ function Assert-DayplanManifest([string[]]$Lines) {
         'action=android.intent.action.MAIN', 'category=android.intent.category.LAUNCHER'
     )
     if ($Voice) { $expected += @('activity=.VoiceActivity', 'exported=false') }
+    if ($Agent) {
+        $expected = @('manifest', 'uses-sdk', 'application',
+            'activity=.agent.AgentPreviewActivity', 'exported=false',
+            'activity=.agent.PreviewLauncher', 'exported=true', 'intent-filter',
+            'action=android.intent.action.MAIN', 'category=android.intent.category.LAUNCHER')
+    }
     # A matching activity list alone does not rule out task, lock-screen,
     # process or visibility changes. Admit only reviewed attributes per element.
     $allowed = @{
@@ -56,7 +66,7 @@ function Assert-DayplanManifest([string[]]$Lines) {
     }
     if (($actual -join '|') -cne ($expected -join '|') -or
         !($Lines -cmatch '^\s*A:\s+package="dev\.local\.packlist"') -or
-        !($Lines -cmatch 'android:label\([^)]*\)="Dayplan"') -or
+        !($Lines -cmatch ('android:label\([^)]*\)="' + $label + '"')) -or
         !($Lines -cmatch 'android:enableOnBackInvokedCallback\([^)]*\)=true$') -or
         !($Lines -cmatch ('android:compileSdkVersion\([^)]*\)=' + $CompileSdk + '$')) -or
         !($Lines -cmatch 'android:minSdkVersion\([^)]*\)=34$') -or
@@ -72,15 +82,26 @@ $mutations = @(
     @{ Match = 'android:compileSdkVersion('; Value = 'missingCompileSdk(' }
     @{ Match = 'android:targetSdkVersion('; Value = 'missingTargetSdk(' }
     @{ Match = 'android:minSdkVersion('; Value = 'missingMinSdk(' }
-    @{ Match = 'com.google.android.apps.maps'; Value = 'com.example.other' }
     @{ Match = 'android:exported(0x01010010)=false'; Value = 'android:exported(0x01010010)=true' }
     @{ Match = 'android:allowBackup(0x01010280)=false'; Value = 'android:allowBackup(0x01010280)=true' }
     @{ Match = 'android:usesCleartextTraffic(0x010104ec)=false'; Value = 'android:usesCleartextTraffic(0x010104ec)=true' }
     @{ Match = 'package="dev.local.packlist"'; Value = 'package="dev.other.app"' }
-    @{ Match = 'android:label(0x01010001)="Dayplan"'; Value = 'android:label(0x01010001)=""' }
+    @{ Match = ('android:label(0x01010001)="' + $label + '"'); Value = 'android:label(0x01010001)=""' }
     @{ Match = 'android:enableOnBackInvokedCallback('; Value = 'missingCallback(' }
-    @{ Match = 'E: queries '; Value = 'E: provider ' }
 )
+if ($Agent) {
+    $mutations += @(
+        @{ Match = '.agent.AgentPreviewActivity'; Value = '.MainActivity' }
+        @{ Match = '.agent.PreviewLauncher'; Value = '.PlannerActivity' }
+        @{ Match = 'E: application '; Value = 'E: queries ' }
+        @{ Match = 'E: activity '; Value = 'E: service ' }
+    )
+} else {
+    $mutations += @(
+        @{ Match = 'com.google.android.apps.maps'; Value = 'com.example.other' }
+        @{ Match = 'E: queries '; Value = 'E: provider ' }
+    )
+}
 if ($Voice) {
     $mutations += @{ Match = 'android.permission.RECORD_AUDIO'; Value = 'android.permission.INTERNET' }
 }
@@ -99,7 +120,7 @@ foreach ($attribute in $unexpected) {
     $altered = foreach ($line in $Tree) {
         $line
         if (($attribute -eq 'debuggable=true' -and $line -cmatch '^\s*E: application ') -or
-            ($attribute -ne 'debuggable=true' -and $line -cmatch 'android:name\([^)]*\)="\.PlannerActivity"')) {
+            ($attribute -ne 'debuggable=true' -and $line -cmatch ('android:name\([^)]*\)="' + [regex]::Escape($launcher) + '"'))) {
             $key, $value = $attribute.Split('=')
             "            A: http://schemas.android.com/apk/res/android:${key}(0x0101ffff)=$value"
         }

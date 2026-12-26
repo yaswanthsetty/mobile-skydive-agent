@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.local.packlist" android:versionCode="2" android:versionName="0.2">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="36" />
+    <application android:label="Dayplan Agent Preview" android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true" android:usesCleartextTraffic="false"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".agent.AgentPreviewActivity" android:exported="false" />
+        <activity android:name=".agent.PreviewLauncher" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
