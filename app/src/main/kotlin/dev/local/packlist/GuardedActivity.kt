@@ -1,0 +1,174 @@
+package dev.local.packlist
+
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+abstract class GuardedActivity : Activity() {
+    protected val ink = Color.rgb(24, 48, 51)
+    protected val green = Color.rgb(0, 100, 83)
+    protected val red = Color.rgb(167, 39, 47)
+    protected val paper = Color.rgb(244, 247, 241)
+    protected val handler = Handler(Looper.getMainLooper())
+    protected lateinit var status: TextView
+    protected lateinit var stop: Button
+    protected lateinit var approve: Button
+    protected lateinit var scroll: ScrollView
+    private var foreground = false
+    private var swallowingGesture = false
+
+    protected fun dp(n: Int) = (n * resources.displayMetrics.density + 0.5f).toInt()
+    protected fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    protected fun label(value: String, size: Int, bold: Boolean = false) = TextView(this).apply {
+        text = value
+        textSize = size.toFloat()
+        setTextColor(ink)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+        setPadding(0, dp(6), 0, dp(6))
+    }
+
+    protected fun action(value: String, tint: Int, run: () -> Unit) = Button(this).apply {
+        text = value
+        isAllCaps = false
+        setTextColor(Color.WHITE)
+        backgroundTintList = ColorStateList.valueOf(tint)
+        minHeight = dp(54)
+        setOnClickListener { run() }
+    }
+
+    protected fun option(value: String) = CheckBox(this).apply {
+        text = value
+        textSize = 16f
+        setTextColor(ink)
+        minHeight = dp(48)
+        buttonTintList = ColorStateList.valueOf(green)
+        isSaveEnabled = false
+    }
+
+    protected abstract fun cancel()
+    protected abstract fun running(): Boolean
+    protected fun installPage(title: String): LinearLayout {
+        if (Build.VERSION.SDK_INT < 35) {
+            @Suppress("DEPRECATION")
+            window.setDecorFitsSystemWindows(false)
+        }
+        val root = column().apply {
+            setBackgroundColor(paper)
+            setOnApplyWindowInsetsListener { view, insets ->
+                val safe = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                view.setPadding(safe.left + dp(20), safe.top + dp(8), safe.right + dp(20), safe.bottom)
+                insets
+            }
+        }
+        val bar = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+        bar.addView(label(title, 23, true), LinearLayout.LayoutParams(0, -2, 1f))
+        stop = action("Stop", red) { cancel() }
+        bar.addView(stop)
+        root.addView(bar)
+        status = label("Ready", 16, true).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        root.addView(status)
+        approve = action("Approve", green) {}
+        root.addView(approve)
+        scroll = ScrollView(this)
+        val page = column()
+        scroll.addView(page)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        approve.visibility = View.GONE
+        setContentView(root)
+        return page
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) swallowingGesture = false
+        val obscured = event.flags and (MotionEvent.FLAG_WINDOW_IS_OBSCURED or
+            MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0
+        if (obscured || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+            if (::stop.isInitialized) cancel()
+            swallowingGesture = true
+        } else if (event.actionMasked == MotionEvent.ACTION_DOWN && running()) {
+            val bounds = Rect()
+            val reviewing = approve.isEnabled && approve.isShown && approve.getGlobalVisibleRect(bounds) &&
+                bounds.contains(event.x.toInt(), event.y.toInt())
+            if (!reviewing) {
+                cancel()
+                // Don't let the same tap activate a newly revealed control.
+                swallowingGesture = true
+            }
+        }
+        return swallowingGesture || super.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && running()) {
+            cancel()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_SCROLL && running()) cancel()
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        foreground = true
+    }
+
+    override fun onPause() {
+        foreground = false
+        cancel()
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && ::stop.isInitialized) cancel()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        cancel()
+    }
+
+    protected fun environmentFor(panel: View): Environment {
+        val lock = getSystemService(KeyguardManager::class.java)
+        val power = getSystemService(PowerManager::class.java)
+        val flags = window.attributes.flags
+        val bounds = Rect()
+        return Environment(
+            owner = packageName,
+            foreground = foreground && hasWindowFocus() && !isFinishing && !isDestroyed &&
+                !isInMultiWindowMode && !isInPictureInPictureMode,
+            unlocked = power?.isInteractive == true && lock != null &&
+                !lock.isKeyguardLocked && !lock.isDeviceLocked,
+            protectedWindow = flags and WindowManager.LayoutParams.FLAG_SECURE != 0,
+            safePanel = panel.isShown && panel.isAttachedToWindow && !panel.isAccessibilityDataSensitive &&
+                panel.rootView === window.decorView && stop.isShown && stop.isEnabled &&
+                stop.getGlobalVisibleRect(bounds) && bounds.height() == stop.height &&
+                bounds.width() == stop.width
+        )
+    }
+
+}

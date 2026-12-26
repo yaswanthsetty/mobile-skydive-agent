@@ -1,0 +1,245 @@
+package dev.local.packlist
+
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.widget.LinearLayout
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+class PlannerActivity : GuardedActivity() {
+    private lateinit var page: LinearLayout
+    private val tasks = mutableListOf<Errand>()
+    private var start = Planner.suggestStart(Instant.now(), ZoneId.systemDefault())
+    private var buffer = 15
+    private var reviewing: Request? = null
+    private var outstanding: Destination? = null
+    private val gateway = IntentGateway({ packageManager }, { environmentFor(page) }, ::open)
+    private val handoff = Handoff(gateway, SystemClock::elapsedRealtime, Instant::now, ZoneId::systemDefault)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        page = installPage("Dayplan")
+        home()
+    }
+
+    override fun running() = handoff.pending != null
+
+    override fun cancel() {
+        // A launch consumes all authority. A subsequent result can only update a notice.
+        if (reviewing != null || running()) home("Stopped. No handoff pending.")
+    }
+
+    private fun reset(message: String) {
+        handoff.stop()
+        reviewing = null
+        handler.removeCallbacksAndMessages(null)
+        approve.setOnClickListener(null)
+        approve.visibility = View.GONE
+        status.text = message
+        page.removeAllViews()
+        scroll.scrollTo(0, 0)
+    }
+
+    private fun row(vararg controls: View) {
+        val line = LinearLayout(this)
+        controls.forEach { line.addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
+        page.addView(line)
+    }
+
+    private fun head(value: String) = page.addView(label(value, 20, true))
+    private fun note(value: String) = page.addView(label(value, 15))
+
+    private fun home(message: String = "Plan locally · No app connected") {
+        reset(message)
+        head("Build an outing")
+        note("Pick up to five stops in visit order. Times are estimates. Nothing opens without your approval.")
+        val day = start.format(DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH))
+        row(action(day, ink) { pickDay() }, action(start.toLocalTime().toString(), ink) { pickTime() })
+        page.addView(action("Between stops · $buffer min   ↻", ink) {
+            val choices = Planner.buffers
+            buffer = choices[(choices.indexOf(buffer) + 1) % choices.size]
+            home()
+        })
+        if (tasks.isNotEmpty()) {
+            val plan = currentPlan()
+            if (plan == null) {
+                note("Choose an earlier time or another day. Keep the plan on one date without a clock change.")
+            } else {
+                head(plan.day)
+                note(plan.description)
+                note("Times in " + plan.zone.id + ". No calendar or traffic data was read.")
+                page.addView(action("Review app options", green) { options(plan) })
+            }
+            page.addView(action("Undo " + tasks.last().title, ink) {
+                tasks.removeAt(tasks.lastIndex)
+                home()
+            })
+        }
+        if (tasks.size < Planner.MAX_STOPS) {
+            head("Add a stop")
+            Errand.entries.filterNot { it in tasks }.chunked(2).forEach { pair ->
+                row(*pair.map { task ->
+                    action(task.title + " · " + task.minutes + "m", green) {
+                        if (tasks.size < Planner.MAX_STOPS && task !in tasks) tasks.add(task)
+                        home()
+                    }
+                }.toTypedArray())
+            }
+        }
+        page.addView(action("Open local packing list", ink) {
+            startActivity(Intent(this, MainActivity::class.java))
+        })
+    }
+
+    private fun pickDay() {
+        DatePickerDialog(this, { _, year, month, day ->
+            start = LocalDate.of(year, month + 1, day).atTime(start.toLocalTime())
+            home()
+        }, start.year, start.monthValue - 1, start.dayOfMonth).show()
+    }
+
+    private fun pickTime() {
+        TimePickerDialog(this, { _, hour, minute ->
+            start = start.withHour(hour).withMinute(minute)
+            home()
+        }, start.hour, start.minute, true).show()
+    }
+
+    private fun currentPlan() = try {
+        Planner.plan(tasks, start, buffer, ZoneId.systemDefault())
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    private fun options(plan: Itinerary) {
+        reset("Choose one action")
+        head(plan.day)
+        note(plan.description)
+        head("Draft the whole outing")
+        if (plan.begin > Instant.now()) {
+            for (app in listOf(Destination.GOOGLE, Destination.SAMSUNG)) {
+                page.addView(action(app.title, green) { preview(Request.Draft(app, plan)) })
+            }
+        } else note("Choose a future start time to create a calendar draft.")
+        head("Look for a place")
+        plan.slots.forEach { slot ->
+            page.addView(action("Find " + slot.task.search + " in Maps", ink) {
+                preview(Request.Search(slot.task))
+            })
+        }
+        page.addView(action("Edit plan", ink) { home() })
+    }
+
+    private fun summary(request: Request): String = when (request) {
+        is Request.Search -> "Search query\n" + request.task.search +
+            "\n\nNo coordinates sent. Maps may use its own location or search history."
+        is Request.Draft -> {
+            val fmt = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm XXX", Locale.ENGLISH)
+            val from = request.begin.atZone(request.zone).format(fmt)
+            val until = request.end.atZone(request.zone).format(fmt)
+            "Title\n" + request.title + "\n\nStart  " + from + "\nEnd    " + until +
+                "\n" + request.zone.id + "\n\nDescription\n" + request.description +
+                "\n\nCheck the times and choose whether to save in Calendar. Saved events may sync."
+        }
+    }
+
+    private fun preview(request: Request) {
+        reset("Review · No data sent")
+        reviewing = request
+        val app = request.app
+        head(app.title)
+        note(app.pkg)
+        val details = label(summary(request), 16)
+        page.addView(details)
+        note("Dayplan checks this app only and sends the fields above once if you approve. " +
+            "Control then passes to the app. Stop cancels before launch.")
+        val consent = option("I consent to this one handoff")
+        val allow = option("Allow only " + app.title + " for this run")
+        page.addView(consent)
+        page.addView(allow)
+        val prepare = action("Check app and review", green) {
+            if (reviewing !== request || running()) return@action
+            if (!consent.isChecked || !allow.isChecked) {
+                status.text = "Both grants are required."
+                return@action
+            }
+            val ticket = handoff.prepare(request, consent.isChecked, setOf(app.pkg))
+            if (ticket == null) {
+                home("Stopped. App unavailable, unsupported, or safety check failed.")
+                return@action
+            }
+            consent.isEnabled = false
+            allow.isEnabled = false
+            status.text = "Ready for approval · Touch elsewhere to stop"
+            scroll.scrollTo(0, 0)
+            approve.text = "Open " + app.title + " once"
+            approve.isEnabled = false
+            approve.visibility = View.VISIBLE
+            handler.postDelayed({
+                if (handoff.pending === ticket) {
+                    approve.isEnabled = true
+                    approve.setOnClickListener {
+                        val same = reviewing === request && consent.isChecked && allow.isChecked &&
+                            details.isShown && details.text.toString() == summary(request)
+                        if (same && handoff.approve(ticket, request)) {
+                            home("Control passed to " + app.title + ". Outcome unverified.")
+                        } else home("Stopped. Could not verify this handoff.")
+                    }
+                }
+            }, 700)
+            watch(ticket)
+        }
+        page.addView(prepare)
+        page.addView(action("Cancel", ink) { cancel() })
+    }
+
+    private fun watch(ticket: Handoff.Ticket) {
+        handler.postDelayed({
+            if (handoff.pending === ticket) {
+                handoff.poll(ticket)
+                if (handoff.pending === ticket) watch(ticket)
+                else home("Stopped. Review expired or screen changed.")
+            }
+        }, 500)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun open(intent: Intent, destination: Destination) {
+        check(outstanding == null)
+        outstanding = destination
+        try {
+            // Platform activity results avoid an AndroidX dependency. Never follow a returned intent.
+            startActivityForResult(intent, RESULT_REQUEST)
+        } catch (failure: Exception) {
+            outstanding = null
+            throw failure
+        }
+    }
+
+    @Deprecated("Framework callback for the platform activity result API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != RESULT_REQUEST) return
+        val app = outstanding ?: return
+        outstanding = null
+        val result = try {
+            Receipt.classify(app, resultCode == RESULT_OK, data?.dataString)
+        } catch (_: Exception) {
+            Receipt.UNVERIFIED
+        }
+        val message = when {
+            result == Receipt.INSERT_REPORTED -> "Calendar reported a new event. Check its details in Calendar."
+            app == Destination.MAPS -> "Maps returned. Search results unverified."
+            else -> "Save unverified. Check Calendar before trying again."
+        }
+        home(message)
+    }
+
+    private companion object { const val RESULT_REQUEST = 41 }
+}

@@ -21,6 +21,12 @@ Public first-party documentation checked on 2026-12-26. No account, model endpoi
 
 Model support confers no Android privileges. No vendor integration was enabled. The report's speed, cost, rollout, retention and timeline estimates are unverified here.
 
+## App integrations
+
+- [Android calendar intents](https://developer.android.com/identity/providers/calendar-provider) support user-mediated insertion without direct calendar access. [ACTION_INSERT](https://developer.android.com/reference/android/content/Intent#ACTION_INSERT) specifies a created-item URI as output. Handlers can omit a result. A URI cannot verify event contents.
+- [Google Maps intents](https://developers.google.com/maps/documentation/urls/android-intents) support encoded geo queries scoped to Google Maps. Dayplan supplies a category only. Maps handles location independently.
+- [Android package visibility](https://developer.android.com/training/package-visibility/declaring) permits specific package declarations. Dayplan avoids the [Play-restricted broad inventory permission](https://support.google.com/googleplay/android-developer/answer/10158779?hl=en). The public [Google Calendar](https://play.google.com/store/apps/details?id=com.google.android.calendar) and [Samsung Calendar](https://play.google.com/store/apps/details?id=com.samsung.android.calendar) listings establish package names only. Handler availability must be checked on each device.
+
 ## Later phases
 
 1. **Finish Phase 1 validation.** Run the manual checks below when device work is authorized. Add tests for any additional known panel before expanding the allowlist. Keep the planner limited to typed actions whose effects can be verified.

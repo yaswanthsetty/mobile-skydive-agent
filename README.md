@@ -1,8 +1,20 @@
-# Packlist Lab
+# Dayplan · Mobile Skydive Agent
 
-A small Android-first Kotlin agent that operates a three-item packing list inside its own activity. It exercises the first phase of a mobile agent loop with two fixed tasks. There is no Skydive parity claim.
+An Android-first Kotlin prototype. Dayplan turns selected activities into an itinerary and prepares one user-approved app action at a time. The original packing exercise remains available. No Skydive parity, Play approval or device compatibility is claimed.
 
-**Pack missing items** checks Water, Map and Torch in order, skipping anything already packed. **Review and clear** asks before removing each checkmark. You can edit the list manually while idle. Changes live only in the activity.
+See [the progress record and acceptance backlog](docs/progress.md) and [platform checks](docs/scope.md).
+
+## Plan an outing
+
+1. Set a date, start time and the minutes between stops. Pick up to five activities in order. For example, Coffee at 09:00 followed by Study with a 15-minute gap produces 09:00–09:30 and 09:45–10:45. Durations are fixed estimates. No traffic, location or calendar data is read.
+2. Choose **Review app options**. Select one Maps search or a calendar draft for the whole plan. Calendar needs a future start. Adjust the plan with **Undo** or edit the time.
+3. Review the exact recipient package and fields. Consent and allow only that app for one run. **Check app and review** resolves the recipient locally. The separate **Open** action authorizes one explicit handoff within 60 seconds. Stop or touch elsewhere to cancel while armed.
+4. Google Maps receives one preset category such as “libraries”. Google Calendar or Samsung Calendar receives a title, description and start/end times. The receiving app controls its own location, history and sync behavior. Verify details there and decide whether to save. Dayplan does not inspect the other app.
+5. On return, a successful Android result with a matching calendar event URI is an insertion report only. No field-level read-back is available. Other outcomes are unverified. Check before repeating a handoff to avoid duplicates. There is no background automation or automatic next action.
+
+Only the three named packages are eligible. The adapter checks for an exported matching activity, a factory or Play-installed app and a single signer. It compares component, UID, update time and signer across approval. These checks do not attest publisher identity. Unsupported apps and unresolved or changed handlers fail closed. No chooser or browser fallback.
+
+Plans and grants are transient. Recreation can lose the plan. The package identifier and APK filename retain their original names for continuity.
 
 ## Build and test offline
 
@@ -21,23 +33,25 @@ From the project root, run the commands below. The script also accepts `-Jdk`, `
 .\build.ps1
 ```
 
-The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/SessionTest.kt) with a fake panel and clock. The full build repeats them, compiles the Android code, packages `build/packlist-unsigned.apk` and checks alignment, target SDK, launcher and absence of requested permissions. It uses the installed tools directly. There is no Gradle wrapper or dependency resolution step.
+The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with a fake panel and clock. The full build repeats them, compiles the Android code, packages `build/packlist-unsigned.apk` and checks alignment, target SDK, launcher and absence of requested permissions. It uses the installed tools directly. There is no Gradle wrapper or dependency resolution step.
 
 **Android 14+ (API 34)** is required for the sensitivity checks. The [manifest](app/src/main/AndroidManifest.xml) declares target 36. The local build compiles against API 35 stubs. A target declaration alone does not establish Android 16 compatibility or Play readiness. The APK is unsigned. Signing, installation and device testing are separate work.
 
-## How a run works
+## Original packing exercise
 
-1. Check **I consent to one run** and **Allow only Packlist Lab**. Both start unchecked. The only admissible package is `dev.local.packlist`. No other app, including a bank, authenticator or password manager, can be selected or inspected.
+Choose **Open local packing list**. The following rules apply to this panel only.
+
+1. Check **I consent to one run** and **Allow only Dayplan**. Both start unchecked. The only admissible package is `dev.local.packlist`. No other app can be selected in this mode.
 2. Select a task. The [session](app/src/main/kotlin/dev/local/packlist/Session.kt) checks the environment before reading any rows. The [Android adapter](app/src/main/kotlin/dev/local/packlist/MainActivity.kt) reads the three known checkbox objects in order. Only item identifiers and checked states reach the planner.
 3. The next action appears above the list. Packing proceeds one item every 1.5 seconds. Clearing waits for a distinct **Uncheck** tap naming the item. Approval applies to the displayed action and observed list only. Stop declines the rest.
 4. Before each click the session checks the environment and compares the full list to its prior observation. After the click it immediately reads the list again. Only the expected single change counts as success. A failed click, stale state, missing row, exception or uncertain result ends the session without retry. Already completed changes remain.
 5. The fixed **Stop** button, a touch outside review, a key press, scrolling, focus loss or pause cancels pending work. The first interrupting tap is consumed to prevent accidental taps on revealed controls. Tap again to edit manually. Runs expire after 60 seconds, including review time. Every subsequent run requires both grants again.
 
-## Boundaries
+## Safety boundaries
 
 - The adapter rejects a locked or noninteractive device, an unfocused or multi-window activity, a secure window, sensitive or unexpected rows and a missing or clipped Stop button. Obscured touch events cancel. These are local checks on this activity. They cannot classify arbitrary screens or guarantee detection of every overlay.
 - Manual override works for events delivered to the activity. Stop cancels future work. It cannot undo a synchronous click already in progress. Verification checks local widget state only.
-- No text entry, credential handling, screenshot fallback, arbitrary gestures, accessibility service, overlay, background worker, microphone, persistent action history, model call or network permission. There is no general-purpose command parser. The only destructive example is clearing a local checkmark. Sending, purchasing, deleting files and security changes have no execution path.
+- No text entry, credential handling, screenshot fallback, arbitrary gestures, accessibility service, overlay, background worker, microphone, persistent action history, model call or network permission. There is no general-purpose command parser. The only destructive local example is clearing a checkmark. Sending, purchasing, deleting files and security changes have no execution path.
 - The JVM suite covers the state machine. Android input routing, layout, focus, lock behavior and real widget execution still need device validation. See the [manual checks and phased roadmap](docs/scope.md).
 
 Build outputs and local configuration are ignored by Git. Keep signing files, tokens and local paths outside version control.

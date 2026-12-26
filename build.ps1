@@ -50,10 +50,10 @@ try {
     Invoke-Checked "$tools\zipalign.exe" @('-f', '4', 'build/base.apk', $apk)
     Invoke-Checked "$tools\zipalign.exe" @('-c', '4', $apk)
     $permissions = Invoke-Checked $aapt @('dump', 'permissions', $apk)
-    if ($permissions -match 'uses-permission') { throw 'The local demo must not request permissions.' }
+    if ($permissions -match 'uses-permission') { throw 'Dayplan must not request permissions.' }
     $manifest = Invoke-Checked $aapt @('dump', 'badging', $apk)
     if (!($manifest -match "^targetSdkVersion:'36'") -or
-        !($manifest -match "^launchable-activity: name='dev\.local\.packlist\.MainActivity'")) {
+        !($manifest -match "^launchable-activity: name='dev\.local\.packlist\.PlannerActivity'")) {
         throw 'Unexpected target SDK or launcher.'
     }
     $manifest
