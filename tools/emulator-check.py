@@ -78,7 +78,7 @@ def instrumentation():
             "Expected the dedicated test-only APK targeting Dayplan")
     summary = {"safety": "PASS 20 synthetic safety checks",
                "split": "PASS split revoked review and refused new work",
-               "contracts": "PASS 11 intercepted handoff contracts",
+               "contracts": "PASS 12 intercepted handoff contracts",
                "voice-results": "PASS 4 intercepted voice results"}[args.suite]
     result = subprocess.run([adb, "-s", args.serial, "shell", "am", "instrument", "-w", "-r",
                              "-e", "suite", args.suite, component],
@@ -421,7 +421,8 @@ def handoff():
             find("Search query\ncoffee shops\n\nView  geo:0,0?q=coffee%20shops")
         else:
             draft = find("Insert  content://com.android.calendar/events")["text"]
-            require(all(field in draft for field in ("Title\nCoffee", "Start  ", "End    ", "Description\n")),
+            require(all(field in draft for field in ("Title\nCoffee", "Start  ", "End    ", "Description\n",
+                                                     "If asked to sign in", "Check Calendar before retrying.")),
                     "Calendar disclosure incomplete")
         press("Check app and review")
         find("Both grants")

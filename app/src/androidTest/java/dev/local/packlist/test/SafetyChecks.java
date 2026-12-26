@@ -111,14 +111,14 @@ public final class SafetyChecks extends Instrumentation {
     }
 
     private enum Return {
-        CANCELLED, NO_DATA, MALFORMED, OVERFLOW, REPORTED, MAPS,
+        CANCELLED, NO_DATA, MALFORMED, OVERFLOW, REPORTED, MAPS, TWO_STOPS,
         TRUNCATED, CLIPPED, WRONG_ACTION, SENSITIVE_RECIPIENT, SECURE_ON_APPROVAL
     }
 
     private static final String EVENTS = "content://com.android.calendar/events";
 
     // Always intercept, even an unexpected component. A failed assertion must
-    // never fall through to a real app. The only fixture data is one Coffee stop.
+    // never fall through to a real app. Use only synthetic Coffee and Study stops.
     private static final class Capture extends ActivityMonitor {
         final Return reply;
         int calls;
@@ -144,7 +144,7 @@ public final class SafetyChecks extends Instrumentation {
         button.performClick();
     }
 
-    private static void verifyIntent(Intent sent, String recipient, String preview, boolean maps) {
+    private static void verifyIntent(Intent sent, String recipient, String preview, boolean maps, boolean two) {
         String pkg = maps ? "com.google.android.apps.maps" : "com.google.android.calendar";
         check(sent != null && sent.getComponent() != null && pkg.equals(sent.getPackage()) &&
                 pkg.equals(sent.getComponent().getPackageName()), "explicit destination");
@@ -163,18 +163,23 @@ public final class SafetyChecks extends Instrumentation {
                 sent.getExtras() != null && sent.getExtras().size() == 4, "calendar contract");
         long begin = sent.getLongExtra("beginTime", -1);
         long end = sent.getLongExtra("endTime", -1);
-        check(begin > System.currentTimeMillis() && end - begin == 1800000, "calendar interval");
+        check(begin > System.currentTimeMillis() && end - begin == (two ? 105L : 30L) * 60000,
+                "calendar interval");
         ZoneId zone = ZoneId.systemDefault();
         DateTimeFormatter clock = DateTimeFormatter.ofPattern("HH:mm", Locale.US).withZone(zone);
         DateTimeFormatter date = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm XXX", Locale.US).withZone(zone);
         Instant start = Instant.ofEpochMilli(begin);
         Instant finish = Instant.ofEpochMilli(end);
-        String description = clock.format(start) + "–" + clock.format(finish) + "  Coffee";
-        check("Coffee".equals(sent.getStringExtra("title")) &&
+        String title = two ? "Coffee → Study" : "Coffee";
+        String description = clock.format(start) + "–" + clock.format(start.plusSeconds(1800)) + "  Coffee";
+        if (two) description += "\n" + clock.format(start.plusSeconds(2700)) + "–" +
+                clock.format(finish) + "  Study";
+        check(title.equals(sent.getStringExtra("title")) &&
                 description.equals(sent.getStringExtra("description")), "calendar title or description");
-        String expected = "Insert  " + EVENTS + "\n\nTitle\nCoffee\n\nStart  " + date.format(start) +
+        String expected = "Insert  " + EVENTS + "\n\nTitle\n" + title + "\n\nStart  " + date.format(start) +
                 "\nEnd    " + date.format(finish) + "\n" + zone.getId() + "\n\nDescription\n" + description +
-                "\n\nCheck the times and choose whether to save in Calendar. Saved events may sync.";
+                "\n\nCheck times before saving. Events may sync. If asked to sign in, " +
+                "go back to keep planning locally. Check Calendar before retrying.";
         check(preview.equals(expected), "calendar preview");
     }
 
@@ -193,6 +198,7 @@ public final class SafetyChecks extends Instrumentation {
             View root = activity.getWindow().getDecorView();
             ui(() -> {
                 press(root, "Coffee · 30m");
+                if (reply == Return.TWO_STOPS) press(root, "Study · 60m");
                 press(root, "Review app options");
                 press(root, option);
                 press(root, consent);
@@ -237,12 +243,13 @@ public final class SafetyChecks extends Instrumentation {
                 String preview = ((TextView) page.getChildAt(2)).getText().toString();
                 press(root, "Open " + title + " once");
                 check(capture.calls == 1, "missing or repeated dispatch");
-                verifyIntent(capture.outbound, recipient, preview, maps);
+                verifyIntent(capture.outbound, recipient, preview, maps, reply == Return.TWO_STOPS);
             });
             waitForIdleSync();
             ui(() -> {
                 String expected = maps ? "Maps returned. Search results unverified." :
-                        reply == Return.REPORTED ? "Calendar reported a new event. Check its details in Calendar." :
+                        reply == Return.REPORTED || reply == Return.TWO_STOPS ?
+                                "Calendar reported a new event. Check its details in Calendar." :
                         "Save unverified. Check Calendar before trying again.";
                 check(find(root, expected) != null, "return classification");
                 press(root, "Review app options");

@@ -48,6 +48,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `763c34f` | Added the API 36 `large-text` guide and override check tested on the preceding default APK at 160%. | One portrait profile. |
 | `c6592dd` | 21 session and 29 planner cases, voice, Back, AppFunctions and 37 manifest checks. Signed contents matched. Both API 36 builds passed 11 intercepted handoffs and refused new packing work in focused multi-window mode. Default repeated Maps return after one incomplete run. | No search result verified. No signed-in receiver. |
 | `eae8678` | Both API 36 builds passed the extended split-screen test for an existing approval and a new run. Default repeated all 20 safety cases. | Synthetic local budget approval, one device profile. |
+| `5fb28f2` | Both builds passed 21 session and 29 planner cases, the extended voice tests, Back and AppFunctions checks, 37 manifest mutations and signed content comparisons. Preview passed Android 16 denial, synthetic voice results and privacy checks. | No live microphone, service or audio. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -56,12 +57,12 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 The official Google APIs x86_64 revision 7 image matched the size and checksum in Google's SDK index. The installed emulator 36.1.9 used a temporary account-free profile, 1080×2400 at 420 dpi, with network restrictions for both virtual interfaces, airplane mode enabled, guest Wi-Fi and mobile data off, and no host microphone. The separate local instrumentation APK was approved afterward for this temporary emulator.
 
-**16 black-box suites passed across both variants. One black-box return remains blocked.** Tests were distributed across the two builds with targeted reruns after fixes. This is coverage on one image.
+**17 black-box suites passed across both variants. One black-box return remains blocked.** Tests were distributed across the two builds with targeted reruns after fixes. This is coverage on one image.
 
 | Variant | Passing suites |
 | --- | --- |
 | Both | `privacy`, `back-gesture` |
-| Default | `packing`, `plan`, `required`, `clipped-plan` |
+| Default | `packing`, `plan`, `required`, `clipped-plan`, `large-text` |
 | Voice preview | `voice`, `guide`, `interrupt`, `outline`, `sleep`, `timeout`, `handoff`, `clipped`, `review-timeout`, `maps-return` |
 
 **Blocked · `calendar-return` on both variants.** Google Calendar took focus after approval, then Google Play services appeared. The runner withheld input on the unexpected window. No account interaction or event save was attempted. A matching recipient launch does not establish a return, field mapping or save. Completing this case needs a Calendar handler that can stay in the foreground without account setup. No alternative receiver is authorized.
@@ -69,6 +70,8 @@ The official Google APIs x86_64 revision 7 image matched the size and checksum i
 **Separate intercepted tests.** The `contracts` instrumentation suite intercepts the outgoing Android Intent at the activity boundary before any receiver starts. Both variants passed six cases on API 36. The fixture compared the exact resolved recipient, URI, title, description, times, timezone and extras with the synthetic Coffee preview. Canceled even with a plausible URI, missing data, overflowing IDs and malformed data all left saves unverified. A well-formed result produced an insertion report only. A Maps return containing an event URI stayed unverified. Every case required fresh grants and observed one launch attempt. These checks cannot establish what a receiving app displayed or saved.
 
 The new truncation fixture failed on `96decc9` with the review still present. After checking Android text layout, both variants passed the expanded 11-case suite on the same API 36 image. Six requests reached the instrumented boundary. Five unsafe reviews were canceled before dispatch. On the preview the 20 safety cases and four synthetic voice returns passed again. No receiving app ran in these fixtures.
+
+A later 12th intercepted fixture added Coffee and Study to the same draft. Both Android 16 variants passed. The adapter sent only the title, description and two epoch timestamps. The zone is shown for review and used to interpret the timestamps. No separate timezone extra is sent. The first Python run failed to parse a new assertion. The corrected runner passed on rerun.
 
 The single-use result update passed 19 session and 26 planner host cases, voice and platform assertions and 37 negative manifest checks across the builds. Targeted Android 16 checks passed the six intercepted contracts on both builds, the actual Maps return on the default APK, and four synthetic voice suggestions and microphone denial on the preview. The real Calendar redirect remains unresolved.
 
@@ -140,6 +143,7 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Build the exact Android message before the final gate. Discard it on Stop, expired authority, a changed clock, protection, a missing review or an exception. Three host cases inject changes during staging and the final visibility check. The operation is neither cached nor retried.
 - [x] Do not infer a saved event or successful search from launch. Recognize only a matching calendar result shape as an app report. Never retry or perform a follow-up based on it.
 - [x] Compare the actual Android outbound objects with the preview and inject synthetic results without opening an external activity. Assert one dispatch, no follow-up and fresh grants in both variants.
+- [x] Disclose sign-in, synchronization and retry risks on the draft itself. Independently check the two-stop Android draft title, both schedule lines, the 15-minute gap, the 105-minute duration and the unverified nature of an insertion report.
 - [x] Consume a result code before reading its payload, isolate voice suggestions from external receipts, reject stale codes after Stop or recreation and fail closed on exhaustion. Reject Calendar IDs beyond the signed 64-bit range.
 - [x] Exercise local execution, Stop, override, expiry and handoff cancellation on the existing API 35 image with synthetic data.
 - [x] Refuse approval if the full recipient and payload do not fit. Recheck before enabling approval, during review and on the final tap. Test both a clipped Calendar preview and ordinary Calendar and Maps previews.
@@ -151,7 +155,8 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Recheck pending removal against the whole list, reject altered labels and require a fully visible target before a click. Two additional host cases exercise changes and new protection during review. Both Android 16 variants passed the 20-case safety suite. The default also passed targeted `packing`, `guide` and `interrupt` regressions including rotation.
 - [ ] Test delivery of real obscured touches and credential lock on authorized fixtures. Validate actual destination fields and outcomes independently with synthetic data.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
-- [ ] Review current distribution policies again before considering release.
+- [x] Rechecked the linked Play target API and AccessibilityService rules and Android calendar intent guidance on 2026-12-26. API 36 is targeted and no AccessibilityService is present. This is a documentation check only.
+- [ ] Reassess distribution policy and the final package, disclosures and data handling before any release. No release is authorized.
 - [x] Validate local time-budget proposals independently. Reject unknown keys, refusals, incomplete proposals, stale schedules, reordering, duplicates, unselected stops and over-budget results. Read back the local schedule after approval.
 - [x] Preserve user-selected required stops in visit order. Reject dropped requirements and do not apply an impossible budget. JVM coverage includes the 31 nonempty required sets for a five-stop plan, exact minimums and budgets one minute short.
 - [x] On API 36, exercise required-stop review, refusal and approval. Verify that clipped local results stay unverified and visible schedules pass read-back after layout.

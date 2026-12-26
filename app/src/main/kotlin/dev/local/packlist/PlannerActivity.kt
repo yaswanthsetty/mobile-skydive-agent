@@ -318,7 +318,8 @@ class PlannerActivity : GuardedActivity() {
             "Insert  content://com.android.calendar/events\n\nTitle\n" + request.title +
                 "\n\nStart  " + from + "\nEnd    " + until +
                 "\n" + request.zone.id + "\n\nDescription\n" + request.description +
-                "\n\nCheck the times and choose whether to save in Calendar. Saved events may sync."
+                "\n\nCheck times before saving. Events may sync. If asked to sign in, " +
+                "go back to keep planning locally. Check Calendar before retrying."
         }
     }
 
