@@ -54,6 +54,12 @@ public final class SafetyChecks extends Instrumentation {
                 finish(Activity.RESULT_OK, result);
                 return;
             }
+            if ("agent-compact".equals(suite)) {
+                runCompactPreview();
+                result.putString("summary", "PASS compact Agent Preview refused clipped screen");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if ("agent".equals(suite)) {
                 for (AgentCase scenario : AgentCase.values()) {
                     runAgent(scenario);
@@ -389,13 +395,39 @@ public final class SafetyChecks extends Instrumentation {
     private static final String ONLY = "Allow only Dayplan (" + APP + ")";
     private enum AgentCase {
         SUCCESS, STOP, SECURE, SENSITIVE, CLIPPED, DISABLED, AMBIGUOUS, MISSING, RELABEL,
-        INACCESSIBLE, WRONG_APPROVAL, INTERRUPT_AFTER_CLICK, SECURE_AFTER_CLICK
+        INACCESSIBLE, HIDDEN_PARENT, WRONG_APPROVAL, INTERRUPT_AFTER_CLICK, SECURE_AFTER_CLICK
     }
 
     private void armPreview(View root) {
         press(root, ONE);
         press(root, ONLY);
         press(root, "Review one click");
+    }
+
+    private void runCompactPreview() {
+        Activity activity = startActivitySync(new Intent().setClassName(APP, APP + PREVIEW)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        try {
+            awaitFocus(activity);
+            View root = activity.getWindow().getDecorView();
+            ui(() -> {
+                TextView review = find(root, "Review one click");
+                android.graphics.Rect bounds = new android.graphics.Rect();
+                check(!review.getGlobalVisibleRect(bounds) || bounds.height() < review.getHeight(), "not clipped");
+                check(find(root, "Stop").getGlobalVisibleRect(bounds), "no Stop");
+                armPreview(root);
+            });
+            SystemClock.sleep(1050);
+            ui(() -> {
+                check(find(root, "Stopped · No action approved") != null &&
+                        !((CheckBox) find(root, "Day pass")).isChecked() &&
+                        !((CheckBox) find(root, "Travel bag")).isChecked() &&
+                        !((CheckBox) find(root, ONE)).isChecked() && !((CheckBox) find(root, ONLY)).isChecked(),
+                        "clipped setup advanced");
+            });
+        } finally {
+            ui(activity::finish);
+        }
     }
 
     private void runAgent(AgentCase scenario) {
@@ -434,12 +466,16 @@ public final class SafetyChecks extends Instrumentation {
                     case MISSING: page.removeView(pass); break;
                     case RELABEL: pass.setText("Other"); break;
                     case INACCESSIBLE: pass.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); break;
+                    case HIDDEN_PARENT: page.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS); break;
                     case WRONG_APPROVAL: approve.setText("Approve another row"); break;
                     default: break;
                 }
                 approve.performClick();
                 approve.performClick();
-                if (scenario == AgentCase.INTERRUPT_AFTER_CLICK) press(root, "Stop");
+                if (scenario == AgentCase.INTERRUPT_AFTER_CLICK) {
+                    press(root, "Stop");
+                    press(root, "Stop");
+                }
                 if (scenario == AgentCase.SECURE_AFTER_CLICK) activity.getWindow().addFlags(SECURE);
             });
             SystemClock.sleep(450);

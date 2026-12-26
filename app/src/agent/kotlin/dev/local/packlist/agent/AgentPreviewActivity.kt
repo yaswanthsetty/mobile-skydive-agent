@@ -67,7 +67,9 @@ class AgentPreviewActivity : GuardedActivity() {
         session.stop()
         if (::review.isInitialized) {
             settle()
-            if (idle) status.text = "Stopped · No action pending"
+            // Pause can follow focus loss. A second cancellation must not
+            // erase a warning about a click whose effect is still uncertain.
+            if (idle && session.result != ActionResult.UNVERIFIED) status.text = "Stopped · No action pending"
         }
     }
 
@@ -95,19 +97,29 @@ class AgentPreviewActivity : GuardedActivity() {
 
     private inner class OwnedTree : PerceptionProvider, ActionDispatcher {
         override fun environment() = environmentFor(page)
+        private fun exposed(view: View): Boolean {
+            if (view.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO) return false
+            var parent: View? = view
+            while (parent != null) {
+                if (parent.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS)
+                    return false
+                parent = parent.parent as? View
+            }
+            return true
+        }
+
         override fun read(): Screen {
             check(environment().allowsAgent() && safeHierarchy(page))
             val expected = listOf(explanation) + rows + listOf(grants.consent, grants.allow, review)
             check(scroll.childCount == 1 && scroll.getChildAt(0) === page &&
                 page.childCount == expected.size && expected.indices.all { page.getChildAt(it) === expected[it] })
-            check(expected.all { safeHierarchy(it) && fullyVisible(it, requireEnabled = false) })
+            check(expected.all { safeHierarchy(it) && exposed(it) } && exposed(stop))
+            check(expected.all { fullyVisible(it, requireEnabled = false) })
             check(explanation.text == DISCLOSURE && review.text == REVIEW &&
                 grants.consent.text == CONSENT && grants.allow.text == ALLOW)
             return Screen(page, rows.mapIndexed { i, row ->
                 val target = Target.entries[i]
-                check(row.text == target.label && row.isEnabled && row.isClickable && row.hasOnClickListeners() &&
-                    row.importantForAccessibility != View.IMPORTANT_FOR_ACCESSIBILITY_NO &&
-                    row.importantForAccessibility != View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS)
+                check(row.text == target.label && row.isEnabled && row.isClickable && row.hasOnClickListeners())
                 Node(target, row, row.isChecked, true)
             })
         }

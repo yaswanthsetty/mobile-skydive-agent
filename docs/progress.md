@@ -12,7 +12,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-26
 
-**Agent Preview.** Baseline `903d9d5` includes the voice payload checks below. The first opt-in preview uses only its own two-row trip checklist. The ordinary launcher, manifest and app flows are unchanged by this preview. See the [gap analysis](scope.md#gap-analysis-for-the-one-click-preview) and [reproduction steps](../README.md#agent-preview--one-synthetic-click).
+**Agent Preview.** Baseline `903d9d5` includes the voice payload checks below. The first opt-in preview (`7c98f59`) uses only its own two-row trip checklist. The ordinary launcher, manifest and app flows are unchanged by this preview. See the [gap analysis](scope.md#gap-analysis-for-the-one-click-preview) and [reproduction steps](../README.md#agent-preview--one-synthetic-click).
 
 | Check | Evidence for the first preview build |
 | --- | --- |
@@ -21,6 +21,20 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | Instrumentation | On API 36 Google APIs x86_64 revision 7, 1080×2400 portrait at 420 dpi, 13 synthetic cases passed. One verified click, ten refusals and two interrupted or protected post-click outcomes. No external launches. |
 | Visible flow | `agent-ui` passed missing consent, Stop, outside touch, Back, fresh grants and one verified click. `agent-timeout` waited 62 seconds with no action and cleared grants. These tests used the owned app and an offline temporary emulator only. |
 | Remaining | No physical device, API 34 or 35 runtime evidence for this preview. No external tasks, screen capture, model, voice, overlay or credential entry in the preview. |
+
+**Targeted follow-up.** `7c98f59` passed the nonsecure `agent-sleep-review` rehearsal. A subsequent preview build refused an accessibility-hidden ancestor and retained the unverified warning across a second Stop after dispatch. All 14 instrumented cases passed, including those two checks. The separate `agent-compact` test confirmed actual clipping at 1080×1100, visible Stop, zero edits and clear grants. The display returned to 1080×2400. The host and SDK checks, 20 preview manifest negatives, DEX and signature checks passed again.
+
+**Reproduce locally.** With the installed tool paths in the environment, run the following from the project root. The build entry point is `build.ps1` at the root. Each full build includes JVM tests. The [preview instructions](../README.md#agent-preview--one-synthetic-click) cover installation, UI tests and the separate display and lock fixtures. Never point these tests at a physical device.
+
+```powershell
+.\build.ps1
+.\build.ps1 -VoicePreview
+.\build.ps1 -AgentPreview
+.\tools\sign-emulator.ps1
+.\tools\sign-emulator.ps1 -AgentPreview
+.\tools\build-instrumentation.ps1
+python .\tools\test-emulator-check.py
+```
 
 **Current test cycle.** `7b94d0a` was pushed. Setup now expires one minute from the first grant. Both variants passed 24 session and 30 planner tests each, plus voice, Back, AppFunctions and 37 manifest negatives across the two builds. Both signed payloads matched the unsigned builds. Nine Python runner tests passed. The isolated sender and receiver rebuilt with both templates, 36 receiver rejections and 20 manifest negatives. No production destination changed.
 
@@ -190,7 +204,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 ## Phase 1 · Local planning and scoped actions
 
 - [x] Build an opt-in, permission-free source set with a non-exported review activity. Require one approval for one known widget click. Verify original row identities and exactly one expected change. Reject missing, duplicate, clipped, inaccessible or changed targets, stale approvals and replay. Clear grants on interruption and never retry an uncertain dispatch.
-- [ ] Before expanding the typed action set, demonstrate the same one-click refusals on API 34 and compact displays. Define an independently observable postcondition for any new operation. No new execution surface is authorized by these tests.
+- [ ] Before expanding the typed action set, demonstrate the same one-click refusals on API 34. Define an independently observable postcondition for any new operation. No new execution surface is authorized by these tests.
 
 - [x] Expire even a partial grant pair 60 seconds after the first click. Require attached, labeled and responsive controls, reject checked state alone and consume both choices on a setup attempt. On API 36 verify that setup expires before lookup and only fresh selections can arm review.
 

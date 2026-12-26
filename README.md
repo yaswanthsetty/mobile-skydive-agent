@@ -30,6 +30,8 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-tim
 
 The `agent` suite exercises Android widgets with instrumentation. The latter two suites exercise the launcher and visible controls using the synthetic app tree. The runner compares the installed preview to the local signed APK. The separately authorized `agent-sleep-review` and `agent-lock` suites use the same restrictions as the [interruption tests](#offline-emulator-checks) and require `--account-free`. They monitor the Day pass click count and use no screen dump.
 
+On the separate 1080×1100 portrait fixture, run `agent-compact` with the same instrumentation APK. The runner checks that the review button is clipped with Stop visible, exercises setup programmatically, then checks for an unchanged list and cleared grants. This is a refusal test. It does not demonstrate usability at that size.
+
 ## Plan an outing
 
 For each run, select both grants and begin within **60 seconds of the first selection**. This applies to local suggestions, app handoffs, packing and the voice preview. You can scroll between the boxes. Each label must be fully visible when selected. If setup expires, reselect both grants. A review has its own deadline and requires separate approval.
