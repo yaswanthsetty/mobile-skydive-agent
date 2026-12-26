@@ -12,9 +12,9 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-26
 
-**Current test cycle.** Setup now expires one minute from the first grant. Both variants passed 24 session and 30 planner tests each, plus voice, Back, AppFunctions and 37 manifest negatives across the two builds. Both signed payloads matched the unsigned builds. Nine Python runner tests passed. The isolated sender and receiver rebuilt with both templates, 36 receiver rejections and 20 manifest negatives. No production destination changed.
+**Current test cycle.** `7b94d0a` was pushed. Setup now expires one minute from the first grant. Both variants passed 24 session and 30 planner tests each, plus voice, Back, AppFunctions and 37 manifest negatives across the two builds. Both signed payloads matched the unsigned builds. Nine Python runner tests passed. The isolated sender and receiver rebuilt with both templates, 36 receiver rejections and 20 manifest negatives. No production destination changed.
 
-On the offline API 36 Google APIs x86_64 revision 7 profile, the initial default build passed 25 safety cases, split, 12 intercepted contracts, setup expiry, plan edits, required stops and the three handoff reviews. The Samsung handler was unavailable. Both Google reviews were stopped before dispatch. A subsequent revision checks protection before reading grant labels and adds a missing-listener case.
+On the offline API 36 Google APIs x86_64 revision 7 profile, the initial default build passed 25 safety cases, split, 12 intercepted contracts, setup expiry, plan edits, required stops and the three handoff reviews. The Samsung handler was unavailable. Both Google reviews were stopped before dispatch. A subsequent revision checks protection before reading grant labels and adds a missing-listener case. The final default build at `7b94d0a` passed 26 safety cases, 12 intercepted handoffs and split. A separate sleep-only rehearsal revoked an enabled Maps approval before expiry with zero outgoing activities. Eleven Python tests passed, including rejection of changed window ownership, a different user and absent or repeated ready markers.
 
 **Previous cycle**
 

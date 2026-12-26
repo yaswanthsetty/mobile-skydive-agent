@@ -20,11 +20,14 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "clipped-plan", "back-gesture", "outline", "safety", "contracts",
                                       "voice-results", "large-text", "split", "stale-window",
                                       "fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan",
-                                      "fixture-dialog", "grant-timeout"])
+                                      "fixture-dialog", "grant-timeout", "sleep-review", "lock"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
 isolated = args.suite.startswith("fixture")
+lock_review = args.suite in ("sleep-review", "lock")
+if lock_review and not args.account_free:
+    parser.error("Review interruption requires an isolated --account-free fixture")
 if isolated and not args.account_free:
     parser.error("Synthetic cross-app testing requires the isolated --account-free fixture")
 PKG = SENDER if isolated else "dev.local.packlist"
@@ -86,6 +89,41 @@ def launch():
     find("Build an outing")
 
 
+def sleep_armed_review():
+    check_target()
+    require(shell("am get-current-user") == "0", "Unexpected test user")
+    window = focused_window(shell("dumpsys window | grep mCurrentFocus"), (PKG,))
+    require(window.split("/", 1)[1] in (".PlannerActivity}", PKG + ".PlannerActivity}") and
+            " u0 " in window, "Expected foreground Dayplan planner")
+    shell(guarded_input("input keyevent KEYCODE_SLEEP", window))
+
+
+def review_interruption(command):
+    # Require a live marker from this run. No unlock, wake, device lock
+    # configuration, screen dump or fallback input on error.
+    import threading
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
+        timer = threading.Timer(85, process.kill)
+        timer.start()
+        try:
+            armed = False
+            lines = []
+            for raw in process.stdout:
+                line = raw.decode("utf8", errors="replace").strip()
+                if line == "INSTRUMENTATION_STATUS: phase=LOCK_READY":
+                    require(not armed, "Repeated review marker")
+                    armed = True
+                    sleep_armed_review()
+                elif line.startswith(("INSTRUMENTATION_RESULT: summary=", "INSTRUMENTATION_CODE:")):
+                    lines.append(line)
+            require(process.wait() == 0 and armed, "Missing live review marker")
+            return lines
+        finally:
+            timer.cancel()
+            if process.poll() is None:
+                process.kill()
+
+
 def instrumentation():
     # Do not launch the black-box tests or use uiautomator during these cases.
     check_target()
@@ -93,15 +131,21 @@ def instrumentation():
     registered = shell("pm list instrumentation " + PKG).splitlines()
     require(registered == [f"instrumentation:{component} (target={PKG})"],
             "Expected the dedicated test-only APK targeting Dayplan")
-    summary = {"safety": "PASS 26 synthetic safety checks",
+    summary = {"lock": "PASS lock revoked armed review without dispatch",
+               "sleep-review": "PASS sleep-review revoked armed review without dispatch",
+               "safety": "PASS 26 synthetic safety checks",
                "split": "PASS split revoked review and refused new work",
                "contracts": "PASS 12 intercepted handoff contracts",
                "voice-results": "PASS 4 intercepted voice results"}[args.suite]
-    result = subprocess.run([adb, "-s", args.serial, "shell", "am", "instrument", "-w", "-r",
-                             "-e", "suite", args.suite, component],
-                            capture_output=True, timeout=120)
-    lines = result.stdout.decode("utf8", errors="replace").splitlines()
-    require(result.returncode == 0 and "INSTRUMENTATION_CODE: -1" in lines and
+    command = [adb, "-s", args.serial, "shell", "am", "instrument", "-w", "-r",
+               "-e", "suite", args.suite, component]
+    if lock_review:
+        lines = review_interruption(command)
+    else:
+        result = subprocess.run(command, capture_output=True, timeout=120)
+        require(result.returncode == 0, "Instrumentation command failed")
+        lines = result.stdout.decode("utf8", errors="replace").splitlines()
+    require("INSTRUMENTATION_CODE: -1" in lines and
             "INSTRUMENTATION_RESULT: summary=" + summary in lines,
             "Instrumentation did not pass the requested suite")
     check_target()
@@ -991,7 +1035,7 @@ def voice():
 
 
 if __name__ == "__main__":
-    if args.suite in ("safety", "contracts", "voice-results", "split"):
+    if lock_review or args.suite in ("safety", "contracts", "voice-results", "split"):
         instrumentation()
         raise SystemExit(0)
     launch()

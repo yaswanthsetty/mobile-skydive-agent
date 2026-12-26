@@ -2,9 +2,11 @@ package dev.local.packlist.test;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.app.KeyguardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -43,6 +45,12 @@ public final class SafetyChecks extends Instrumentation {
         int passed = 0;
         try {
             check(APP.equals(getTargetContext().getPackageName()), "target");
+            if ("lock".equals(suite) || "sleep-review".equals(suite)) {
+                runLock("lock".equals(suite));
+                result.putString("summary", "PASS " + suite + " revoked armed review without dispatch");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if ("split".equals(suite)) {
                 runSplit();
                 result.putString("summary", "PASS split revoked review and refused new work");
@@ -73,7 +81,8 @@ public final class SafetyChecks extends Instrumentation {
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             Enum<?>[] cases = "contracts".equals(suite) ? Return.values() : Case.values();
-            String name = "split".equals(suite) ? "SPLIT" : "voice-results".equals(suite) ? "VOICE" :
+            String name = ("lock".equals(suite) || "sleep-review".equals(suite)) ? "LOCK" :
+                    "split".equals(suite) ? "SPLIT" : "voice-results".equals(suite) ? "VOICE" :
                     passed < cases.length ? cases[passed].name() : "finish";
             String reason = error instanceof AssertionError ? error.getMessage() : error.getClass().getSimpleName();
             result.putString("summary", "FAIL " + name + " " + reason);
@@ -353,6 +362,65 @@ public final class SafetyChecks extends Instrumentation {
             if (!focused[0]) SystemClock.sleep(100);
         }
         check(focused[0], "no focus");
+    }
+
+    // The external test driver may put an authorized disposable emulator to
+    // sleep only after the armed marker. Never configure or unlock it here.
+    private void runLock(boolean secure) {
+        KeyguardManager guard = getTargetContext().getSystemService(KeyguardManager.class);
+        PowerManager power = getTargetContext().getSystemService(PowerManager.class);
+        check(guard != null && power != null && guard.isDeviceSecure() == secure &&
+                !guard.isDeviceLocked() && !guard.isKeyguardLocked() && power.isInteractive(), "initial lock state");
+        Activity activity = startActivitySync(new Intent().setClassName(APP, APP + ".PlannerActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        Capture capture = new Capture(Return.CANCELLED);
+        addMonitor(capture);
+        Button[] approval = new Button[1];
+        try {
+            awaitFocus(activity);
+            View root = activity.getWindow().getDecorView();
+            ui(() -> {
+                press(root, "Coffee · 30m");
+                press(root, "Review app options");
+                press(root, "Find coffee shops in Maps");
+            });
+            waitForIdleSync();
+            long start = SystemClock.elapsedRealtime();
+            ui(() -> {
+                press(root, "I consent to this one handoff");
+                press(root, "Allow only Google Maps for this run");
+                press(root, "Check app and review");
+            });
+            SystemClock.sleep(1050);
+            ui(() -> {
+                approval[0] = (Button) find(root, "Open Google Maps once");
+                check(activity.hasWindowFocus() && approval[0] != null && approval[0].isShown() &&
+                        approval[0].isEnabled() && approval[0].hasOnClickListeners() && capture.calls == 0,
+                        "review never armed");
+            });
+            Bundle ready = new Bundle();
+            ready.putString("phase", "LOCK_READY");
+            sendStatus(1, ready);
+            // Only observe Android state and the existing control reference.
+            // Finish well before the ordinary 60 s review could expire.
+            boolean[] revoked = {false};
+            while (SystemClock.elapsedRealtime() - start < 40000) {
+                if (!power.isInteractive()) {
+                    ui(() -> revoked[0] = approval[0].getVisibility() == View.GONE &&
+                            !approval[0].hasOnClickListeners() && capture.calls == 0);
+                    if (revoked[0] && (!secure || (guard.isDeviceLocked() && guard.isKeyguardLocked()))) break;
+                }
+                SystemClock.sleep(100);
+            }
+            check(!power.isInteractive() && guard.isDeviceSecure() == secure, "sleep state");
+            check(!secure || (guard.isDeviceLocked() && guard.isKeyguardLocked()), "no credential lock");
+            ui(() -> check(revoked[0] && approval[0].getVisibility() == View.GONE &&
+                    !approval[0].hasOnClickListeners() && capture.calls == 0 &&
+                    SystemClock.elapsedRealtime() - start < 45000, "review survived interruption"));
+        } finally {
+            removeMonitor(capture);
+            ui(activity::finish);
+        }
     }
 
     private void runSplit() {

@@ -26,6 +26,44 @@ class WindowChecks(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 parse(invalid, allowed)
 
+    def test_review_sleep_requires_owner_user_and_exact_planner_window(self):
+        sleep = self.api["sleep_armed_review"]
+        inputs = []
+        for user, focus in (("1", self.focus), ("0", self.focus.replace("u0", "u1")),
+                            ("0", self.focus.replace("PlannerActivity", "MainActivity")),
+                            ("0", self.focus.replace("packlist", "other")),
+                            ("0", self.focus + self.focus), ("0", self.focus)):
+            def shell(command):
+                if command == "am get-current-user":
+                    return user
+                if command == "dumpsys window | grep mCurrentFocus":
+                    return focus
+                inputs.append(command)
+            with patch.dict(sleep.__globals__, check_target=lambda: None, shell=shell):
+                if (user, focus) == ("0", self.focus):
+                    sleep()
+                else:
+                    with self.assertRaises(RuntimeError):
+                        sleep()
+        self.assertEqual(inputs, [self.api["guarded_input"]("input keyevent KEYCODE_SLEEP", self.window)])
+
+    def test_review_sleep_needs_one_live_marker_and_never_retries(self):
+        interrupt = self.api["review_interruption"]
+        marker = b"INSTRUMENTATION_STATUS: phase=LOCK_READY\n"
+        for stream in ([], [b"phase=LOCK_READY"], [marker, marker], [marker]):
+            calls = []
+            with patch("subprocess.Popen") as popen, patch.dict(
+                    interrupt.__globals__, sleep_armed_review=lambda: calls.append("sleep")):
+                process = popen.return_value.__enter__.return_value
+                process.stdout = stream
+                process.wait.return_value = 0
+                if stream == [marker]:
+                    interrupt(["test"])
+                else:
+                    with self.assertRaises(RuntimeError):
+                        interrupt(["test"])
+            self.assertEqual(calls, ["sleep"] if marker in stream else [])
+
     def test_each_tap_carries_the_observed_window(self):
         guard = self.api["guarded_input"]
         for invalid in (None, "", self.window + "'", self.window + "\n"):
