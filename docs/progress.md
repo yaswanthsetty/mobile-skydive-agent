@@ -28,6 +28,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `5019dc3` | Added Android 16 gesture reversal, service permission, required-stop and clipped local result checks. | One Google APIs x86_64 fixture. |
 | `f3b5bc1` | Verified guide outline placement and removal on API 36 and tested refusal of Back on the wrong window. | Calendar left the expected foreground package. The return check stayed blocked. |
 | `55abdb3` | A changed package ID initially passed the manifest guard. After hardening, both rebuilds passed 35 negative cases total. Signed and unsigned APK contents matched. | Checks the packaged surface only. |
+| `acb8d39` | Fixed interrupted handoff setup on API 34. Both full builds passed 19 session and 23 planner cases, voice assertions, Back and AppFunctions checks and 37 negative manifest checks total. Verified signatures and matching package contents. | Earlier API 35 and 36 results apply to the revisions tested there. |
 
 ## Emulator evidence
 
@@ -80,6 +81,8 @@ The separately approved Google APIs x86_64 revision 14 image matched Google’s 
 
 An interrupted edge gesture left the original pre-approval handoff screen open. The revised builds explicitly opt into Android Back callbacks and clear pre-approval grants on a canceled touch stream. With standard system settings, the revised default APK stopped the review before finger release. Reversing the swipe did not restore authority. An idle swipe navigated normally. This checks the observed outcome without attributing it to a specific OS callback.
 
+On API 34, independent tests must start with the launcher action and category to return to the same task after Home. Using a different intent produced a new planner and invalidated that check. With matching launcher semantics the packing state survived and the pending approval was cleared. The revised default APK also passed Stop between clicks, off-target override, rotation and the in-guest guide outline check.
+
 ## Next evidence needed
 
 1. **Runtime acceptance.** API 34, 35 and 36 images are installed. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring separate audio authorization or other fixtures for obscured touches, secure windows and sensitive rows. Do not use real accounts.
@@ -97,7 +100,8 @@ An interrupted edge gesture left the original pre-approval handoff screen open. 
 - [x] Refuse approval if the full recipient and payload do not fit. Recheck before enabling approval, during review and on the final tap. Test both a clipped Calendar preview and ordinary Calendar and Maps previews.
 - [x] Verify the two installed Google recipients take focus after explicit approval on API 35. Check unverified return and no reused authority. Field mapping in the receiver and actual outcomes remain open.
 - [x] Exercise interruption, screen sleep, rotation, missing handlers and both 60-second expiry paths on API 36. The 1080×1300 Calendar test refused clipped approval.
-- [ ] Repeat runtime checks on API 34. Test obscured touches, credential lock, secure windows and sensitive views on authorized fixtures. Validate actual destination fields and outcomes independently with synthetic data.
+- [x] Repeat local consent, cancellation, planning, rotation and guide checks on API 34.
+- [ ] Test obscured touches, credential lock, secure windows and sensitive views on authorized fixtures. Validate actual destination fields and outcomes independently with synthetic data.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
 - [ ] Review current distribution policies again before considering release.
 - [x] Validate local time-budget proposals independently. Reject unknown keys, refusals, incomplete proposals, stale schedules, reordering, duplicates, unselected stops and over-budget results. Read back the local schedule after approval.
@@ -109,7 +113,7 @@ An interrupted edge gesture left the original pre-approval handoff screen open. 
 
 - [x] Observe only a consented owned panel. Bound observation time, discard duplicates and stale events, clear transient state on Stop or surface loss. Guide checks current row state on manual events and every 300 ms. No recording or screen stream.
 - [x] Exercise interruption and command validation with synthetic input. No command can approve an action. The optional voice build checks for installed on-device US English and separate OS and session grants.
-- [x] Exercise Android permission denial on API 35 and 36 emulators. Reject listening and keep the plan unchanged.
+- [x] Exercise Android permission denial on API 34, 35 and 36 emulators. Reject listening and keep the plan unchanged.
 - [ ] Establish trust in the device recognition service, verify its offline operation, microphone teardown and interruption on an authorized test device.
 - [x] Evaluate need for visual fallback. Owned widgets are directly observable. Map results and calendar saves belong to the destination app. A screenshot is unnecessary for the current local tasks and would expand exposure without providing trusted verification.
 - [ ] For a future task with a demonstrated visual gap, require separate capture consent, least scope, revocation, foreground disclosure, bounded queues and no frames after Stop. No approval for a backend, transmission or external account.
@@ -120,7 +124,7 @@ An interrupted edge gesture left the original pre-approval handoff screen open. 
 - [x] Cancel active work on predictive Back callbacks and interrupted touch streams. Host tests cover dispatcher registration, commit, cancellation, stale callbacks and release.
 - [x] Verify cancellation before releasing a Back gesture on Android 16, including reversal and idle navigation.
 - [x] Repeat gesture interruption, reversal and idle navigation checks on Android 14.
-- [x] Verify outline placement and removal, touch routing and Stop availability on the API 36 emulator. Other layouts and physical displays remain untested.
+- [x] Verify outline placement and removal, touch routing and Stop availability on API 34 and 36 emulators. Other layouts and physical displays remain untested.
 - [x] Audit packaged permissions, components and visibility on every full build. Check app ID, visible label and per-element attributes. Reject changes to backup, cleartext traffic, export status, task handling, lock-screen display and Back configuration. Verify 18 negative cases for the ordinary APK and 19 for the microphone preview.
 
 ## Phase 4 · Optional integrations

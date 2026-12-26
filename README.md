@@ -49,7 +49,7 @@ The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with
 
 Full builds also run [host tests against Android SDK interfaces](app/src/platformTest/kotlin/dev/local/packlist/). These exercise the Back callback with a fake dispatcher. During a review or run, starting Back cancels work even if the swipe is abandoned. The callback stays registered through release so that a completed press cannot also navigate away. Idle Back follows Android navigation.
 
-**Android 14+ (API 34)** is required for the sensitivity checks. The default build compiles against API 36. The packaged [manifest](app/src/main/AndroidManifest.xml) must match the selected compile SDK, minimum 34 and target 36. The ordinary build outputs are unsigned. Selected workflows ran on offline API 35 and API 36 emulators. Physical devices, API 34 and Play readiness remain unverified.
+**Android 14+ (API 34)** is required for the sensitivity checks. The default build compiles against API 36. The packaged [manifest](app/src/main/AndroidManifest.xml) must match the selected compile SDK, minimum 34 and target 36. The ordinary build outputs are unsigned. Selected workflows ran on offline API 34, 35 and 36 emulators. Physical devices and Play readiness remain unverified.
 
 ### Offline emulator checks
 
@@ -61,7 +61,7 @@ After building both variants, `.\tools\sign-emulator.ps1` uses the installed JDK
 python .\tools\emulator-check.py --serial $serial --profile "$profile" packing
 ```
 
-Run one suite at a time. The normal fixture is English, API 35 or 36, 1080×2400 portrait at 420 dpi. Require guest mobile data off and no IPv4 route. Use a daytime local clock for the three-stop plan. The `handoff` suite expects Google Calendar and Maps handlers and no Samsung Calendar. It stops at approval. The preview-only `voice` suite needs a fresh Android permission prompt and selects Deny. No script grants a permission or saves a UI tree. See [coverage and remaining checks](docs/progress.md).
+Run one suite at a time. The normal fixture is English, API 34, 35 or 36, 1080×2400 portrait at 420 dpi. Require guest mobile data off and no IPv4 route. Use a daytime local clock for the three-stop plan. The `handoff` suite expects Google Calendar and Maps handlers and no Samsung Calendar. It stops at approval. The preview-only `voice` suite needs a fresh Android permission prompt and selects Deny. No script grants a permission or saves a UI tree. See [coverage and remaining checks](docs/progress.md).
 
 The `clipped` regression requires a Google Calendar handler and a short 1080×1300 portrait viewport at 420 dpi. Expect a refusal and a return to the editable plan. Set up this fixture separately.
 
@@ -71,7 +71,7 @@ The `interrupt` suite expects the standard fixture locked to portrait. It rotate
 
 The `sleep` suite puts the emulator to sleep during a run and wakes it. It requires a disposable fixture that returns directly to Dayplan. If Android shows a lock screen, the test stops without attempting to unlock it.
 
-The optional `--account-free outline` test uses the standard API 36 fixture with only the synthetic packing panel in focus. Android's UI tree supplies the checkbox bounds but omits the painted overlay. The test uses Android shell tools to compare an in-memory strip along the top of each row with its expected color. The image stays inside the guest and is discarded. Only the comparison result is returned. Dayplan has no screenshot code or capture permission.
+The optional `--account-free outline` test uses the standard API 34 or 36 fixture with only the synthetic packing panel in focus. Android's UI tree supplies the checkbox bounds but omits the painted overlay. The test uses Android shell tools to compare an in-memory strip along the top of each row with its expected color. The image stays inside the guest and is discarded. Only the comparison result is returned. Dayplan has no screenshot code or capture permission.
 
 **Offline handoff tests open the named app.** Use `--account-free maps-return` or `--account-free calendar-return` only on a disposable emulator with no accounts and networking isolated at the host. The flag confirms the operator checked that condition. The script also checks guest settings and the IPv4 routing table. It approves one synthetic Coffee request, checks foreground package ownership, uses Back and reads the status and fresh grants in Dayplan. It never taps Save, signs in or reads the receiving app’s controls. These tests cannot verify search results or saved fields.
 
@@ -102,6 +102,6 @@ Choose **Open local packing list**. The following rules apply to this panel only
 - The adapter rejects a locked or noninteractive device, an unfocused or multi-window activity, a secure window, sensitive or unexpected rows and a missing or clipped Stop button. Obscured touch events cancel. These are local checks on this activity. They cannot classify arbitrary screens or guarantee detection of every overlay.
 - Manual override works for events delivered to the activity. Stop cancels future work. It cannot undo a synchronous click already in progress. Verification checks local widget state only.
 - No text entry, credential handling, screenshot fallback, arbitrary gestures, accessibility service, cross-app overlay, background worker, persistent action history, cloud model call or network permission. There is no general-purpose command parser. The only destructive local example is clearing a checkmark. Sending, purchasing, deleting files and security changes have no execution path.
-- JVM tests cover the state machine. The API 35 and 36 emulators exercised widget clicks, Stop, Back, focus loss and expiry. Credential locks, obscured touches and broader OS and layout coverage remain open. See the [manual checks and phased roadmap](docs/scope.md).
+- JVM tests cover the state machine. Across API 34, 35 and 36, emulator tests exercised widget clicks, Stop, Back, focus loss and expiry. Credential locks, obscured touches and broader OS and layout coverage remain open. See the [manual checks and phased roadmap](docs/scope.md).
 
 Build outputs and local configuration are ignored by Git. Keep signing files, tokens and local paths outside version control.

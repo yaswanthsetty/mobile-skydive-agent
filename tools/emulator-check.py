@@ -8,8 +8,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PKG = "dev.local.packlist"
-LAUNCH = ("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "
-          "-f 0x10200000 -n dev.local.packlist/.PlannerActivity")
+LAUNCHER = ("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "
+            "-n dev.local.packlist/.PlannerActivity")
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--serial", required=True)
 parser.add_argument("--profile", required=True, type=Path, help="Expected isolated emulator data path")
@@ -62,7 +62,7 @@ def launch():
     check_target()
     # Each independent suite needs a fresh Dayplan root. Launcher semantics
     # can instead restore a receiver left on top of a previous test's task.
-    shell("am start -W -S -f 0x14000000 -n dev.local.packlist/.PlannerActivity")
+    shell(LAUNCHER + " -S -f 0x14200000")
     read()
     find("Build an outing")
 
@@ -176,7 +176,7 @@ def guide():
     press("I consent", "Allow only", "Review and clear", delay=1)
     shell("input keyevent HOME")
     time.sleep(1)
-    shell(LAUNCH)
+    shell(LAUNCHER + " -f 0x10200000")
     read()
     idle("111")
     find("Stopped")
