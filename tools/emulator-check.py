@@ -15,7 +15,8 @@ parser.add_argument("--serial", required=True)
 parser.add_argument("--profile", required=True, type=Path, help="Expected isolated emulator data path")
 parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "handoff", "voice",
                                       "privacy", "clipped", "maps-return", "calendar-return",
-                                      "review-timeout", "interrupt", "sleep"])
+                                      "review-timeout", "interrupt", "sleep", "required",
+                                      "clipped-plan", "back-gesture"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -47,6 +48,8 @@ def check_target():
     require(shell("getprop ro.boot.qemu") == "1", "Physical devices excluded")
     require(shell("settings get global airplane_mode_on") == "1", "Require offline test session")
     require(shell("settings get global wifi_on") == "0", "Turn off guest Wi-Fi before testing")
+    require(shell("settings get global mobile_data") == "0" and not shell("ip route"),
+            "Require guest mobile data off and no IPv4 network route")
     package = shell("dumpsys package " + PKG)
     require("Package [" + PKG + "]" in package, "Dayplan installation not found")
     require("android.permission.RECORD_AUDIO: granted=true" not in package,
@@ -71,7 +74,7 @@ def read():
         if 'mCurrentFocus=null' in focus:
             time.sleep(.35)
             continue
-        require(PKG + "/" in focus, "Dayplan is not the focused activity")
+        require(re.search(r"\s" + re.escape(PKG) + "/", focus), "Dayplan is not the focused activity")
         tree = run("exec-out", "uiautomator", "dump", "/dev/tty")
         if "<hierarchy" in tree and "</hierarchy>" in tree:
             root = ET.fromstring(tree[tree.index("<hierarchy"):tree.index("</hierarchy>")+12])
@@ -262,6 +265,39 @@ def sleep_interrupt():
     print("PASS sleep interrupted packing, no resumption on wake")
 
 
+def back_gesture():
+    require(shell("settings get secure navigation_mode") == "2", "Require gesture navigation")
+    require("1080x2400" in shell("wm size"), "Expected portrait fixture")
+    press("Open local packing")
+    shell("input swipe 1 920 720 920 360")
+    time.sleep(.8)
+    read()
+    find("Build an outing")
+    print("PASS idle Back swipe returns to the planner")
+    press("Coffee ·")
+    press("Review app options")
+    press("Find coffee shops")
+    press("I consent", "Allow only")
+    # Before lookup a normal touch does not cancel. Check the screen while
+    # dragging inwards from the edge, then reverse direction without committing.
+    shell("input motionevent DOWN 1 920")
+    try:
+        shell("input motionevent MOVE 85 920; input motionevent MOVE 180 920")
+        read()
+        find("Stopped. No action pending.")
+    finally:
+        shell("input motionevent MOVE 45 920; input motionevent MOVE 1 920; input motionevent UP 1 920")
+    time.sleep(.7)
+    read()
+    find("Stopped. No action pending.")
+    press("Review app options")
+    press("Find coffee shops")
+    for label in ("I consent", "Allow only"):
+        require(find(label)["checked"] == "false", "Back restored an earlier grant")
+    press("Stop")
+    print("PASS review stops before Back release and stays stopped after reversal")
+
+
 def plan():
     for stop in ("Coffee ·", "Study ·", "Walk ·"):
         press(stop)
@@ -279,6 +315,28 @@ def plan():
     require(any("Coffee" in n["text"] and "Walk" in n["text"] and "Study" not in n["text"]
                 for n in nodes), "Unexpected schedule")
     print("PASS proposal grants, preview, stop, approval and schedule read-back")
+
+
+def required_stops():
+    for stop in ("Coffee ·", "Study ·", "Walk ·"):
+        press(stop)
+    original = next(n["text"] for n in nodes if "Study" in n["text"] and "Walk" in n["text"])
+    press("Fit to a time")
+    press("Keep Study", "I consent", "Allow only", "30 min")
+    find("Required stops do not fit. Plan unchanged.")
+    find(original)
+    press("Fit to a time")
+    for label in ("Keep Study", "I consent", "Allow only"):
+        require(find(label)["checked"] == "false", "Stale option " + label)
+    press("Keep Study", "I consent", "Allow only", "90 min", delay=1)
+    require(any("Required  Study" in n["text"] and "Leave out  Coffee, Walk" in n["text"]
+                for n in nodes), "Missing required or omitted stops")
+    press("Use shorter plan")
+    find("Verified local plan.")
+    find("Undo Study")
+    require(any(n["text"].endswith("  Study") and "–" in n["text"] and "\n" not in n["text"]
+                for n in nodes), "Expected only Study in schedule")
+    print("PASS required stops prevent impossible edits and survive schedule verification")
 
 
 def handoff():
@@ -313,8 +371,6 @@ def handoff():
 
 def roundtrip(label, package, approval, expected):
     # Explicit opt-in suite for the account-free, network-isolated test fixture only.
-    require(shell("settings get global mobile_data") == "0" and not shell("ip route"),
-            "Requires mobile data off and no network route")
     press("Coffee ·")
     press("Review app options")
     press(label)
@@ -367,28 +423,52 @@ def calendar_return():
 def privacy():
     press("Privacy and connections")
     press("Check on this device")
-    require(any("Android API" in n["text"] and "not granted" in n["text"] for n in nodes),
-            "Unexpected permission report")
+    sdk = int(shell("getprop ro.build.version.sdk"))
+    report = find(f"Android API {sdk} · Microphone permission not granted.")["text"]
+    require("App function calls are disabled." in report, "Missing invocation restriction")
+    if sdk < 36:
+        require("requires Android 16 or later" in report, "Unexpected service probe")
+    else:
+        require("Dayplan has no permission" in report or "did not provide the AppFunctions service" in report,
+                "Unexpected AppFunctions availability")
+    print("PASS", report.replace("\n", " "))
     press("Stop")
     find("Build an outing")
     print("PASS local permissions report and dismissal")
 
 
+def scroll_to(label):
+    for _ in range(5):
+        if matches(label):
+            bounds = list(map(int, re.findall(r"\d+", find(label)["bounds"])))
+            if bounds[3] - bounds[1] >= 105:
+                return
+        shell("input swipe 540 900 540 570 450")
+        time.sleep(.6)
+        read()
+    raise RuntimeError("Could not reach " + label)
+
+
+def clipped_plan():
+    require("1080x1100" in shell("wm size"), "Expected short 1080x1100 fixture")
+    for label in ("Coffee ·", "Study ·", "Walk ·", "Fit to a time", "I consent", "Allow only", "90 min"):
+        scroll_to(label)
+        press(label)
+    find("Use shorter plan")
+    press("Use shorter plan")
+    find("Update unverified. Check your plan.")
+    shell("input swipe 540 900 540 690 450")
+    time.sleep(.6)
+    read()
+    require(any("Coffee" in n["text"] and "Walk" in n["text"] and "Study" not in n["text"]
+                for n in nodes), "Shorter plan missing after scroll")
+    find("Update unverified.")
+    print("PASS clipped local update stays unverified after scrolling")
+
+
 def clipped():
     # Fixture is a compact portrait viewport. No device settings are changed here.
     require("1080x1300" in shell("wm size"), "Expected compact 1080x1300 portrait fixture")
-
-    def scroll_to(label):
-        for _ in range(5):
-            if matches(label):
-                bounds = list(map(int, re.findall(r"\d+", find(label)["bounds"])))
-                if bounds[3] - bounds[1] >= 105:
-                    return
-            shell("input swipe 540 1050 540 550 450")
-            time.sleep(.6)
-            read()
-        raise RuntimeError("Could not reach " + label)
-
     for label in ("Coffee ·", "Review app options", "Google Calendar"):
         scroll_to(label)
         press(label)
@@ -447,4 +527,5 @@ if __name__ == "__main__":
     {"packing": packing, "guide": guide, "timeout": timeout, "plan": plan,
      "handoff": handoff, "voice": voice, "privacy": privacy, "clipped": clipped,
      "maps-return": maps_return, "calendar-return": calendar_return,
-     "review-timeout": review_timeout, "interrupt": interrupt, "sleep": sleep_interrupt}[args.suite]()
+     "review-timeout": review_timeout, "interrupt": interrupt, "sleep": sleep_interrupt,
+     "required": required_stops, "clipped-plan": clipped_plan, "back-gesture": back_gesture}[args.suite]()

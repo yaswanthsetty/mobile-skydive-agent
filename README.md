@@ -63,6 +63,8 @@ Run one suite at a time. The normal fixture is English, API 35 or 36, 1080×2400
 
 The `clipped` regression requires a Google Calendar handler and a short 1080×1300 portrait viewport at 420 dpi. Expect a refusal and a return to the editable plan. Set up this fixture separately.
 
+The `required` suite checks the impossible and feasible Study examples on the standard display. The `clipped-plan` fixture uses 1080×1100 at 420 dpi so the preview fits but the result extends below the viewport. The status must remain unverified, even after scrolling. The `back-gesture` suite requires gesture navigation on the standard display. It checks an idle swipe, reads Dayplan while an edge drag is in progress and reverses it before release.
+
 The `interrupt` suite expects the standard fixture locked to portrait. It rotates the emulator to landscape for one check and restores portrait in a cleanup step. The `timeout` and `review-timeout` suites each wait 62 seconds for an actual approval to expire.
 
 The `sleep` suite puts the emulator to sleep during a run and wakes it. It requires a disposable fixture that returns directly to Dayplan. If Android shows a lock screen, the test stops without attempting to unlock it.
@@ -71,7 +73,7 @@ The `sleep` suite puts the emulator to sleep during a run and wakes it. It requi
 
 ## Optional voice preview
 
-The ordinary build excludes the speech activity and requests no permissions. Run `.\build.ps1 -VoicePreview` with the same installed tools to package a separate unsigned `build/voice-preview-unsigned.apk`. This variant adds only `RECORD_AUDIO`, visibility for Android's speech service and a private voice activity. Both builds use the same package ID. Both have been tested on one offline API 35 emulator.
+The ordinary build excludes the speech activity and requests no permissions. Run `.\build.ps1 -VoicePreview` with the same installed tools to package a separate unsigned `build/voice-preview-unsigned.apk`. This variant adds only `RECORD_AUDIO`, visibility for Android's speech service and a private voice activity. Both builds use the same package ID.
 
 On an empty plan **Suggest stops by voice** opens a consent screen. The preview requires Android microphone permission, two fresh grants, an available on-device service and already-installed US English. Returning from the permission prompt clears both grants and never starts listening. A single turn is limited to 12 seconds including setup. Say preset names such as “coffee then study then walk”. Only a single exact proposal with distinct names is accepted. It populates the editable itinerary. No phrase can approve or launch an app.
 
