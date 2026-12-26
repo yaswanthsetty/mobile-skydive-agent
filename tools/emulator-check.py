@@ -1,0 +1,282 @@
+"""Black-box checks for a disposable offline Android emulator. No installation or grants."""
+import argparse
+import os
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+PKG = "dev.local.packlist"
+LAUNCH = ("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "
+          "-f 0x10200000 -n dev.local.packlist/.PlannerActivity")
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--serial", required=True)
+parser.add_argument("--profile", required=True, type=Path, help="Expected isolated emulator data path")
+parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "handoff", "voice",
+                                      "privacy"])
+args = parser.parse_args()
+if not re.fullmatch(r"emulator-[0-9]+", args.serial):
+    parser.error("Only local Android emulators are supported")
+adb = Path(os.environ["ANDROID_HOME"]) / "platform-tools" / "adb.exe"
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def run(*parts):
+    result = subprocess.run([adb, "-s", args.serial, *parts], capture_output=True, timeout=25)
+    require(result.returncode == 0, "ADB command failed")
+    return result.stdout.decode("utf8", errors="replace").strip()
+
+
+def shell(cmd):
+    return run("shell", cmd)
+
+
+def check_target():
+    path = Path(run("emu", "avd", "path").splitlines()[0])
+    require(path.resolve() == args.profile.resolve(), "Emulator identity changed")
+    require(shell("getprop ro.boot.qemu") == "1", "Physical devices excluded")
+    require(shell("settings get global airplane_mode_on") == "1", "Require offline test session")
+    require(shell("settings get global wifi_on") == "0", "Turn off guest Wi-Fi before testing")
+    package = shell("dumpsys package " + PKG)
+    require("Package [" + PKG + "]" in package, "Dayplan installation not found")
+    require("android.permission.RECORD_AUDIO: granted=true" not in package,
+            "Refusing to run with microphone access")
+
+
+def launch():
+    check_target()
+    shell("am force-stop " + PKG)
+    shell(LAUNCH)
+    read()
+    find("Build an outing")
+
+
+nodes = []
+
+
+def read():
+    # No screenshots or saved UI dumps. Ignore unrelated windows.
+    for _ in range(8):
+        focus = shell("dumpsys window | grep mCurrentFocus")
+        if 'mCurrentFocus=null' in focus:
+            time.sleep(.35)
+            continue
+        require(PKG + "/" in focus, "Dayplan is not the focused activity")
+        tree = run("exec-out", "uiautomator", "dump", "/dev/tty")
+        if "<hierarchy" in tree and "</hierarchy>" in tree:
+            root = ET.fromstring(tree[tree.index("<hierarchy"):tree.index("</hierarchy>")+12])
+            nodes[:] = [n.attrib for n in root.iter("node") if n.get("package") == PKG and n.get("text")]
+            if nodes:
+                return
+        time.sleep(.4)
+    raise RuntimeError("No Dayplan UI tree")
+
+
+def matches(text):
+    return [n for n in nodes if n["text"].startswith(text)]
+
+
+def find(text):
+    found = [n for n in nodes if n["text"] == text] or matches(text)
+    if len(found) != 1:
+        labels = [n["text"][:38] for n in nodes]
+        raise RuntimeError(f"Expected one {text!r} in {labels}")
+    return found[0]
+
+
+def tap(text):
+    n = find(text)
+    require(n["enabled"] == "true" and n["clickable"] == "true", "Disabled control " + text)
+    left, top, right, bottom = map(int, re.findall(r"\d+", n["bounds"]))
+    require(bottom-top >= 60 and right > left, "Clipped target " + text)
+    return f"input tap {(left+right)//2} {(top+bottom)//2}"
+
+
+def press(*labels, delay=.4):
+    # Batch only controls on the same page that do not move between taps.
+    cmd = "; ".join(tap(label) for label in labels)
+    shell(cmd)
+    time.sleep(delay)
+    read()
+
+
+def packed(expected):
+    state = "".join("1" if find(item)["checked"] == "true" else "0" for item in ("Water", "Map", "Torch"))
+    require(state == expected, f"Packing state {state}, expected {expected}")
+
+
+def idle(expected):
+    packed(expected)
+    for grant in ("I consent", "Allow only"):
+        require(find(grant)["checked"] == "false", "Grant survived stop")
+    find("Stop")
+
+
+def packing():
+    press("Open local packing")
+    idle("000")
+    press("Pack missing")
+    idle("000")
+    press("I consent", "Pack missing")
+    idle("000")
+    press("Allow only", "Pack missing")
+    idle("000")
+    print("PASS missing consent, missing app grant and reset")
+    for interrupt in (tap("Stop"), tap("Water"), "input keyevent BACK"):
+        cmd = "; ".join([tap("I consent"), tap("Allow only"), tap("Pack missing"), "sleep 0.2", interrupt])
+        shell(cmd)
+        time.sleep(2)
+        read()
+        idle("000")
+        find("Stopped")
+        print("PASS interruption and no delayed click", interrupt)
+    press("Map", "I consent", "Allow only", "Pack missing", delay=4)
+    idle("111")
+    find("Verified. All packed.")
+    print("PASS pack around a manual checkmark")
+    press("I consent", "Allow only", "Review and clear", delay=1)
+    packed("111")
+    press("Uncheck Water", delay=1)
+    packed("011")
+    find("Uncheck Map")
+    press("Stop")
+    idle("011")
+    print("PASS distinct clear approvals and Stop")
+
+
+def guide():
+    press("Open local packing")
+    press("Map", "I consent", "Allow only", "Guide me")
+    packed("010")
+    find("Guide · Check Water")
+    press("Water")
+    find("Guide · Check Torch")
+    packed("110")
+    press("Torch")
+    idle("111")
+    find("Verified. All packed.")
+    print("PASS guide skips checked items and follows manual updates")
+    press("I consent", "Allow only", "Review and clear", delay=1)
+    shell("input keyevent HOME")
+    time.sleep(1)
+    shell(LAUNCH)
+    read()
+    idle("111")
+    find("Stopped")
+    require(not matches("Uncheck "), "Review unexpectedly resumed")
+    print("PASS background return has no pending action")
+
+
+def timeout():
+    press("Open local packing")
+    press("Water", "I consent", "Allow only", "Review and clear", delay=1)
+    find("Uncheck Water")
+    time.sleep(62)
+    read()
+    idle("100")
+    find("Session expired.")
+    print("PASS 60 second deadline without approval")
+
+
+def plan():
+    for stop in ("Coffee ·", "Study ·", "Walk ·"):
+        press(stop)
+    press("Fit to a time")
+    press("90 min")
+    find("Both grants")
+    press("I consent", "Allow only", "90 min", delay=1)
+    require(any("Leave out  Study" in n["text"] for n in nodes), "Missing omission preview")
+    press("Stop")
+    require(any("Study" in n["text"] and "Walk" in n["text"] for n in nodes), "Plan changed on Stop")
+    press("Fit to a time")
+    press("I consent", "Allow only", "90 min", delay=1)
+    press("Use shorter plan")
+    find("Verified local plan.")
+    require(any("Coffee" in n["text"] and "Walk" in n["text"] and "Study" not in n["text"]
+                for n in nodes), "Unexpected schedule")
+    print("PASS proposal grants, preview, stop, approval and schedule read-back")
+
+
+def handoff():
+    for label, package in (("Samsung Calendar", "com.samsung.android.calendar"),
+                           ("Google Calendar", "com.google.android.calendar"),
+                           ("Find coffee shops", "com.google.android.apps.maps")):
+        if not matches("Review app options"):
+            press("Coffee ·")
+        press("Review app options")
+        press(label)
+        find(package)
+        if package.endswith(".maps"):
+            find("Search query\ncoffee shops\n\nView  geo:0,0?q=coffee%20shops")
+        else:
+            draft = find("Insert  content://com.android.calendar/events")["text"]
+            require(all(field in draft for field in ("Title\nCoffee", "Start  ", "End    ", "Description\n")),
+                    "Calendar disclosure incomplete")
+        press("Check app and review")
+        find("Both grants")
+        press("I consent", "Allow only", "Check app and review", delay=1)
+        if label != "Samsung Calendar":
+            find("Ready for approval")
+            find(package + "\n")
+            require(find("Open Google")["enabled"] == "true", "Approval unavailable")
+            press("Stop")
+            find("Stopped")
+            print("PASS stopped before launch", label)
+        else:
+            find("Stopped. App unavailable")
+            print("PASS unavailable handler refused", label)
+
+
+def privacy():
+    press("Privacy and connections")
+    press("Check on this device")
+    require(any("Android API" in n["text"] and "not granted" in n["text"] for n in nodes),
+            "Unexpected permission report")
+    press("Stop")
+    find("Build an outing")
+    print("PASS local permissions report and dismissal")
+
+
+def voice():
+    press("Suggest stops by voice")
+    press("Check support")
+    find("Check microphone access")
+    # Use the OS dialog's deny control. Never grant audio access or call pm grant.
+    shell(tap("Request microphone permission"))
+    time.sleep(1)
+    focus = shell("dumpsys window | grep mCurrentFocus")
+    require("permissioncontroller/" in focus, "Expected a system permission dialog")
+    xml = run("exec-out", "uiautomator", "dump", "/dev/tty")
+    root = ET.fromstring(xml[xml.index("<hierarchy"):xml.index("</hierarchy>")+12])
+    deny = [node for node in root.iter("node")
+            if node.get("package") in ("com.android.permissioncontroller", "com.google.android.permissioncontroller")
+            and node.get("resource-id", "").endswith(":id/permission_deny_button")]
+    require(len(deny) == 1, "Missing unambiguous OS denial control")
+    require(deny[0].get("enabled") == "true" and deny[0].get("clickable") == "true",
+            "OS denial control unavailable")
+    require(shell("dumpsys window | grep mCurrentFocus") == focus, "Permission dialog changed")
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", deny[0].get("bounds")))
+    shell(f"input tap {(x1+x2)//2} {(y1+y2)//2}")
+    time.sleep(.8)
+    check_target()
+    read()
+    print("PASS Android microphone permission denied")
+    press("I consent", "Allow Dayplan", "Check support")
+    find("Check microphone access")
+    for grant in ("I consent", "Allow Dayplan"):
+        require(find(grant)["checked"] == "false", "Voice grant not revoked")
+    press("Back to plan")
+    find("Build an outing")
+    require(not matches("Review app options"), "Unexpected voice proposal")
+    print("PASS no microphone grant, no voice proposal")
+
+
+if __name__ == "__main__":
+    launch()
+    {"packing": packing, "guide": guide, "timeout": timeout, "plan": plan,
+     "handoff": handoff, "voice": voice, "privacy": privacy}[args.suite]()

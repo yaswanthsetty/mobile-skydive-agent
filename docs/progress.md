@@ -17,10 +17,23 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `c017407` | Both builds passed the SDK-interface test for predictive Back registration, interrupted gestures and late callbacks. | Fake dispatcher. No Android gesture was generated. |
 | `7b7b5a0` | Both builds passed AppFunctions availability tests. Checked the public service and permission constants and manager class in the API 36 JAR. | No live service, provider, or caller eligibility check. |
 | `ab4e354` | A regression test reproduced Stop being lost during initial lookup. After the fix both API 36 builds passed 16 session and 20 planner cases, voice assertions, Back and AppFunctions host suites, and 17 negative manifest checks across both APKs. DEX inspection found VoiceActivity only in the preview. | A fake gateway exercised interruption and replay. Actual activity delivery, app behavior and microphone teardown remain untested. |
+| `5e8451e` | Verified APK signatures on both disposable test copies and installed them sequentially on one isolated API 35 x86_64 emulator. | No release key, physical device or account. |
+
+## Emulator evidence
+
+The existing API 35 Google Play image ran with temporary offline data and no host microphone. The registered AVD's data directory was missing, so the emulator ran directly from the installed image. Both test APKs used the same package and test identity. [UI tests](../tools/emulator-check.py) read synthetic Dayplan controls and the Android permission denial button in memory.
+
+| Suite | Observed result |
+| --- | --- |
+| `packing`, `timeout` | Missing or partial consent caused no changes. Stop, a row touch and Back interrupted before the scheduled click. Pack preserved a manual check. Approving one removal left the other two items checked. Waiting 62 seconds expired approval. |
+| `guide` | Manual steps skipped a checked item. Returning from Home showed the same three checkmarks, cleared grants and no pending removal. Outline pixels were not inspected. |
+| `plan`, `privacy` | Both variants rejected missing grants, preserved the plan on Stop, displayed the omission and verified the shorter schedule after approval. The local capability check showed no microphone grant and closed on Stop. |
+| `handoff` | Samsung Calendar was unavailable. Google Calendar and Maps resolved on this image. Stop canceled each review. No external app opened and no save or search was verified. |
+| `voice` | Android microphone permission denied. Both in-app grants alone failed to start listening or create a proposal. No microphone or recognition service test with granted access. |
 
 ## Next evidence needed
 
-1. **Runtime acceptance.** Deployment and device testing are currently excluded. The [device test matrix](scope.md#device-checks-still-pending) requires separate authorization for an isolated test profile, synthetic data and explicit permission before microphone use. Do not use real accounts.
+1. **Runtime acceptance.** Only the existing emulator and these two APKs are authorized. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring other OS images, separate audio permission or additional fixtures. Do not use real accounts.
 2. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
 
 ## Phase 1 · Local planning and scoped actions
@@ -30,6 +43,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 - [x] Show a single destination, package and outbound fields. Require fresh consent, one exact allowlist grant and a separate approval. Re-resolve the component and installation identity. Never fall back to an implicit chooser.
 - [x] Invalidate lookups interrupted by Stop. Consume approval before rechecking the target to prevent callback replay. Reject unprintable recipient names and invalid installation metadata.
 - [x] Do not infer a saved event or successful search from launch. Recognize only a matching calendar result shape as an app report. Never retry or perform a follow-up based on it.
+- [x] Exercise local execution, Stop, override, expiry and handoff cancellation on the existing API 35 image with synthetic data.
+- [ ] Refuse approval if the full recipient and payload do not fit. A 1080×1300 API 35 test exposed an enabled Calendar approval on a clipped review. The test pressed Stop.
 - [ ] Verify Android interaction on authorized API 34 and 36 devices. Test interruption, obscured touches, lock, rotation, protected views, timeouts, missing handlers, actual field mapping and canceled results. Check outcomes independently with synthetic data.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
 - [ ] Review current distribution policies again before considering release.
@@ -40,7 +55,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 - [x] Observe only a consented owned panel. Bound observation time, discard duplicates and stale events, clear transient state on Stop or surface loss. Guide checks current row state on manual events and every 300 ms. No recording or screen stream.
 - [x] Exercise interruption and command validation with synthetic input. No command can approve an action. The optional voice build checks for installed on-device US English and separate OS and session grants.
-- [ ] Establish trust in the device recognition service, verify its offline operation, permission denial, microphone teardown and interruption on an authorized test device.
+- [x] Exercise Android permission denial on the API 35 emulator. Reject listening and keep the plan unchanged.
+- [ ] Establish trust in the device recognition service, verify its offline operation, microphone teardown and interruption on an authorized test device.
 - [x] Evaluate need for visual fallback. Owned widgets are directly observable. Map results and calendar saves belong to the destination app. A screenshot is unnecessary for the current local tasks and would expand exposure without providing trusted verification.
 - [ ] For a future task with a demonstrated visual gap, require separate capture consent, least scope, revocation, foreground disclosure, bounded queues and no frames after Stop. No approval for a backend, transmission or external account.
 
@@ -60,4 +76,4 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Constraints
 
-Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Only Platform 36 was added with approval. No further installation, device access, signing, deployment or external account use except the authorized repository. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.
+Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Platform 36 was added with approval. Ask before downloads or other installations. Only disposable emulator testing of the two APKs and pushes to the authorized private repository are in scope. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.

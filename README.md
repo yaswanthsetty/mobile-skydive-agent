@@ -47,13 +47,21 @@ Full builds also run [host tests against Android SDK interfaces](app/src/platfor
 
 **Android 14+ (API 34)** is required for the sensitivity checks. The default build compiles against API 36. The packaged [manifest](app/src/main/AndroidManifest.xml) must match the selected compile SDK, minimum 34 and target 36. The ordinary build outputs are unsigned. Android 16 runtime compatibility and Play readiness remain unverified.
 
-### Emulator signing
+### Offline emulator checks
 
 After building both variants, `.\tools\sign-emulator.ps1` uses the installed JDK and Build Tools to make and verify disposable test copies in `build/emulator-check/`. The script accepts `-Sdk` and `-Jdk` or reads the same environment variables as the build. It creates a local 30-day test identity, leaves the unsigned originals intact and does not install anything. Both variants share an app ID and test signature, so installing one replaces the other. Never use this key for distribution.
 
+[Emulator checks](tools/emulator-check.py) use Python 3 and existing SDK Platform Tools on Windows. Use only a disposable, account-free emulator with synthetic data, airplane mode on, Wi-Fi off and microphone permission withheld. Install the selected signed test copy separately. The runner checks the console path, emulator property, connectivity settings and package before force-stopping and reopening Dayplan. Set `$serial` to the test emulator serial and `$profile` to its expected absolute data directory.
+
+```powershell
+python .\tools\emulator-check.py --serial $serial --profile "$profile" packing
+```
+
+Run one suite at a time. The normal fixture is English, API 35, 1080×2400 portrait at 420 dpi. Use a daytime local clock for the three-stop plan. The `handoff` suite expects Google Calendar and Maps handlers and no Samsung Calendar. It stops at approval. The preview-only `voice` suite needs a fresh Android permission prompt and selects Deny. No script grants a permission or saves a UI tree. See [coverage and remaining checks](docs/progress.md).
+
 ## Optional voice preview
 
-The ordinary build excludes the speech activity and requests no permissions. Run `.\build.ps1 -VoicePreview` with the same installed tools to package a separate unsigned `build/voice-preview-unsigned.apk`. This variant adds only `RECORD_AUDIO`, visibility for Android's speech service and a private voice activity. Both builds use the same package ID. Neither has been deployed.
+The ordinary build excludes the speech activity and requests no permissions. Run `.\build.ps1 -VoicePreview` with the same installed tools to package a separate unsigned `build/voice-preview-unsigned.apk`. This variant adds only `RECORD_AUDIO`, visibility for Android's speech service and a private voice activity. Both builds use the same package ID. Both have been tested on one offline API 35 emulator.
 
 On an empty plan **Suggest stops by voice** opens a consent screen. The preview requires Android microphone permission, two fresh grants, an available on-device service and already-installed US English. A single turn is limited to 12 seconds including setup. Say preset names such as “coffee then study then walk”. Only a single exact proposal with distinct names is accepted. It populates the editable itinerary. No phrase can approve or launch an app.
 
@@ -76,6 +84,6 @@ Choose **Open local packing list**. The following rules apply to this panel only
 - The adapter rejects a locked or noninteractive device, an unfocused or multi-window activity, a secure window, sensitive or unexpected rows and a missing or clipped Stop button. Obscured touch events cancel. These are local checks on this activity. They cannot classify arbitrary screens or guarantee detection of every overlay.
 - Manual override works for events delivered to the activity. Stop cancels future work. It cannot undo a synchronous click already in progress. Verification checks local widget state only.
 - No text entry, credential handling, screenshot fallback, arbitrary gestures, accessibility service, cross-app overlay, background worker, persistent action history, cloud model call or network permission. There is no general-purpose command parser. The only destructive local example is clearing a checkmark. Sending, purchasing, deleting files and security changes have no execution path.
-- The JVM suite covers the state machine. Android input routing, layout, focus, lock behavior and real widget execution still need device validation. See the [manual checks and phased roadmap](docs/scope.md).
+- JVM tests cover the state machine. One API 35 emulator exercised widget clicks, Stop, Back, focus loss and expiry. Lock, obscured touches and broader OS and layout coverage remain open. See the [manual checks and phased roadmap](docs/scope.md).
 
 Build outputs and local configuration are ignored by Git. Keep signing files, tokens and local paths outside version control.
