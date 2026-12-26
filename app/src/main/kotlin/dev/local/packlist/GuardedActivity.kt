@@ -138,7 +138,7 @@ abstract class GuardedActivity : Activity() {
         }
     }
 
-    private fun safeHierarchy(view: View): Boolean {
+    protected fun safeHierarchy(view: View): Boolean {
         // isShown and getGlobalVisibleRect ignore alpha. Require an opaque
         // view hierarchy for Stop, approval controls and reviewed data.
         var current: View? = view

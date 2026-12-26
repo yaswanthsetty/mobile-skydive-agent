@@ -28,6 +28,8 @@ With at least two stops, select **Fit to a time limit**, check **Keep** beside a
 
 For Coffee, Study and Walk at 09:00 with 15-minute gaps, a 90-minute budget suggests Coffee and Walk ending at 10:15. **Keep Study** changes that suggestion to Study alone from 09:00 to 10:00. A 30-minute limit cannot fit Study and leaves the original plan intact.
 
+Choose required stops before checking the two grants. Changing a required stop clears both grants. The selected time limit and review heading must agree. Scroll until the whole control is visible before tapping.
+
 Review the new times, required stops and omissions. **Use shorter plan** applies the local change. Stop keeps the original. A clipped or expired review fails closed. After approval Dayplan waits for layout before checking the visible schedule. An unverified update may already have changed the plan. Review it manually before continuing. App handoffs still require fresh consent and approval.
 
 ## Build and test offline
@@ -100,6 +102,8 @@ Run this suite alone. It starts a fresh owned activity per case, binds only the 
 The separate `sleep-review` and `lock` suites require `--account-free`, the disposable offline profile and explicit authorization to interrupt that emulator. The former requires no device credential. The latter requires an already configured disposable credential and an initially unlocked device. Neither suite sets a credential, wakes the device or unlocks it. Run the credential case last, then discard the profile while locked.
 
 The test starts with an enabled Maps approval and intercepts outgoing activities. The host waits for a [live instrumentation status](https://developer.android.com/reference/android/app/Instrumentation#sendStatus(int,android.os.Bundle)), verifies the same offline profile, user and foreground planner window, then sends one sleep key. The test checks the original approval is gone with its handler removed and no dispatch before the ordinary review timeout. For `lock`, [KeyguardManager](https://developer.android.com/reference/android/app/KeyguardManager) must also report a secure device, device lock and keyguard lock while noninteractive. The test uses no screen dump or screenshot.
+
+Run `budget` on the standard display with the same instrumentation APK. The positive control keeps Study within 60 minutes and verifies the edit. Seven refusal cases cover changed requirements after consent, programmatic selection, a changed or hidden option, a sensitive unselected option, an altered time button and an altered review heading. No case may launch an app.
 
 Use `split` with the same test runner to open only the two Dayplan activities in adjacent tasks. Start with a daytime clock. The initial full-screen budget approval must lose its click listener when split starts. A focused packing activity must report multi-window mode, refuse the run and clear its grants without any mutations. A device that ignores [Android’s adjacent launch request](https://developer.android.com/develop/ui/views/layout/support-multi-window-mode) cannot pass this fixture.
 

@@ -203,17 +203,36 @@ class PlannerActivity : GuardedActivity() {
         val required = plan.slots.associate { it.task to option("Keep " + it.task.title) }
         required.values.chunked(2).forEach { row(*it.toTypedArray()) }
         val grants = RunGrants("I consent to one local suggestion", "Allow only Dayplan ($AGENT_PACKAGE)")
+        val selected = mutableSetOf<Errand>()
+        fun safeChoices() = runCatching {
+            choosingBudget && safePanel() && required.values.all {
+                safeHierarchy(it) && it.isEnabled && it.isClickable && it.hasOnClickListeners() &&
+                    it.isShown && it.isAttachedToWindow && it.rootView === window.decorView
+            } && required.all { (task, box) -> box.text == "Keep " + task.title }
+        }.getOrDefault(false)
+        required.forEach { (task, box) ->
+            // Changing the request invalidates consent, including on a programmatic edit.
+            box.setOnCheckedChangeListener { _, _ -> grants.clear() }
+            box.setOnClickListener {
+                if (!safeChoices() || !fullyVisible(box)) return@setOnClickListener cancel()
+                if (box.isChecked) selected.add(task) else selected.remove(task)
+            }
+        }
         page.addView(grants.consent)
         page.addView(grants.allow)
         listOf(30, 60, 90, 120, 180, 240).chunked(2).forEach { pair ->
             row(*pair.map { minutes ->
-                action("$minutes min", green) {
+                val limit = "$minutes min"
+                lateinit var choice: android.widget.Button
+                choice = action(limit, green) {
                     if (!grants.consume()) {
                         status.text = "Both grants are required."
-                    } else if (choosingBudget && currentPlan() == plan && safePanel()) {
-                        propose(TimeBudget(plan, minutes, required.filterValues { it.isChecked }.keys))
+                    } else if (safeChoices() && fullyVisible(choice) && choice.text == limit &&
+                        currentPlan() == plan && required.all { (task, box) -> box.isChecked == (task in selected) }) {
+                        propose(TimeBudget(plan, minutes, selected))
                     } else cancel()
                 }
+                choice
             }.toTypedArray())
         }
         page.addView(action("Keep original plan", ink) { home() })
@@ -227,7 +246,8 @@ class PlannerActivity : GuardedActivity() {
             ?: return home(if (budget.requiredTitles.isEmpty()) "No stops fit. Plan unchanged."
                 else "Required stops do not fit. Plan unchanged.")
         if (result == budget.original) return home("All stops already fit. No changes.")
-        reset("Review · ${budget.minutes} min limit")
+        val limitLabel = "Review · ${budget.minutes} min limit"
+        reset(limitLabel)
         fitting = budget
         backStop.watch(true)
         val deadline = SystemClock.elapsedRealtime() + TIME_LIMIT_MS
@@ -240,6 +260,7 @@ class PlannerActivity : GuardedActivity() {
         note("Only this local plan changes. Stop keeps the original.")
         val actionLabel = "Use shorter plan"
         fun valid() = fitting === budget && safePanel() && SystemClock.elapsedRealtime() < deadline &&
+            fullyVisible(status) && status.text == limitLabel &&
             visibleApproval(actionLabel) && fullyVisible(details) && details.text.toString() == preview
         fun watchBudget() {
             handler.postDelayed({

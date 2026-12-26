@@ -45,6 +45,15 @@ public final class SafetyChecks extends Instrumentation {
         int passed = 0;
         try {
             check(APP.equals(getTargetContext().getPackageName()), "target");
+            if ("budget".equals(suite)) {
+                for (BudgetCase scenario : BudgetCase.values()) {
+                    runBudget(scenario);
+                    passed++;
+                }
+                result.putString("summary", "PASS " + passed + " budget control checks");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if ("lock".equals(suite) || "sleep-review".equals(suite)) {
                 runLock("lock".equals(suite));
                 result.putString("summary", "PASS " + suite + " revoked armed review without dispatch");
@@ -80,7 +89,8 @@ public final class SafetyChecks extends Instrumentation {
             result.putString("summary", "PASS " + passed + " synthetic safety checks");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
-            Enum<?>[] cases = "contracts".equals(suite) ? Return.values() : Case.values();
+            Enum<?>[] cases = "contracts".equals(suite) ? Return.values() :
+                    "budget".equals(suite) ? BudgetCase.values() : Case.values();
             String name = ("lock".equals(suite) || "sleep-review".equals(suite)) ? "LOCK" :
                     "split".equals(suite) ? "SPLIT" : "voice-results".equals(suite) ? "VOICE" :
                     passed < cases.length ? cases[passed].name() : "finish";
@@ -417,6 +427,74 @@ public final class SafetyChecks extends Instrumentation {
             ui(() -> check(revoked[0] && approval[0].getVisibility() == View.GONE &&
                     !approval[0].hasOnClickListeners() && capture.calls == 0 &&
                     SystemClock.elapsedRealtime() - start < 45000, "review survived interruption"));
+        } finally {
+            removeMonitor(capture);
+            ui(activity::finish);
+        }
+    }
+
+    private enum BudgetCase {
+        KEEP_STUDY, CHANGED_AFTER_GRANTS, CHECKED_ONLY, WRONG_STOP, HIDDEN_STOP,
+        SENSITIVE_OPTION, WRONG_LIMIT, CHANGED_REVIEW
+    }
+
+    private void runBudget(BudgetCase scenario) {
+        Activity activity = startActivitySync(new Intent().setClassName(APP, APP + ".PlannerActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        Capture capture = new Capture(Return.CANCELLED);
+        addMonitor(capture);
+        try {
+            awaitFocus(activity);
+            View root = activity.getWindow().getDecorView();
+            ui(() -> {
+                press(root, "Coffee · 30m");
+                press(root, "Study · 60m");
+                press(root, "Fit to a time limit");
+            });
+            waitForIdleSync();
+            ui(() -> {
+                CheckBox keep = (CheckBox) find(root, "Keep Study");
+                CheckBox consent = (CheckBox) find(root, "I consent to one local suggestion");
+                CheckBox allow = (CheckBox) find(root, "Allow only Dayplan (" + APP + ")");
+                Button limit = (Button) find(root, "60 min");
+                if (scenario == BudgetCase.CHECKED_ONLY) keep.setChecked(true);
+                else if (scenario != BudgetCase.CHANGED_AFTER_GRANTS) keep.performClick();
+                consent.performClick();
+                allow.performClick();
+                check(consent.isChecked() && allow.isChecked(), "initial grants");
+                if (scenario == BudgetCase.CHANGED_AFTER_GRANTS) {
+                    keep.performClick();
+                    check(!consent.isChecked() && !allow.isChecked(), "edit kept grants");
+                }
+                if (scenario == BudgetCase.WRONG_STOP) keep.setText("Keep Coffee");
+                if (scenario == BudgetCase.HIDDEN_STOP) keep.setAlpha(0f);
+                if (scenario == BudgetCase.SENSITIVE_OPTION)
+                    find(root, "Keep Coffee").setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
+                if (scenario == BudgetCase.WRONG_LIMIT) limit.setText("120 min");
+                check(limit.performClick(), "time limit");
+                if (scenario == BudgetCase.CHANGED_AFTER_GRANTS) {
+                    check(find(root, "Both grants are required.") != null, "missing refusal");
+                    press(root, "Stop");
+                }
+            });
+            SystemClock.sleep(1050);
+            ui(() -> {
+                if (scenario == BudgetCase.KEEP_STUDY || scenario == BudgetCase.CHANGED_REVIEW) {
+                    TextView limit = find(root, "Review · 60 min limit");
+                    Button approval = (Button) find(root, "Use shorter plan");
+                    check(limit != null && approval != null && approval.isShown() && approval.isEnabled(), "review");
+                    if (scenario == BudgetCase.CHANGED_REVIEW) limit.setText("Review · 120 min limit");
+                    check(approval.performClick(), "approval");
+                }
+            });
+            waitForIdleSync();
+            ui(() -> {
+                check(capture.calls == 0 && find(root, "Build an outing") != null, "unexpected handoff or review");
+                check(find(root, "Undo Study") != null, "required stop lost");
+                boolean applied = scenario == BudgetCase.KEEP_STUDY;
+                check((find(root, "Coffee · 30m") != null) == applied, "wrong edit");
+                check((find(root, "Verified local plan.") != null) == applied, "wrong verification");
+            });
         } finally {
             removeMonitor(capture);
             ui(activity::finish);

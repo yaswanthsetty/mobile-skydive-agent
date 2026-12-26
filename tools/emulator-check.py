@@ -20,7 +20,7 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "clipped-plan", "back-gesture", "outline", "safety", "contracts",
                                       "voice-results", "large-text", "split", "stale-window",
                                       "fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan",
-                                      "fixture-dialog", "grant-timeout", "sleep-review", "lock"])
+                                      "fixture-dialog", "grant-timeout", "sleep-review", "lock", "budget"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -134,6 +134,7 @@ def instrumentation():
     summary = {"lock": "PASS lock revoked armed review without dispatch",
                "sleep-review": "PASS sleep-review revoked armed review without dispatch",
                "safety": "PASS 26 synthetic safety checks",
+               "budget": "PASS 8 budget control checks",
                "split": "PASS split revoked review and refused new work",
                "contracts": "PASS 12 intercepted handoff contracts",
                "voice-results": "PASS 4 intercepted voice results"}[args.suite]
@@ -1035,7 +1036,7 @@ def voice():
 
 
 if __name__ == "__main__":
-    if lock_review or args.suite in ("safety", "contracts", "voice-results", "split"):
+    if lock_review or args.suite in ("safety", "contracts", "voice-results", "split", "budget"):
         instrumentation()
         raise SystemExit(0)
     launch()
