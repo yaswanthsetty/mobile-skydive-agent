@@ -25,6 +25,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `a326ca9` | Both builds passed 16 session and 23 planner cases, voice assertions, Back and AppFunctions host checks and the 17 manifest mutations. Required stops constrain both candidate generation and independent validation. | Host tests do not establish visibility after Android layout. |
 | `cacc38c` | A fake panel reproduced Stop being lost during the initial checklist read. After the fix both builds passed 19 session cases, 23 planner cases, voice assertions, SDK interface checks and 17 manifest mutations across both builds. | The interruption inside a synchronous callback was simulated. |
 | `ff21d3e` | The Android 16 Back regression passed after the callback change. Rebuilt and signed both variants. Repeated all host tests including started, canceled, committed and stale callback transitions. | API 34 gesture behavior remains open. |
+| `5019dc3` | Added Android 16 gesture reversal, service permission, required-stop and clipped local result checks. | One Google APIs x86_64 fixture. |
 
 ## Emulator evidence
 
@@ -32,11 +33,25 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 The official Google APIs x86_64 revision 7 image matched the size and checksum in Google's SDK index. The installed emulator 36.1.9 used a temporary account-free profile, 1080×2400 at 420 dpi, with network restrictions for both virtual interfaces, airplane mode enabled, guest Wi-Fi and mobile data off, and no host microphone. Only the two Dayplan APKs are authorized for installation.
 
+**16 suites passed across both variants. One remains blocked.** Tests were distributed across the two builds with targeted reruns after fixes. This is coverage on one image.
+
+| Variant | Passing suites |
+| --- | --- |
+| Both | `privacy`, `back-gesture` |
+| Default | `packing`, `plan`, `required`, `clipped-plan` |
+| Voice preview | `voice`, `guide`, `interrupt`, `outline`, `sleep`, `timeout`, `handoff`, `clipped`, `review-timeout`, `maps-return` |
+
+**Blocked · `calendar-return` on the preview.** Google Calendar took focus after approval, then Google Play services appeared. The runner withheld input on the unexpected window. No account interaction or event save was attempted. A matching recipient launch does not establish a return, field mapping or save. Completing this case needs a Calendar handler that can stay in the foreground without account setup. No additional package is authorized.
+
+The Maps test observed the expected foreground package and returned via Back. Dayplan labeled the search unverified and required new grants. The separate pre-launch tests confirmed Stop with each installed destination, refusal of unavailable Samsung Calendar and expiration of an armed Maps review.
+
 Default APK checks reproduced a Back press exiting the packing screen during active work. After retaining the callback through release, rapid Back stopped the run on the packing screen. A later Back press during removal review did the same. An idle edge swipe returned to the planner. Reversing a swipe during handoff review showed cancellation before release and fresh grants afterward.
 
 The default planner refused a 30-minute budget requiring Study and preserved the original schedule. At 90 minutes it proposed Study alone, listed both omissions and verified the approved change on the standard screen. A 1080×1300 screen still fit the two-stop Coffee and Walk result. At 1080×1100 the same change stayed unverified, including after scrolling it into view.
 
 Both variants passed the AppFunctions and gesture checks. The voice APK cleared pre-dialog grants on Android microphone denial. Fresh in-app grants could not start listening or return a proposal. Android reported the permission denied. The preview also passed guide advancement, Home and resume, off-target override, Stop between clicks and landscape recreation.
+
+The `outline` test used checkbox positions from the UI tree and checked the middle half of each row’s top stroke inside the guest. It observed white before guidance, green only on Water, then green only on Torch after checking Water, then white on all rows after Stop. Map was already checked. No frames were saved or exported. This checks placement and removal on one layout.
 
 ### Android 15 · API 35
 
@@ -73,7 +88,8 @@ All 13 suites passed across the two variants during this iteration. After the co
 - [x] Exercise local execution, Stop, override, expiry and handoff cancellation on the existing API 35 image with synthetic data.
 - [x] Refuse approval if the full recipient and payload do not fit. Recheck before enabling approval, during review and on the final tap. Test both a clipped Calendar preview and ordinary Calendar and Maps previews.
 - [x] Verify the two installed Google recipients take focus after explicit approval on API 35. Check unverified return and no reused authority. Field mapping in the receiver and actual outcomes remain open.
-- [ ] Verify Android interaction on authorized API 34 and 36 devices. Test interruption, obscured touches, lock, rotation, protected views, timeouts, missing handlers, actual field mapping and canceled results. Check outcomes independently with synthetic data.
+- [x] Exercise interruption, screen sleep, rotation, missing handlers and both 60-second expiry paths on API 36. The 1080×1300 Calendar test refused clipped approval.
+- [ ] Repeat runtime checks on API 34. Test obscured touches, credential lock, secure windows and sensitive views on authorized fixtures. Validate actual destination fields and outcomes independently with synthetic data.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
 - [ ] Review current distribution policies again before considering release.
 - [x] Validate local time-budget proposals independently. Reject unknown keys, refusals, incomplete proposals, stale schedules, reordering, duplicates, unselected stops and over-budget results. Read back the local schedule after approval.
@@ -96,7 +112,7 @@ All 13 suites passed across the two variants during this iteration. After the co
 - [x] Cancel active work on predictive Back callbacks and interrupted touch streams. Host tests cover dispatcher registration, commit, cancellation, stale callbacks and release.
 - [x] Verify cancellation before releasing a Back gesture on Android 16, including reversal and idle navigation.
 - [ ] Repeat gesture-start, reversal and idle navigation checks on Android 14.
-- [ ] Verify actual overlay placement, removal, touch routing and Stop visibility on a device.
+- [x] Verify outline placement and removal, touch routing and Stop availability on the API 36 emulator. Other layouts and physical displays remain untested.
 - [x] Audit packaged permissions, components and visibility on every full build. Mutate the in-memory manifest dump to check rejection of extra permissions, substituted packages, changed export status, backups and providers. The voice build also rejects permission substitution.
 
 ## Phase 4 · Optional integrations

@@ -16,12 +16,14 @@ parser.add_argument("--profile", required=True, type=Path, help="Expected isolat
 parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "handoff", "voice",
                                       "privacy", "clipped", "maps-return", "calendar-return",
                                       "review-timeout", "interrupt", "sleep", "required",
-                                      "clipped-plan", "back-gesture"])
+                                      "clipped-plan", "back-gesture", "outline"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
 if args.suite.endswith("-return") and not args.account_free:
     parser.error("Return tests open the named app. Confirm an isolated fixture with --account-free")
+if args.suite == "outline" and not args.account_free:
+    parser.error("Outline rendering checks require an isolated --account-free fixture")
 if not re.fullmatch(r"emulator-[0-9]+", args.serial):
     parser.error("Only local Android emulators are supported")
 adb = Path(os.environ["ANDROID_HOME"]) / "platform-tools" / "adb.exe"
@@ -58,8 +60,9 @@ def check_target():
 
 def launch():
     check_target()
-    shell("am force-stop " + PKG)
-    shell(LAUNCH)
+    # Each independent suite needs a fresh Dayplan root. Launcher semantics
+    # can instead restore a receiver left on top of a previous test's task.
+    shell("am start -W -S -f 0x14000000 -n dev.local.packlist/.PlannerActivity")
     read()
     find("Build an outing")
 
@@ -179,6 +182,48 @@ def guide():
     find("Stopped")
     require(not matches("Uncheck "), "Review unexpectedly resumed")
     print("PASS background return has no pending action")
+
+
+def outline():
+    # Only this opt-in test checks rendering. ViewOverlay isn't in the UI tree.
+    # Compare the middle half of the top stroke on the guest. Only a pass/fail
+    # result crosses ADB. No image, pixel values or file leaves the pipeline.
+    require(shell("wm size") == "Physical size: 1080x2400" and
+            shell("wm density") == "Physical density: 420", "Unexpected display fixture")
+    press("Open local packing")
+
+    def check_rows(active):
+        find("Packing list")
+        find("Stop")
+        for label in ("Water", "Map", "Torch"):
+            left, top, right, bottom = map(int, re.findall(r"\d+", find(label)["bounds"]))
+            require(0 <= left < right <= 1080 and 0 <= top < bottom <= 2400 and
+                    right - left > 600 and bottom - top > 100, "Unexpected synthetic panel")
+            width = (right - left) // 2
+            start = left + (right - left) // 4
+            # Android 16 screencap raw header followed by RGBA8888 scanlines.
+            offset = 16 + 4 * (1080 * (top + 3) + start)
+            rgb = "0 100 83" if active == label else "255 255 255"
+            command = (
+                "dumpsys window | grep mCurrentFocus | grep -Eq ' dev[.]local[.]packlist/[^ ]*MainActivity' "
+                "|| exit 1; "
+                f"screencap | od -An -v -w4 -t u1 -j {offset} -N {width * 4} | "
+                "awk 'NF == 4 && ($1 \" \" $2 \" \" $3) == \"" + rgb + "\" && $4 == 255 {matched++} "
+                "END {if (matched == " + str(width) + ") print \"pass\"}'"
+            )
+            require(shell(command) == "pass", f"Unexpected stroke for {label} while guiding {active}")
+
+    check_rows(None)
+    press("Map", "I consent", "Allow only", "Guide me")
+    find("Guide · Check Water")
+    check_rows("Water")
+    press("Water")
+    find("Guide · Check Torch")
+    check_rows("Torch")
+    press("Stop")
+    idle("110")
+    check_rows(None)
+    print("PASS guide outline starts on Water, moves to Torch and disappears on Stop")
 
 
 def timeout():
@@ -369,6 +414,14 @@ def handoff():
             print("PASS unavailable handler refused", label)
 
 
+def back_if_focused(package):
+    # A handler can forward to another app between two host-side observations.
+    # Run the ownership check in the guest immediately before each Back input.
+    result = shell("if dumpsys window | grep mCurrentFocus | grep -Fq ' " + package +
+                   "/'; then input keyevent BACK && echo sent; else echo changed; fi")
+    require(result == "sent", "Recipient lost focus. Back withheld and return unverified")
+
+
 def roundtrip(label, package, approval, expected):
     # Explicit opt-in suite for the account-free, network-isolated test fixture only.
     press("Coffee ·")
@@ -387,16 +440,29 @@ def roundtrip(label, package, approval, expected):
     require(not shell("ip route"), "Unexpected network route")
     shell(tap(approval))
     # Check window ownership only. Never dump the recipient UI or tap inside it.
-    time.sleep(3)
-    focus = shell("dumpsys window | grep mCurrentFocus")
-    require(package + "/" in focus, "Expected recipient did not take focus")
+    # An account-free Calendar may transfer focus again during startup. Test
+    # immediate cancellation on first focus, never navigate a redirected screen.
+    def owner():
+        focus = shell("dumpsys window | grep mCurrentFocus")
+        if "mCurrentFocus=null" in focus:
+            return None
+        match = re.search(r"\s([A-Za-z0-9_.]+)/", focus)
+        require(match is not None, "Unknown foreground window")
+        return match.group(1)
+
+    deadline = time.monotonic() + 10
+    while True:
+        current = owner()
+        if current == package:
+            break
+        require(current in (None, PKG), "Unexpected recipient. Do not interact")
+        require(time.monotonic() < deadline, "Expected recipient did not take focus")
+        time.sleep(.15)
     print("PASS target focused", package)
     for _ in range(3):
-        focus = shell("dumpsys window | grep mCurrentFocus")
-        if PKG + "/" in focus:
+        if owner() == PKG:
             break
-        require(package + "/" in focus, "Unexpected window after handoff")
-        shell("input keyevent BACK")
+        back_if_focused(package)
         time.sleep(1.5)
     read()
     find(expected)
@@ -528,4 +594,5 @@ if __name__ == "__main__":
      "handoff": handoff, "voice": voice, "privacy": privacy, "clipped": clipped,
      "maps-return": maps_return, "calendar-return": calendar_return,
      "review-timeout": review_timeout, "interrupt": interrupt, "sleep": sleep_interrupt,
-     "required": required_stops, "clipped-plan": clipped_plan, "back-gesture": back_gesture}[args.suite]()
+     "required": required_stops, "clipped-plan": clipped_plan, "back-gesture": back_gesture,
+     "outline": outline}[args.suite]()
