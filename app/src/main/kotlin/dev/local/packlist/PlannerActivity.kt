@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.TextView
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -21,6 +22,9 @@ class PlannerActivity : GuardedActivity() {
     private var start = Planner.suggestStart(Instant.now(), ZoneId.systemDefault())
     private var buffer = 15
     private var reviewing: Request? = null
+    private var choosingBudget = false
+    private var fitting: TimeBudget? = null
+    private var renderedPlan: TextView? = null
     private var outstanding: Destination? = null
     private val gateway = IntentGateway({ packageManager }, { environmentFor(page) }, ::open)
     private val handoff = Handoff(gateway, SystemClock::elapsedRealtime, Instant::now, ZoneId::systemDefault)
@@ -31,16 +35,19 @@ class PlannerActivity : GuardedActivity() {
         home()
     }
 
-    override fun running() = handoff.pending != null
+    override fun running() = handoff.pending != null || fitting != null
 
     override fun cancel() {
         // A launch consumes all authority. A subsequent result can only update a notice.
-        if (reviewing != null || running()) home("Stopped. No handoff pending.")
+        if (reviewing != null || choosingBudget || running()) home("Stopped. No action pending.")
     }
 
     private fun reset(message: String) {
         handoff.stop()
         reviewing = null
+        choosingBudget = false
+        fitting = null
+        renderedPlan = null
         handler.removeCallbacksAndMessages(null)
         approve.setOnClickListener(null)
         approve.visibility = View.GONE
@@ -76,9 +83,10 @@ class PlannerActivity : GuardedActivity() {
                 note("Choose an earlier time or another day. Keep the plan on one date without a clock change.")
             } else {
                 head(plan.day)
-                note(plan.description)
+                renderedPlan = label(plan.description, 15).also { page.addView(it) }
                 note("Times in " + plan.zone.id + ". No calendar or traffic data was read.")
                 page.addView(action("Review app options", green) { options(plan) })
+                if (tasks.size > 1) page.addView(action("Fit to a time limit", green) { pickBudget(plan) })
             }
             page.addView(action("Undo " + tasks.last().title, ink) {
                 tasks.removeAt(tasks.lastIndex)
@@ -130,6 +138,80 @@ class PlannerActivity : GuardedActivity() {
         Planner.plan(tasks, start, buffer, ZoneId.systemDefault())
     } catch (_: IllegalArgumentException) {
         null
+    }
+
+    private fun pickBudget(plan: Itinerary) {
+        reset("Local suggestion · No app handoff")
+        choosingBudget = true
+        head("How much time do you have?")
+        note(plan.description)
+        note("Keep the most stops that fit, counting the gaps. Earlier choices win ties. " +
+            "You decide whether to use the shorter plan.")
+        val consent = option("I consent to one local suggestion")
+        val allow = option("Allow only Dayplan ($AGENT_PACKAGE)")
+        page.addView(consent)
+        page.addView(allow)
+        listOf(30, 60, 90, 120, 180, 240).chunked(2).forEach { pair ->
+            row(*pair.map { minutes ->
+                action("$minutes min", green) {
+                    if (!consent.isChecked || !allow.isChecked) {
+                        status.text = "Both grants are required."
+                    } else if (choosingBudget && currentPlan() == plan && safePanel()) {
+                        propose(TimeBudget(plan, minutes))
+                    } else cancel()
+                }
+            }.toTypedArray())
+        }
+        page.addView(action("Keep original plan", ink) { home() })
+    }
+
+    private fun safePanel() = runCatching { environmentFor(page).allowsAgent() }.getOrDefault(false)
+
+    private fun propose(budget: TimeBudget) {
+        val candidate = budget.suggest()
+        val result = budget.validate(candidate, currentPlan())
+            ?: return home("No stops fit. Your original plan is unchanged.")
+        if (result == budget.original) return home("All stops already fit. No changes.")
+        reset("Review · ${budget.minutes} min limit")
+        fitting = budget
+        val deadline = SystemClock.elapsedRealtime() + TIME_LIMIT_MS
+        val kept = result.slots.map { it.task }
+        val removed = tasks.filterNot { it in kept }.joinToString { it.title }
+        val preview = result.day + "\n" + result.description + "\n\nLeave out  " + removed
+        val details = label(preview, 16)
+        page.addView(details)
+        note("Only this local plan changes. Stop keeps the original.")
+        fun valid() = fitting === budget && safePanel() && SystemClock.elapsedRealtime() < deadline &&
+            fullyVisible(details) && details.text.toString() == preview
+        fun watchBudget() {
+            handler.postDelayed({
+                if (fitting === budget) {
+                    if (valid()) watchBudget() else home("Review unavailable or expired. Plan unchanged.")
+                }
+            }, 500)
+        }
+        watchBudget()
+        approve.text = "Use shorter plan"
+        approve.isEnabled = false
+        approve.visibility = View.VISIBLE
+        handler.postDelayed({
+            if (fitting === budget) {
+                approve.isEnabled = true
+                approve.setOnClickListener {
+                    if (!valid() || budget.validate(candidate, currentPlan()) != result) {
+                        cancel()
+                        return@setOnClickListener
+                    }
+                    fitting = null
+                    tasks.clear()
+                    tasks.addAll(kept)
+                    home("Checking updated plan…")
+                    status.text = if (safePanel() && currentPlan() == result &&
+                        renderedPlan?.text?.toString() == result.description) "Verified local plan."
+                    else "Update unverified. Check your plan."
+                }
+            }
+        }, 700)
     }
 
     private fun options(plan: Itinerary) {

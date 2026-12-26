@@ -57,3 +57,10 @@ Use only the synthetic list on a separately authorized test device or emulator. 
 | Leave a review pending beyond one minute | The old approval cannot execute. |
 | In a test build mark the owned window secure or one row accessibility-sensitive | No agent click occurs. Do not capture or inspect other apps. |
 | Try large fonts, landscape and split screen | Stop remains visible for active work. If the safety conditions fail the session must halt. Split screen is unsupported. |
+| Guide an empty list and then one with Map already checked | Only the next unchecked row is outlined. No automatic click. Check a row manually to advance. Stop removes the outline. |
+| Plan Coffee, Study, Walk at 09:00 with a 15-minute gap. Fit to 90 minutes. | Preview Coffee and Walk with Study omitted. Stop retains all three. Accepting updates only Dayplan and verifies the new 10:15 end. |
+| Open the local preview with a missing, disabled or unsupported handler | No chooser, fallback, install prompt or automatic retry. Approval is cleared. |
+| Review a test search or event, then change focus, lock, wait a minute or tap outside approval | No launch. Returning requires both grants again. |
+| On a separately authorized isolated test profile, compare Maps and Calendar fields with the preview | Only the selected package receives the exact disclosed fields. Do not sign in or sync. A canceled event stays unverified. Inspect any saved synthetic event manually. |
+| In the optional voice variant deny permission, remove focus, or use a device without an installed offline language | No listening after refusal or interruption, no automatic download, no remote fallback and no plan change. |
+| With separate audio authorization and verified offline support, try a preset phrase, an ambiguous phrase, Stop and expiry | Only one exact phrase can suggest stops. Confirm microphone teardown via Android's privacy indicator. No action may be approved by speech. |

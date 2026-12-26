@@ -11,6 +11,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `bb262dd` | 26 JVM cases. Android UI and adapters compiled. Inspected launcher, both activities, DEX and three package declarations. | No Maps search or Calendar save tested. |
 | `d40950e` | 29 JVM cases. Added guide read-back, timeout, protection, stale events and no-click checks. Built and inspected APK. | Actual rendering untested. |
 | `a306778` | 29 JVM cases plus voice command and lifecycle assertions. Built default and separate microphone preview. | No speech, audio or service was accessed. |
+| `89c08bd` | Both APKs built with installed Build Tools 36.0.0 and Platform 35. 5 default and 6 voice negative manifest checks. Added explicit intent read-back. | Android intent code compiled, not executed. Build Tools 36 do not provide Platform 36. |
 
 ## Phase 1 · Local planning and scoped actions
 
@@ -20,7 +21,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 - [x] Do not infer a saved event or successful search from launch. Recognize only a matching calendar result shape as an app report. Never retry or perform a follow-up based on it.
 - [ ] Verify Android interaction on authorized API 34 and 36 devices. Test interruption, obscured touches, lock, rotation, protected views, timeouts, missing handlers, actual field mapping and canceled results. Check outcomes independently with synthetic data.
 - [ ] Verify the build using API 36 compile stubs. Match the distribution target and review policy again before considering release.
-- [ ] Optional model proposal path must reject unexpected fields, refusals and stale state. No model is authorized to execute a request or extend the allowlist. Live evaluation needs provider and data authorization.
+- [x] Validate local time-budget proposals independently. Reject unknown keys, refusals, incomplete proposals, stale schedules, reordering, duplicates, unselected stops and over-budget results. Read back the local schedule after approval.
+- [ ] Evaluate any future model adapter with the same tests plus provider-specific malformed and error responses. There is no model client. No model is authorized to execute a request or extend the allowlist. Live evaluation needs provider and data authorization.
 
 ## Phase 2 · Observation and voice
 

@@ -16,6 +16,12 @@ Only the three named packages are eligible. The adapter checks for an exported m
 
 Plans and grants are transient. Recreation can lose the plan. The package identifier and APK filename retain their original names for continuity.
 
+### Fit a plan to the time available
+
+With at least two stops, select **Fit to a time limit**, grant Dayplan one local suggestion and choose a budget. The planner checks every nonempty subset in visit order. It maximizes the stop count, preferring earlier choices on ties, and counts the gaps. It never adds a stop.
+
+For Coffee, Study and Walk at 09:00 with 15-minute gaps, a 90-minute budget suggests Coffee and Walk ending at 10:15. The preview lists Study as omitted. **Use shorter plan** applies the local change and checks the rendered schedule. Stop keeps the original. A clipped or expired review fails closed. App handoffs still require their own consent and approval.
+
 ## Build and test offline
 
 Use PowerShell 7 on Windows. Point the variables below to **existing** tool directories. No package manager, Gradle sync, SDK manager, API key, account, device or network connection is required.
@@ -33,7 +39,7 @@ From the project root, run the commands below. The script accepts `-Jdk`, `-Kotl
 .\build.ps1
 ```
 
-The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with a fake panel and clock. The full build repeats them, compiles the Android code, packages `build/packlist-unsigned.apk` and checks alignment, target SDK, launcher and absence of requested permissions. It uses the installed tools directly. There is no Gradle wrapper or dependency resolution step.
+The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with a fake panel, gateway and clock. The full build repeats them, compiles the Android code, packages `build/packlist-unsigned.apk` and checks DEX identity, alignment, target SDK, launcher, allowed components, package queries and permissions. The [manifest checks](tools/check-manifest.ps1) also run against deliberately altered copies in memory. No Gradle wrapper or dependency resolution step is involved.
 
 **Android 14+ (API 34)** is required for the sensitivity checks. The [manifest](app/src/main/AndroidManifest.xml) declares target 36. The local build compiles against API 35 stubs. A target declaration alone does not establish Android 16 compatibility or Play readiness. The APK is unsigned. Signing, installation and device testing are separate work.
 

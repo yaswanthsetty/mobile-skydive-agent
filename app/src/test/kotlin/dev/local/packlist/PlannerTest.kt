@@ -149,5 +149,42 @@ fun main() {
             check(Receipt.classify(Destination.SAMSUNG, true, bad) == Receipt.UNVERIFIED)
         }
     }
+    test("fit maximizes stop count, accounts for gaps and preserves priorities") {
+        fun fit(minutes: Int): List<Errand>? {
+            val budget = TimeBudget(plan, minutes)
+            return budget.validate(budget.suggest(), plan)?.slots?.map { it.task }
+        }
+        check(fit(29) == null)
+        check(fit(74) == listOf(Errand.COFFEE))
+        check(fit(75) == listOf(Errand.COFFEE, Errand.WALK))
+        check(fit(105) == listOf(Errand.COFFEE, Errand.STUDY))
+        check(fit(150) == stops)
+    }
+    test("proposals reject refusal, extra keys, new stops, reordering and stale schedules") {
+        val budget = TimeBudget(plan, 90)
+        val valid = budget.suggest()!!
+        check(budget.validate(valid, Planner.plan(stops, morning, 10, zone)) == null)
+        for (bad in listOf(null, valid.copy(complete = false), valid.copy(refused = true),
+            valid.copy(fields = valid.fields + ("action" to "launch")), valid.copy(fields = emptyMap()))) {
+            check(budget.validate(bad, plan) == null)
+        }
+        for (value in listOf("COFFEE", listOf(1), listOf("WALK","COFFEE"), listOf("COFFEE","COFFEE"),
+            listOf("FUEL"), listOf("COFFEE","STUDY"), emptyList<String>())) {
+            check(budget.validate(valid.copy(fields = mapOf("stops" to value)), plan) == null)
+        }
+    }
+    test("local phrase to shorter plan to single reviewed calendar draft") {
+        val spoken = LocalCommands.stops("coffee then study then walk")!!
+        val original = Planner.plan(spoken, morning, 15, zone)
+        val fit = TimeBudget(original, 90)
+        val reduced = fit.validate(fit.suggest(), original)!!
+        val updated = Request.Draft(Destination.GOOGLE, reduced)
+        check(updated.title == "Coffee → Walk" && updated.end == Instant.parse("2026-12-26T10:15:00Z"))
+        check(!flow.approve(prepare(), updated) && launches == 0)
+        val review = prepare(updated)
+        check(launches == 0 && flow.approve(review, updated))
+        check(Receipt.classify(updated.app, true, null) == Receipt.UNVERIFIED)
+        check(flow.pending == null && launches == 1)
+    }
     println("$count planner tests passed")
 }
