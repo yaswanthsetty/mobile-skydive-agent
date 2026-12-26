@@ -79,10 +79,10 @@ def instrumentation():
                             capture_output=True, timeout=120)
     lines = result.stdout.decode("utf8", errors="replace").splitlines()
     require(result.returncode == 0 and "INSTRUMENTATION_CODE: -1" in lines and
-            "INSTRUMENTATION_RESULT: summary=PASS 8 synthetic safety checks" in lines,
-            "Safety instrumentation did not pass all eight checks")
+            "INSTRUMENTATION_RESULT: summary=PASS 12 synthetic safety checks" in lines,
+            "Safety instrumentation did not pass all twelve checks")
     check_target()
-    print("PASS 8 synthetic safety checks")
+    print("PASS 12 synthetic safety checks")
 
 
 nodes = []

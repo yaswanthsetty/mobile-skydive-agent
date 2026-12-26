@@ -89,7 +89,7 @@ $adb = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 python .\tools\emulator-check.py --serial $serial --profile "$profile" safety
 ```
 
-Run this suite alone. It starts a fresh owned activity per case, binds only the known synthetic controls, counts checkbox state changes and checks that grants are cleared. The control must change all three items. Secure windows, sensitive rows, a hidden Stop and simulated obscured touches must produce zero changes. The suite uses real Android window and row flags, with synthetic MotionEvent flags for obscuration. It takes no screenshots, installs no overlays and reads no other app. A real overlay or credential-protected lock requires separate validation.
+Run this suite alone. It starts a fresh owned activity per case, binds only the known synthetic controls, counts checkbox state changes and checks that grants are cleared. The control must change all three items. Secure windows, sensitive rows, a hidden, transparent, clipped or sensitive Stop button, a transparent parent and simulated obscured touches must produce zero changes. The suite uses real Android window and row flags, with synthetic MotionEvent flags for obscuration. It takes no screenshots, installs no overlays and reads no other app. A real overlay or credential-protected lock requires separate validation.
 
 ## Optional voice preview
 
@@ -113,7 +113,7 @@ Choose **Open local packing list**. The following rules apply to this panel only
 
 ## Safety boundaries
 
-- The adapter rejects a locked or noninteractive device, an unfocused or multi-window activity, a secure window, sensitive or unexpected rows and a missing or clipped Stop button. Obscured touch events cancel. These are local checks on this activity. They cannot classify arbitrary screens or guarantee detection of every overlay.
+- The adapter rejects a locked or noninteractive device, an unfocused or multi-window activity, a secure window, sensitive or unexpected rows and a missing, clipped, transparent or sensitive Stop button. Obscured touch events cancel. Opacity and sensitivity checks include parent views. These are local checks on this activity. They cannot classify arbitrary screens or guarantee detection of every overlay.
 - Manual override works for events delivered to the activity. Stop cancels future work. It cannot undo a synchronous click already in progress. Verification checks local widget state only.
 - No text entry, credential handling, screenshot fallback, arbitrary gestures, accessibility service, cross-app overlay, background worker, persistent action history, cloud model call or network permission. There is no general-purpose command parser. The only destructive local example is clearing a checkmark. Sending, purchasing, deleting files and security changes have no execution path.
 - JVM tests cover the state machine. Across API 34, 35 and 36, emulator tests exercised widget clicks, Stop, Back, focus loss and expiry. Credential locks, obscured touches and broader OS and layout coverage remain open. See the [manual checks and phased roadmap](docs/scope.md).

@@ -69,8 +69,16 @@ abstract class GuardedActivity : Activity() {
     protected open fun allowedControl(): View? = approve
 
     protected fun fullyVisible(view: View): Boolean {
+        // isShown and getGlobalVisibleRect ignore alpha. Require an opaque
+        // view hierarchy for Stop, approval controls and reviewed data.
+        var current: View? = view
+        while (current != null) {
+            if (current.alpha != 1f || current.isAccessibilityDataSensitive) return false
+            current = current.parent as? View
+        }
         val bounds = Rect()
-        return view.isShown && view.isEnabled && view.getGlobalVisibleRect(bounds) &&
+        return view.isShown && view.isEnabled && view.width > 0 && view.height > 0 &&
+            view.getGlobalVisibleRect(bounds) &&
             bounds.width() == view.width && bounds.height() == view.height
     }
 

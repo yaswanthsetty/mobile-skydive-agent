@@ -38,7 +38,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `55abdb3` | A changed package ID initially passed the manifest guard. After hardening, both rebuilds passed 35 negative cases total. Signed and unsigned APK contents matched. | Checks the packaged surface only. |
 | `acb8d39` | Fixed interrupted handoff setup on API 34. Both full builds passed 19 session and 23 planner cases, voice assertions, Back and AppFunctions checks and 37 negative manifest checks total. Verified signatures and matching package contents. | Earlier API 35 and 36 results apply to the revisions tested there. |
 | `9b2ccf8`, `1025149` | Recorded all 17 API 34 black-box suites across both builds and corrected launcher identity on resume. | External outcomes remained unverified. |
-| `9b2ccf8` | Reproduced and fixed a test launch mismatch on Android 14. The same task resumed after Home with its pending approval canceled. | Synthetic data and one emulator profile. |
+| `7c01e74` | The separate test-only runner exercised eight cases on each API 36 build. Real secure and sensitive flags prevented mutations. | Touch obscuration flags were synthetic. |
 
 ## Emulator evidence
 
@@ -66,7 +66,9 @@ Both variants passed the AppFunctions and gesture checks. The voice APK cleared 
 
 The `outline` test used checkbox positions from the UI tree and checked the middle half of each row’s top stroke inside the guest. It observed white before guidance, green only on Water, then green only on Torch after checking Water, then white on all rows after Stop. Map was already checked. No frames were saved or exported. This checks placement and removal on one layout.
 
-After the API 34 change, a fresh API 36 profile passed `back-gesture`, `guide`, `packing` and `required` on the default variant and `voice`, `back-gesture` and `privacy` on the preview. Both variants passed all eight [instrumentation checks](../app/src/androidTest/java/dev/local/packlist/test/SafetyChecks.java). The control changed all three synthetic rows. A secure window or a sensitive non-target row blocked initial admission and interrupted an admitted run. A hidden Stop blocked admission. Synthetic full and partial obscuration flags cleared pre-run grants. No screenshots or other apps were involved in instrumentation.
+After the API 34 change, a fresh API 36 profile passed `back-gesture`, `guide`, `packing` and `required` on the default variant and `voice`, `back-gesture` and `privacy` on the preview. Both variants passed the initial eight [instrumentation checks](../app/src/androidTest/java/dev/local/packlist/test/SafetyChecks.java). The control changed all three synthetic rows. A secure window or a sensitive non-target row blocked initial admission and interrupted an admitted run. A hidden Stop blocked admission. Synthetic full and partial obscuration flags cleared pre-run grants. No screenshots or other apps were involved in instrumentation.
+
+A follow-up test reproduced admission with a transparent Stop button. The updated visibility check rejects transparent or sensitive ancestors as well as missing or clipped controls. After rebuilding, both API 36 variants passed all 12 instrumentation cases. The additional cases covered a transparent Stop, a transparent parent bar, a displaced Stop outside the viewport and a sensitive Stop. Normal approval, schedule verification and canceled handoffs still passed on the default build. These are targeted retests. The full API 34 and 35 matrices were not repeated after this change.
 
 ### Android 15 · API 35
 
@@ -119,7 +121,7 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Verify the two installed Google recipients take focus after explicit approval on API 35. Check unverified return and no reused authority. Field mapping in the receiver and actual outcomes remain open.
 - [x] Exercise interruption, screen sleep, rotation, missing handlers and both 60-second expiry paths on API 36. The 1080×1300 Calendar test refused clipped approval.
 - [x] Repeat local consent, cancellation, planning, rotation, guide, deadline and handoff return checks on API 34.
-- [x] On Android 16 exercise both variants with real secure-window and accessibility sensitivity flags before and during packing. Verify hidden Stop refusal and both obscured touch flags in-process.
+- [x] On Android 16 exercise both variants with real secure-window and accessibility sensitivity flags before and during packing. Verify hidden, transparent, clipped and sensitive Stop refusal and both obscured touch flags in-process.
 - [ ] Test delivery of real obscured touches and credential lock on authorized fixtures. Validate actual destination fields and outcomes independently with synthetic data.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
 - [ ] Review current distribution policies again before considering release.
@@ -155,4 +157,4 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 
 ## Constraints
 
-Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Platform 36 and the API 36 and 34 emulator images were approved separately. Ask before downloads or other installations. Only disposable emulator testing of the two Dayplan APKs and the separately approved local instrumentation package and pushes to the authorized private repository are in scope. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.
+Local PowerShell, JDK 21, Kotlin 1.9.24, SDK Platforms 35 and 36 and Build Tools 36.0.0 are present. Platform 36 and the API 36 and 34 emulator images were approved separately. Ask before downloads or other installations. Testing is limited to disposable emulators with both Dayplan APKs and the separately approved instrumentation package. External account access is limited to the authorized private repository. The default app has no network, microphone, calendar, location, accessibility or system overlay permission. Retain no raw observations, external response payloads or action history on disk.

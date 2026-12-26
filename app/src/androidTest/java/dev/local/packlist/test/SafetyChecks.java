@@ -20,7 +20,7 @@ public final class SafetyChecks extends Instrumentation {
     private static final int SECURE = WindowManager.LayoutParams.FLAG_SECURE;
     private enum Case {
         CONTROL, SECURE_BEFORE, SENSITIVE_BEFORE, SECURE_DURING, SENSITIVE_DURING,
-        STOP_HIDDEN, OBSCURED, PARTIAL
+        STOP_HIDDEN, OBSCURED, PARTIAL, STOP_TRANSPARENT, BAR_TRANSPARENT, STOP_CLIPPED, STOP_SENSITIVE
     }
 
     @Override public void onCreate(Bundle arguments) {
@@ -132,6 +132,10 @@ public final class SafetyChecks extends Instrumentation {
                 if (scenario == Case.SECURE_BEFORE) activity.getWindow().addFlags(SECURE);
                 if (scenario == Case.SENSITIVE_BEFORE) last.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
                 if (scenario == Case.STOP_HIDDEN) stop.setVisibility(View.INVISIBLE);
+                if (scenario == Case.STOP_TRANSPARENT) stop.setAlpha(0f);
+                if (scenario == Case.BAR_TRANSPARENT) ((View) stop.getParent()).setAlpha(0f);
+                if (scenario == Case.STOP_CLIPPED) stop.setTranslationX(root.getWidth());
+                if (scenario == Case.STOP_SENSITIVE) stop.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
                 check(start[0].performClick(), "start");
                 boolean shouldStart = scenario == Case.CONTROL || scenario == Case.SECURE_DURING ||
                         scenario == Case.SENSITIVE_DURING;
