@@ -39,7 +39,7 @@ class VoiceActivity : GuardedActivity() {
         page.addView(label("Try “coffee then study then walk”. Choose up to five.", 16, true))
         page.addView(label(Errand.entries.joinToString(" · ") { it.title }, 15))
         page.addView(action("Request microphone permission", ink) {
-            if (!permitted()) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 11)
+            if (!permitted()) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
             else status.text = "Permission granted. Microphone off."
         })
         consent = option("I consent to one microphone session")
@@ -49,6 +49,17 @@ class VoiceActivity : GuardedActivity() {
         page.addView(action("Check support and listen once", green) { begin() })
         page.addView(action("Back to plan", ink) { finish() })
         status.text = "Microphone off"
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>,
+                                            grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != MIC_REQUEST) return
+        // Permission is never consent to start. Discard any pre-dialog grants.
+        val granted = permissions.singleOrNull() == Manifest.permission.RECORD_AUDIO &&
+            grantResults.singleOrNull() == PackageManager.PERMISSION_GRANTED && permitted()
+        end(if (granted) "Permission granted. Microphone off. Choose both grants to continue."
+            else "Microphone permission not granted. No listening started.")
     }
 
     override fun cancel() {
@@ -153,5 +164,9 @@ class VoiceActivity : GuardedActivity() {
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {}
         override fun onEvent(eventType: Int, params: Bundle?) {}
+    }
+
+    private companion object {
+        const val MIC_REQUEST = 11
     }
 }

@@ -42,7 +42,7 @@ class Session(private val panel: Panel, private val now: () -> Long) {
 
     fun start(goal: Goal, consent: Boolean, approvedApps: Set<String>) {
         if (dispatching || status is Status.Pending || !consent || approvedApps != setOf(DEMO_PACKAGE)) {
-            stop("Stopped. Grant consent and allow only the demo app.")
+            stop("Stopped. Consent and the Dayplan grant are both required.")
             return
         }
         guarded {

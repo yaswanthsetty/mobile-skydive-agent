@@ -321,31 +321,38 @@ class PlannerActivity : GuardedActivity() {
             approve.text = "Open " + app.title + " once"
             approve.isEnabled = false
             approve.visibility = View.VISIBLE
+            // isShown also holds for content outside the scroll viewport.
+            fun completePreview() = reviewing === request && consent.isChecked && allow.isChecked &&
+                fullyVisible(recipient) && recipient.text.toString() == component &&
+                fullyVisible(details) && details.text.toString() == summary(request)
             handler.postDelayed({
                 if (handoff.pending === ticket) {
+                    if (!completePreview()) return@postDelayed refusePreview()
                     approve.isEnabled = true
                     approve.setOnClickListener {
-                        val same = reviewing === request && consent.isChecked && allow.isChecked &&
-                            recipient.isShown && recipient.text.toString() == component &&
-                            details.isShown && details.text.toString() == summary(request)
-                        if (same && handoff.approve(ticket, request)) {
+                        if (completePreview() && fullyVisible(approve) && handoff.approve(ticket, request)) {
                             home("Control passed to " + app.title + ". Outcome unverified.")
                         } else home("Stopped. Could not verify this handoff.")
                     }
                 }
             }, 700)
-            watch(ticket)
+            watch(ticket, ::completePreview)
         }
         page.addView(prepare)
         page.addView(action("Cancel", ink) { cancel() })
     }
 
-    private fun watch(ticket: Handoff.Ticket) {
+    private fun refusePreview() = home("Stopped. Full preview unavailable. No data sent.")
+
+    private fun watch(ticket: Handoff.Ticket, completePreview: () -> Boolean) {
         handler.postDelayed({
             if (handoff.pending === ticket) {
                 handoff.poll(ticket)
-                if (handoff.pending === ticket) watch(ticket)
-                else home("Stopped. Review expired or screen changed.")
+                when {
+                    handoff.pending !== ticket -> home("Stopped. Review expired or screen changed.")
+                    !completePreview() -> refusePreview()
+                    else -> watch(ticket, completePreview)
+                }
             }
         }, 500)
     }

@@ -14,7 +14,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--serial", required=True)
 parser.add_argument("--profile", required=True, type=Path, help="Expected isolated emulator data path")
 parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "handoff", "voice",
-                                      "privacy"])
+                                      "privacy", "clipped"])
 args = parser.parse_args()
 if not re.fullmatch(r"emulator-[0-9]+", args.serial):
     parser.error("Only local Android emulators are supported")
@@ -122,6 +122,7 @@ def packing():
     idle("000")
     press("Pack missing")
     idle("000")
+    find("Stopped. Consent and the Dayplan grant")
     press("I consent", "Pack missing")
     idle("000")
     press("Allow only", "Pack missing")
@@ -242,11 +243,41 @@ def privacy():
     print("PASS local permissions report and dismissal")
 
 
+def clipped():
+    # Fixture is a compact portrait viewport. No device settings are changed here.
+    require("1080x1300" in shell("wm size"), "Expected compact 1080x1300 portrait fixture")
+
+    def scroll_to(label):
+        for _ in range(5):
+            if matches(label):
+                bounds = list(map(int, re.findall(r"\d+", find(label)["bounds"])))
+                if bounds[3] - bounds[1] >= 105:
+                    return
+            shell("input swipe 540 1050 540 550 450")
+            time.sleep(.6)
+            read()
+        raise RuntimeError("Could not reach " + label)
+
+    for label in ("Coffee ·", "Review app options", "Google Calendar"):
+        scroll_to(label)
+        press(label)
+    scroll_to("Check app and review")
+    press("I consent", "Allow only", "Check app and review", delay=1.3)
+    if matches("Open Google"):
+        enabled = find("Open Google")["enabled"]
+        press("Stop")
+        raise RuntimeError(f"Incomplete preview retained approval control (enabled={enabled})")
+    find("Stopped. Full preview")
+    find("Build an outing")
+    print("PASS clipped recipient or data prevents handoff")
+
+
 def voice():
     press("Suggest stops by voice")
     press("Check support")
     find("Check microphone access")
     # Use the OS dialog's deny control. Never grant audio access or call pm grant.
+    press("I consent", "Allow Dayplan")
     shell(tap("Request microphone permission"))
     time.sleep(1)
     focus = shell("dumpsys window | grep mCurrentFocus")
@@ -255,7 +286,8 @@ def voice():
     root = ET.fromstring(xml[xml.index("<hierarchy"):xml.index("</hierarchy>")+12])
     deny = [node for node in root.iter("node")
             if node.get("package") in ("com.android.permissioncontroller", "com.google.android.permissioncontroller")
-            and node.get("resource-id", "").endswith(":id/permission_deny_button")]
+            and node.get("resource-id", "").endswith((":id/permission_deny_button",
+                                                     ":id/permission_deny_and_dont_ask_again_button"))]
     require(len(deny) == 1, "Missing unambiguous OS denial control")
     require(deny[0].get("enabled") == "true" and deny[0].get("clickable") == "true",
             "OS denial control unavailable")
@@ -265,6 +297,9 @@ def voice():
     time.sleep(.8)
     check_target()
     read()
+    find("Microphone permission not granted")
+    for grant in ("I consent", "Allow Dayplan"):
+        require(find(grant)["checked"] == "false", "Pre-dialog voice grant survived")
     print("PASS Android microphone permission denied")
     press("I consent", "Allow Dayplan", "Check support")
     find("Check microphone access")
@@ -279,4 +314,4 @@ def voice():
 if __name__ == "__main__":
     launch()
     {"packing": packing, "guide": guide, "timeout": timeout, "plan": plan,
-     "handoff": handoff, "voice": voice, "privacy": privacy}[args.suite]()
+     "handoff": handoff, "voice": voice, "privacy": privacy, "clipped": clipped}[args.suite]()

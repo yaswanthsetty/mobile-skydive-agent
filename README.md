@@ -8,7 +8,7 @@ See [the progress record and acceptance backlog](docs/progress.md) and [platform
 
 1. Set a date, start time and the minutes between stops. Pick up to five activities in order. For example, Coffee at 09:00 followed by Study with a 15-minute gap produces 09:00–09:30 and 09:45–10:45. Durations are fixed estimates. No traffic, location or calendar data is read.
 2. Choose **Review app options**. Select one Maps search or a calendar draft for the whole plan. Calendar needs a future start. Adjust the plan with **Undo** or edit the time.
-3. Review the exact recipient package and fields. Consent and allow only that app for one run. **Check app and review** resolves the recipient locally. The separate **Open** action authorizes one explicit handoff within 60 seconds. Stop or touch elsewhere to cancel while armed.
+3. Review the exact recipient package and fields. Consent and allow only that app for one run. **Check app and review** resolves the recipient locally. If the final recipient and data cannot fit together on screen, Dayplan cancels. The separate **Open** action authorizes one explicit handoff within 60 seconds. Stop or touch elsewhere to cancel while armed.
 4. Google Maps receives one preset category such as “libraries”. Google Calendar or Samsung Calendar receives a title, description and start/end times. The receiving app controls its own location, history and sync behavior. Verify details there and decide whether to save. Dayplan does not inspect the other app.
 5. On return, a successful Android result with a matching calendar event URI is an insertion report only. No field-level read-back is available. Other outcomes are unverified. Check before repeating a handoff to avoid duplicates. There is no background automation or automatic next action.
 
@@ -59,11 +59,13 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" packing
 
 Run one suite at a time. The normal fixture is English, API 35, 1080×2400 portrait at 420 dpi. Use a daytime local clock for the three-stop plan. The `handoff` suite expects Google Calendar and Maps handlers and no Samsung Calendar. It stops at approval. The preview-only `voice` suite needs a fresh Android permission prompt and selects Deny. No script grants a permission or saves a UI tree. See [coverage and remaining checks](docs/progress.md).
 
+The `clipped` regression uses the same Google Calendar handler with an intentionally short 1080×1300 portrait viewport at 420 dpi. Expect a refusal and a return to the editable plan. The runner does not change display settings.
+
 ## Optional voice preview
 
 The ordinary build excludes the speech activity and requests no permissions. Run `.\build.ps1 -VoicePreview` with the same installed tools to package a separate unsigned `build/voice-preview-unsigned.apk`. This variant adds only `RECORD_AUDIO`, visibility for Android's speech service and a private voice activity. Both builds use the same package ID. Both have been tested on one offline API 35 emulator.
 
-On an empty plan **Suggest stops by voice** opens a consent screen. The preview requires Android microphone permission, two fresh grants, an available on-device service and already-installed US English. A single turn is limited to 12 seconds including setup. Say preset names such as “coffee then study then walk”. Only a single exact proposal with distinct names is accepted. It populates the editable itinerary. No phrase can approve or launch an app.
+On an empty plan **Suggest stops by voice** opens a consent screen. The preview requires Android microphone permission, two fresh grants, an available on-device service and already-installed US English. Returning from the permission prompt clears both grants and never starts listening. A single turn is limited to 12 seconds including setup. Say preset names such as “coffee then study then walk”. Only a single exact proposal with distinct names is accepted. It populates the editable itinerary. No phrase can approve or launch an app.
 
 Tap Stop or anywhere else to interrupt. Spoken “stop” and “cancel” can interrupt if the recognizer supplies partial results. Do not rely on voice alone. Do not speak secrets. The app stores no audio or transcript and never requests a language download. The device's recognition service handles audio. Its behavior needs separate verification before use.
 
