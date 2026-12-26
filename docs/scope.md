@@ -1,0 +1,44 @@
+# Phase 1 decisions and verification
+
+The supplied December 2026 report informed the sequence of work. This prototype moves approval, cancellation, sensitive-screen refusal and read-back verification into the first loop. It deliberately keeps the execution surface small.
+
+## Platform and distribution review
+
+Public first-party documentation checked on 2026-12-26. No account, model endpoint or Play Console submission was used to test these capabilities.
+
+| Finding | Effect on the project |
+| --- | --- |
+| Android's [AccessibilityService reference](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService) limits the intended use to assisting people with disabilities. [Play's AccessibilityService policy](https://support.google.com/googleplay/android-developer/answer/10964491?hl=en) prohibits autonomous initiation, planning and execution through the API for a general assistant. It distinguishes narrow human-defined scripts, requires applicable declarations and approval, and requires prominent disclosure and affirmative consent for non-accessibility tools. | This app uses its own Android Views. It declares no accessibility service or accessibility-tool status. A static workflow or a confirmation button alone cannot establish eligibility. Never bypass Restricted Settings. |
+| [Play's phone target SDK requirements](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en-en) specify API 36 or higher for new apps and updates starting August 31, 2026. | The manifest targets 36. Rebuild with the matching SDK, test supported OS versions and recheck policy before considering distribution. |
+| [FLAG_SECURE](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#FLAG_SECURE) protects a window from screenshots and nonsecure displays. [View sensitivity](https://developer.android.com/reference/android/view/View#isAccessibilityDataSensitive()) separately restricts accessibility data. | Reject either signal on the owned surface. Their absence cannot establish that a foreign screen is safe. No other window is inspected. Missing or ambiguous observations stop the loop. |
+| [MediaProjection](https://developer.android.com/media/grow/media-projection) requires fresh consent per session, enforces one-time token use on Android 14+, and documents foreground service requirements and termination callbacks. | No projection code or capture permission. A future capture path would need its own explicit consent, visible stop, teardown and protection checks. A protected or unknown screen must never trigger fallback. |
+
+## Model API review
+
+- The [OpenAI computer use guide](https://developers.openai.com/api/docs/guides/tools-computer-use) describes an application-managed execution loop with screenshots. [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) can constrain supported responses to a schema. Refusals, incomplete output, business rules and authorization still need client handling.
+- [GPT-Realtime-2.1](https://developers.openai.com/api/docs/models/gpt-realtime-2.1) lists text, audio and image inputs and function calling. It lists video input and structured outputs as unsupported. [WebRTC transport](https://developers.openai.com/api/docs/guides/realtime) alone does not establish video model support.
+- [Gemini Computer Use](https://ai.google.dev/gemini-api/docs/computer-use) documents a mobile environment with screenshot input and client-side action handling. [Gemini Live capabilities](https://ai.google.dev/gemini-api/docs/live-guide) vary by model and interface. Recheck modality, cadence and tool support for a specific model before any experiment.
+
+Model support confers no Android privileges. No vendor integration was enabled. The report's speed, cost, rollout, retention and timeline estimates are unverified here.
+
+## Later phases
+
+1. **Finish Phase 1 validation.** Run the manual checks below when device work is authorized. Add tests for any additional known panel before expanding the allowlist. Keep the planner limited to typed actions whose effects can be verified.
+2. **Investigate optional visual and audio input.** Measure actual gaps in the UI tree first. Consider a separately consented, minimized visual sample only on approved nonsensitive surfaces. Treat screen content and model proposals as untrusted. Reject any ambiguous proposal. Reassess streaming only after measuring privacy, latency and resource costs.
+3. **Explore guidance.** Start with annotations in the owned activity. Preserve Stop, override, timeouts and per-action confirmation in every mode. Reassess any cross-app feature against Android and Play rules before implementation.
+4. **Evaluate local models and explicit integrations.** Prefer app-provided, scoped actions. Android's [AppFunctions overview](https://developer.android.com/ai/appfunctions) describes experimental support on Android 16+ and permission requirements for callers. Check availability and authorization before considering that path.
+
+## Device checks still pending
+
+Use only the synthetic list on a separately authorized test device or emulator. These scenarios have not been run.
+
+| Scenario | Expected result |
+| --- | --- |
+| Start without either grant or with just one | No row is read by the agent or changed. Both grants are required anew. |
+| Manually check Map, grant access and pack | Water and Torch change one at a time. Map remains checked. Final status reports verification. |
+| Stop between steps, wait and start again | No old callback clicks a row. Completed checks remain. Both grants are blank. |
+| Touch the list, press a key, switch apps, rotate or lock during a run | Pending work ends. Returning or unlocking does not restart it. Rotation may reset this in-memory list. |
+| Review a packed list, approve one removal, then stop | Only the named row clears. A new approval is required for the next item. |
+| Leave a review pending beyond one minute | The old approval cannot execute. |
+| In a test build mark the owned window secure or one row accessibility-sensitive | No agent click occurs. Do not capture or inspect other apps. |
+| Try large fonts, landscape and split screen | Stop remains visible for active work. If the safety conditions fail the session must halt. Split screen is unsupported. |
