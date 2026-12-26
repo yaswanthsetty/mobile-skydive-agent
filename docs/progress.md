@@ -12,12 +12,12 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-26
 
-The ordinary app code is at `de07834`. The separate test-only pair landed in `dc30b60`. Both commits were pushed to the private repository. Rebuild with the [offline instructions](../README.md). Neither app was deployed. The test-only pair has been exercised on API 36 only.
+The ordinary app code is at `de07834`. The separate test pair landed in `dc30b60`, followed by the interruption and planning tests in `83dce71` and the visible dialog in `95b4005`. All four were pushed to private `origin/main`. The disposable Android 16 profile was stopped and removed with the signed copies and test keys. Installed SDK images and ignored unsigned builds remain local. No deployment, external sign-in or additional download was performed.
 
 | Evidence | Scope and result |
 | --- | --- |
 | Host | Both ordinary variants passed 21 session and 30 planner cases, voice, Back, AppFunctions and 37 negative manifest checks in total. Signed contents matched. Nine Python harness tests passed. Receiver accepted two fixed drafts and rejected 36 mutations. Signed fixture manifests rejected 20 in-memory changes. |
-| Android 16 | At `de07834`, both ordinary builds passed 12 intercepted handoff cases. Preview repeated the four synthetic voice results with the fixture installed. The protected-surface, larger text, guide, split screen, Maps and denial results below are revision-specific. |
+| Android 16 | Both ordinary builds at `de07834` passed 12 intercepted handoff cases. Preview repeated four synthetic voice results, 20 safety checks and split-screen revocation. The other coverage below is revision-specific. |
 | Android 14 | On `b65d37b`, both variants passed 20 safety cases, 12 intercepted contracts and split-screen cancellation. Default passed Calendar return. Preview passed Maps return, microphone denial, four synthetic voice returns and the stale-window, packing, guide, sleep, Back and both 60-second expiry regressions. |
 | Actual external effects | Android 14 returned from Calendar and Maps with empty grants. Neither event insertion nor search results were verified. On Android 16, Calendar redirected to Google Play services. The runner withheld input. No sign-in or third-party UI inspection. |
 | Isolated cross-app tests | Actual Android 16 delivery, independent field checks and cancellation passed for both templates. The shortened schedule also passed the local budget → review → separate handoff → receiver → cancellation test. No save path exists. |
@@ -27,6 +27,8 @@ The ordinary app code is at `de07834`. The separate test-only pair landed in `dc
 1. The approved isolated receiver now verifies delivery and cancellation on Android 16. For real Google Calendar acceptance, obtain a supported account-free configuration that stays in the foreground, then repeat `calendar-return` on API 36. Do not sign in or interact with a redirected window.
 2. The authorized visible dialog tests focus loss and an attempted contact under a second window. Actual delivery of obscuration flags and credential lock remain separate acceptance criteria. Do not substitute synthetic MotionEvent flags or sleep for those results.
 3. Audio tests require an approved offline recognizer, an authorized device and separate microphone permission. Keep provider execution, screen capture and transmission disabled pending a justified task, authorization and independent outcome checks.
+
+**Reproduction.** Use the [offline build](../README.md#build-and-test-offline) and [isolated pair](../README.md#isolated-cross-app-delivery) instructions on an authorized temporary profile. Run `fixture`, `fixture-plan`, `fixture-interrupt`, `fixture-unavailable` and `fixture-dialog` separately. Retain the synthetic controls and account-free settings. For the unresolved Android 16 Calendar case, first confirm an approved configuration change. Repeating the same redirect cannot establish an external outcome.
 
 ## Verified milestones
 
@@ -72,6 +74,7 @@ The ordinary app code is at `de07834`. The separate test-only pair landed in `dc
 | `de07834` | Production policy separation. Both builds passed 21 session and 30 planner cases, voice and platform checks, signed content comparison and 37 negative manifest checks. Both passed 12 intercepted handoffs on API 36. Preview also passed four voice results with the isolated pair installed. | Three ordinary destinations unchanged. |
 | `dc30b60` | New test-only pair. Independent Java receiver and shared Kotlin sender verified on Android 16. One and two stops passed actual delivery checks, Stop and fresh-grant checks. An unsupported template was refused. | This is not verification in Google or Samsung Calendar. |
 | `83dce71` | Android 16 passed `fixture-plan`, `fixture-interrupt`, `fixture-unavailable` and a repeat of `fixture`. Eight Python checks passed. The test receiver returned to its original enabled state. | A real app-to-app test of fixed synthetic data. No saved event or search. |
+| `95b4005` | The API 36 dialog interrupted armed approval. The test sender was absent from Android’s touch targets during the attempted tap. Repeated `fixture-plan` with the updated receiver. Nine Python checks passed. Full fixture rebuild matched both tested DEX files and manifests. | No evidence of actual obscuration flags reaching Dayplan. No API 34 or 35 rerun of the test pair. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
