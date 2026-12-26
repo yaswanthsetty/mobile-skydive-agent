@@ -28,6 +28,12 @@ Model support confers no Android privileges. No vendor integration was enabled. 
 - [Android package visibility](https://developer.android.com/training/package-visibility/declaring) permits specific package declarations. Dayplan avoids the [Play-restricted broad inventory permission](https://support.google.com/googleplay/android-developer/answer/10158779?hl=en). The public [Google Calendar](https://play.google.com/store/apps/details?id=com.google.android.calendar) and [Samsung Calendar](https://play.google.com/store/apps/details?id=com.samsung.android.calendar) listings establish package names only. Handler availability must be checked on each device.
 - Android's [ViewOverlay](https://developer.android.com/reference/android/view/ViewOverlay) draws inside a host view. Guide adds a removable outline to the actual checkbox. It cannot draw over other apps.
 
+## Optional voice boundary
+
+[SpeechRecognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer) requires microphone permission. The ordinary recognizer can use remote services and [the offline preference](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_PREFER_OFFLINE) can be ignored. This experimental build uses the explicit on-device factory available in the installed API 35 SDK, checks [installed recognition support](https://developer.android.com/reference/android/speech/RecognitionSupport), refuses reported online languages and never requests a download. Recheck API availability against future SDKs. There is no fallback to a generic recognizer.
+
+These checks rely on the Android service implementation. They cannot independently prove that the service honors its contract or that a microphone actually stops on every device. No device test or recording has occurred. Keep the default build for unvalidated environments.
+
 ## Later phases
 
 1. **Finish Phase 1 validation.** Run the manual checks below when device work is authorized. Add tests for any additional known panel before expanding the allowlist. Keep the planner limited to typed actions whose effects can be verified.

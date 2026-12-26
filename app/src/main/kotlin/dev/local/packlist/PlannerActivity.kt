@@ -3,6 +3,7 @@ package dev.local.packlist
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
@@ -59,6 +60,7 @@ class PlannerActivity : GuardedActivity() {
     private fun home(message: String = "Plan locally · No app connected") {
         reset(message)
         head("Build an outing")
+        if (tasks.isEmpty()) addVoiceOption()
         note("Pick up to five stops in visit order. Times are estimates. Nothing opens without your approval.")
         val day = start.format(DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH))
         row(action(day, ink) { pickDay() }, action(start.toLocalTime().toString(), ink) { pickTime() })
@@ -95,6 +97,17 @@ class PlannerActivity : GuardedActivity() {
         }
         page.addView(action("Open local packing list", ink) {
             startActivity(Intent(this, MainActivity::class.java))
+        })
+    }
+
+    @Suppress("DEPRECATION")
+    private fun addVoiceOption() {
+        val voice = Intent().setClassName(this, "$AGENT_PACKAGE.VoiceActivity")
+        val flags = PackageManager.ResolveInfoFlags.of(0)
+        val available = runCatching { packageManager.resolveActivity(voice, flags) != null }.getOrDefault(false)
+        if (available) page.addView(action("Suggest stops by voice", ink) {
+            runCatching { startActivityForResult(voice, VOICE_REQUEST) }
+                .onFailure { home("Voice preview unavailable.") }
         })
     }
 
@@ -225,6 +238,17 @@ class PlannerActivity : GuardedActivity() {
 
     @Deprecated("Framework callback for the platform activity result API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == VOICE_REQUEST) {
+            if (resultCode != RESULT_OK || tasks.isNotEmpty() || reviewing != null) return
+            val proposal = runCatching {
+                val ids = checkNotNull(data?.getIntArrayExtra("stops"))
+                require(ids.size in 1..Planner.MAX_STOPS && ids.distinct().size == ids.size)
+                ids.map { Errand.entries[it] }
+            }.getOrNull() ?: return
+            tasks.addAll(proposal)
+            home("Suggested stops · Check the plan before use.")
+            return
+        }
         if (requestCode != RESULT_REQUEST) return
         val app = outstanding ?: return
         outstanding = null
@@ -241,5 +265,8 @@ class PlannerActivity : GuardedActivity() {
         home(message)
     }
 
-    private companion object { const val RESULT_REQUEST = 41 }
+    private companion object {
+        const val RESULT_REQUEST = 41
+        const val VOICE_REQUEST = 42
+    }
 }

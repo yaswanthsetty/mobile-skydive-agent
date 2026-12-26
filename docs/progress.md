@@ -9,6 +9,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `24bc5e0`, `6f6df77`, `0b48eb2` | Original Kotlin checklist. 13 JVM cases, unsigned APK, build and policy notes. | Owned panel only. |
 | `72fbc68` | 13 more JVM cases for planning, exact grants, dispatch, stale state, expiry, recipient changes and ambiguous returns. | Fake clock and gateway. |
 | `bb262dd` | 26 JVM cases. Android UI and adapters compiled. Inspected launcher, both activities, DEX and three package declarations. | No Maps search or Calendar save tested. |
+| `d40950e` | 29 JVM cases. Added guide read-back, timeout, protection, stale events and no-click checks. Built and inspected APK. | Actual rendering untested. |
 
 ## Phase 1 · Local planning and scoped actions
 
@@ -23,7 +24,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 ## Phase 2 · Observation and voice
 
 - [x] Observe only a consented owned panel. Bound observation time, discard duplicates and stale events, clear transient state on Stop or surface loss. Guide checks current row state on manual events and every 300 ms. No recording or screen stream.
-- [ ] Exercise interruption and command validation with synthetic input. No speech may approve an action. Actual voice needs a trusted offline path, explicit microphone consent, a compatible language pack and device validation.
+- [x] Exercise interruption and command validation with synthetic input. No command can approve an action. The optional voice build checks for installed on-device US English and separate OS and session grants.
+- [ ] Establish trust in the device recognition service, verify its offline operation, permission denial, microphone teardown and interruption on an authorized test device.
 - [ ] Assess whether a supported task actually needs visual fallback. Before any stream, require separate capture consent, least scope, revocation, foreground disclosure, bounded queues and no frames after Stop. No approval for a backend, transmission or external account.
 
 ## Phase 3 · Guide and hardening
@@ -34,7 +36,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Phase 4 · Optional integrations
 
-- [ ] Evaluate a local constrained command route. Keep all proposals subject to the same review and stop rules.
+- [x] Evaluate a local constrained command route. Only preset stop names joined by “then” produce an editable plan. The launch review is separate.
 - [ ] Check AppFunctions support, caller eligibility and availability on API 36 before using a cooperating app. No generic cross-app interaction, OS protection bypass or credential collection.
 
 ## Constraints

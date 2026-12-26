@@ -1,0 +1,53 @@
+package dev.local.packlist
+
+// Single-turn device-local proposal. There is deliberately no approval, app,
+// free text, arbitrary argument or execution result in the output grammar.
+object LocalCommands {
+    fun stops(phrase: String): List<Errand>? {
+        if (phrase.length !in 1..100 || phrase.any { it !in 'A'..'Z' && it !in 'a'..'z' && it != ' ' }) return null
+        val words = phrase.trim().lowercase().split(" then ")
+        if (words.size !in 1..Planner.MAX_STOPS) return null
+        val tasks = words.map { word ->
+            Errand.entries.singleOrNull { it.title.lowercase() == word } ?: return null
+        }
+        return tasks.takeIf { it.distinct().size == it.size }
+    }
+}
+
+class VoiceGate(private val now: () -> Long, private val safe: () -> Boolean) {
+    class Run internal constructor(internal val deadline: Long)
+    var current: Run? = null
+        private set
+    private var ready = false
+
+    fun stop() { current = null; ready = false }
+
+    fun begin(consent: Boolean, ownAppOnly: Boolean): Run? {
+        stop()
+        if (!consent || !ownAppOnly || !safe()) return null
+        return Run(now() + 12_000L).also { current = it }
+    }
+
+    fun live(run: Run): Boolean {
+        if (current !== run) return false
+        if (now() >= run.deadline || !safe()) stop()
+        return current === run
+    }
+
+    fun installed(run: Run, local: List<String>, online: List<String>): Boolean {
+        if (!live(run)) return false
+        if (ready || online.isNotEmpty() || local.none { it.equals("en-US", true) }) {
+            stop()
+            return false
+        }
+        ready = true
+        return true
+    }
+
+    fun finish(run: Run, alternatives: List<String>): List<Errand>? {
+        if (!live(run)) return null
+        val result = if (ready) alternatives.singleOrNull()?.let(LocalCommands::stops) else null
+        stop()
+        return result
+    }
+}

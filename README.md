@@ -37,6 +37,14 @@ The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with
 
 **Android 14+ (API 34)** is required for the sensitivity checks. The [manifest](app/src/main/AndroidManifest.xml) declares target 36. The local build compiles against API 35 stubs. A target declaration alone does not establish Android 16 compatibility or Play readiness. The APK is unsigned. Signing, installation and device testing are separate work.
 
+## Optional voice preview
+
+The ordinary build excludes the speech activity and requests no permissions. Run `.\build.ps1 -VoicePreview` with the same installed tools to package a separate unsigned `build/voice-preview-unsigned.apk`. This variant adds only `RECORD_AUDIO`, visibility for Android's speech service and a private voice activity. Both builds use the same package ID. Neither has been deployed.
+
+On an empty plan **Suggest stops by voice** opens a consent screen. The preview requires Android microphone permission, two fresh grants, an available on-device service and already-installed US English. A single turn is limited to 12 seconds including setup. Say preset names such as “coffee then study then walk”. Only a single exact proposal with distinct names is accepted. It populates the editable itinerary. No phrase can approve or launch an app.
+
+Tap Stop or anywhere else to interrupt. Spoken “stop” and “cancel” can interrupt if the recognizer supplies partial results. Do not rely on voice alone. Do not speak secrets. The app stores no audio or transcript and never requests a language download. The device's recognition service handles audio. Its behavior needs separate verification before use.
+
 ## Original packing exercise
 
 Choose **Open local packing list**. The following rules apply to this panel only.
@@ -53,7 +61,7 @@ Choose **Open local packing list**. The following rules apply to this panel only
 
 - The adapter rejects a locked or noninteractive device, an unfocused or multi-window activity, a secure window, sensitive or unexpected rows and a missing or clipped Stop button. Obscured touch events cancel. These are local checks on this activity. They cannot classify arbitrary screens or guarantee detection of every overlay.
 - Manual override works for events delivered to the activity. Stop cancels future work. It cannot undo a synchronous click already in progress. Verification checks local widget state only.
-- No text entry, credential handling, screenshot fallback, arbitrary gestures, accessibility service, cross-app overlay, background worker, microphone, persistent action history, model call or network permission. There is no general-purpose command parser. The only destructive local example is clearing a checkmark. Sending, purchasing, deleting files and security changes have no execution path.
+- No text entry, credential handling, screenshot fallback, arbitrary gestures, accessibility service, cross-app overlay, background worker, persistent action history, cloud model call or network permission. There is no general-purpose command parser. The only destructive local example is clearing a checkmark. Sending, purchasing, deleting files and security changes have no execution path.
 - The JVM suite covers the state machine. Android input routing, layout, focus, lock behavior and real widget execution still need device validation. See the [manual checks and phased roadmap](docs/scope.md).
 
 Build outputs and local configuration are ignored by Git. Keep signing files, tokens and local paths outside version control.
