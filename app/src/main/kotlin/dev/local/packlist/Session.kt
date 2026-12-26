@@ -5,7 +5,7 @@ const val DEMO_PACKAGE = AGENT_PACKAGE
 const val TIME_LIMIT_MS = 60_000L
 
 enum class Item(val label: String) { WATER("Water"), MAP("Map"), TORCH("Torch") }
-enum class Goal { PACK, CLEAR }
+enum class Goal { PACK, CLEAR, GUIDE }
 
 data class Row(val item: Item, val checked: Boolean)
 data class Environment(
@@ -61,7 +61,26 @@ class Session(private val panel: Panel, private val now: () -> Long) {
     fun tick(ticket: Status.Pending) {
         if (dispatching || status !== ticket) return
         if (now() >= deadline) return stop("Session expired.")
-        if (ticket.goal == Goal.PACK) execute(ticket) else guarded { requireSafe() }
+        when (ticket.goal) {
+            Goal.PACK -> execute(ticket)
+            Goal.CLEAR -> guarded { requireSafe() }
+            Goal.GUIDE -> guarded { check(inspect() == expected) }
+        }
+    }
+
+    // Event-driven read-back. The guide has no dispatch path. A timer can detect
+    // an unexpected edit, but only an explicit matching user event advances it.
+    fun observeManualCheck(ticket: Status.Pending, item: Item) {
+        if (status !== ticket || ticket.goal != Goal.GUIDE) return
+        guarded {
+            check(item == ticket.item)
+            val updated = inspect()
+            check(updated == expected.map { if (it.item == item) it.copy(checked = true) else it })
+            requireSafe()
+            check(status === ticket)
+            expected = updated
+            plan(Goal.GUIDE)
+        }
     }
 
     fun approveClear(ticket: Status.Pending) {
@@ -69,8 +88,8 @@ class Session(private val panel: Panel, private val now: () -> Long) {
     }
 
     private fun plan(goal: Goal) {
-        val next = expected.firstOrNull { it.checked != (goal == Goal.PACK) }
-        if (next == null) stop("Verified. " + if (goal == Goal.PACK) "All packed." else "All clear.")
+        val next = expected.firstOrNull { it.checked != (goal != Goal.CLEAR) }
+        if (next == null) stop("Verified. " + if (goal != Goal.CLEAR) "All packed." else "All clear.")
         else status = Status.Pending(next.item, goal)
     }
 

@@ -51,6 +51,27 @@ try {
     Invoke-Checked "$tools\zipalign.exe" @('-c', '4', $apk)
     $permissions = Invoke-Checked $aapt @('dump', 'permissions', $apk)
     if ($permissions -match 'uses-permission') { throw 'Dayplan must not request permissions.' }
+    $tree = Invoke-Checked $aapt @('dump', 'xmltree', $apk, '--file', 'AndroidManifest.xml')
+    $visible = @('com.google.android.apps.maps', 'com.google.android.calendar', 'com.samsung.android.calendar')
+    if (@($tree -match 'E: package ').Count -ne $visible.Count -or
+        ($tree -match 'E: (intent|provider|service|receiver|activity-alias|uses-permission) ') -or
+        @($tree -match 'android:exported.*=true').Count -ne 1) {
+        throw 'Unexpected component, permission or visibility declaration.'
+    }
+    foreach ($package in $visible) {
+        if (!($tree -match ('android:name.*="' + [regex]::Escape($package) + '"'))) {
+            throw "Missing package declaration for $package"
+        }
+    }
+    $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $apk).Path)
+    try {
+        $dex = $archive.GetEntry('classes.dex').Open()
+        try {
+            if ((Get-FileHash -InputStream $dex).Hash -ne (Get-FileHash build/classes.dex).Hash) {
+                throw 'Packaged DEX does not match D8 output.'
+            }
+        } finally { $dex.Dispose() }
+    } finally { $archive.Dispose() }
     $manifest = Invoke-Checked $aapt @('dump', 'badging', $apk)
     if (!($manifest -match "^targetSdkVersion:'36'") -or
         !($manifest -match "^launchable-activity: name='dev\.local\.packlist\.PlannerActivity'")) {

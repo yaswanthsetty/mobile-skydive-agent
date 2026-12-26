@@ -8,6 +8,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | --- | --- | --- |
 | `24bc5e0`, `6f6df77`, `0b48eb2` | Original Kotlin checklist. 13 JVM cases, unsigned APK, build and policy notes. | Owned panel only. |
 | `72fbc68` | 13 more JVM cases for planning, exact grants, dispatch, stale state, expiry, recipient changes and ambiguous returns. | Fake clock and gateway. |
+| `bb262dd` | 26 JVM cases. Android UI and adapters compiled. Inspected launcher, both activities, DEX and three package declarations. | No Maps search or Calendar save tested. |
 
 ## Phase 1 · Local planning and scoped actions
 
@@ -21,13 +22,14 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Phase 2 · Observation and voice
 
-- [ ] Observe only a consented owned panel. Bound observation time, discard duplicates and stale events, clear transient state on Stop or surface loss. Demonstrate with local tests before any capture.
+- [x] Observe only a consented owned panel. Bound observation time, discard duplicates and stale events, clear transient state on Stop or surface loss. Guide checks current row state on manual events and every 300 ms. No recording or screen stream.
 - [ ] Exercise interruption and command validation with synthetic input. No speech may approve an action. Actual voice needs a trusted offline path, explicit microphone consent, a compatible language pack and device validation.
 - [ ] Assess whether a supported task actually needs visual fallback. Before any stream, require separate capture consent, least scope, revocation, foreground disclosure, bounded queues and no frames after Stop. No approval for a backend, transmission or external account.
 
 ## Phase 3 · Guide and hardening
 
-- [ ] Highlight a verified target in an owned view without synthesizing a click. Advance only on matching user changes. Exit on ambiguity or override. Verify overlay removal and Stop visibility on a device.
+- [x] Implement a highlight in an owned view without synthesizing clicks. Advance only on matching user changes. Exit on ambiguity or override.
+- [ ] Verify actual overlay placement, removal, touch routing and Stop visibility on a device.
 - [ ] Audit the packaged permission and visibility surface on every build. Verify failure cases as well as success. Any cross-app overlay needs a separate policy and consent review.
 
 ## Phase 4 · Optional integrations

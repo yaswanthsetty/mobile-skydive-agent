@@ -65,6 +65,14 @@ abstract class GuardedActivity : Activity() {
 
     protected abstract fun cancel()
     protected abstract fun running(): Boolean
+    protected open fun allowedControl(): View? = approve
+
+    protected fun fullyVisible(view: View): Boolean {
+        val bounds = Rect()
+        return view.isShown && view.isEnabled && view.getGlobalVisibleRect(bounds) &&
+            bounds.width() == view.width && bounds.height() == view.height
+    }
+
     protected fun installPage(title: String): LinearLayout {
         if (Build.VERSION.SDK_INT < 35) {
             @Suppress("DEPRECATION")
@@ -107,7 +115,8 @@ abstract class GuardedActivity : Activity() {
             swallowingGesture = true
         } else if (event.actionMasked == MotionEvent.ACTION_DOWN && running()) {
             val bounds = Rect()
-            val reviewing = approve.isEnabled && approve.isShown && approve.getGlobalVisibleRect(bounds) &&
+            val control = allowedControl()
+            val reviewing = control != null && fullyVisible(control) && control.getGlobalVisibleRect(bounds) &&
                 bounds.contains(event.x.toInt(), event.y.toInt())
             if (!reviewing) {
                 cancel()
@@ -156,7 +165,6 @@ abstract class GuardedActivity : Activity() {
         val lock = getSystemService(KeyguardManager::class.java)
         val power = getSystemService(PowerManager::class.java)
         val flags = window.attributes.flags
-        val bounds = Rect()
         return Environment(
             owner = packageName,
             foreground = foreground && hasWindowFocus() && !isFinishing && !isDestroyed &&
@@ -165,9 +173,7 @@ abstract class GuardedActivity : Activity() {
                 !lock.isKeyguardLocked && !lock.isDeviceLocked,
             protectedWindow = flags and WindowManager.LayoutParams.FLAG_SECURE != 0,
             safePanel = panel.isShown && panel.isAttachedToWindow && !panel.isAccessibilityDataSensitive &&
-                panel.rootView === window.decorView && stop.isShown && stop.isEnabled &&
-                stop.getGlobalVisibleRect(bounds) && bounds.height() == stop.height &&
-                bounds.width() == stop.width
+                panel.rootView === window.decorView && fullyVisible(stop)
         )
     }
 

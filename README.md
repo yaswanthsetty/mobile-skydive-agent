@@ -41,6 +41,8 @@ The first command runs [JVM tests](app/src/test/kotlin/dev/local/packlist/) with
 
 Choose **Open local packing list**. The following rules apply to this panel only.
 
+**Guide me through packing** uses the same two grants and never clicks a checkbox. It outlines the next unchecked item. Check it yourself to advance. The guide compares the whole list after each action and samples for unexpected changes every 300 ms. A mismatched or hidden target, Stop, timeout or touch outside the highlighted item ends guidance. No images or event history are captured.
+
 1. Check **I consent to one run** and **Allow only Dayplan**. Both start unchecked. The only admissible package is `dev.local.packlist`. No other app can be selected in this mode.
 2. Select a task. The [session](app/src/main/kotlin/dev/local/packlist/Session.kt) checks the environment before reading any rows. The [Android adapter](app/src/main/kotlin/dev/local/packlist/MainActivity.kt) reads the three known checkbox objects in order. Only item identifiers and checked states reach the planner.
 3. The next action appears above the list. Packing proceeds one item every 1.5 seconds. Clearing waits for a distinct **Uncheck** tap naming the item. Approval applies to the displayed action and observed list only. Stop declines the rest.
@@ -51,7 +53,7 @@ Choose **Open local packing list**. The following rules apply to this panel only
 
 - The adapter rejects a locked or noninteractive device, an unfocused or multi-window activity, a secure window, sensitive or unexpected rows and a missing or clipped Stop button. Obscured touch events cancel. These are local checks on this activity. They cannot classify arbitrary screens or guarantee detection of every overlay.
 - Manual override works for events delivered to the activity. Stop cancels future work. It cannot undo a synchronous click already in progress. Verification checks local widget state only.
-- No text entry, credential handling, screenshot fallback, arbitrary gestures, accessibility service, overlay, background worker, microphone, persistent action history, model call or network permission. There is no general-purpose command parser. The only destructive local example is clearing a checkmark. Sending, purchasing, deleting files and security changes have no execution path.
+- No text entry, credential handling, screenshot fallback, arbitrary gestures, accessibility service, cross-app overlay, background worker, microphone, persistent action history, model call or network permission. There is no general-purpose command parser. The only destructive local example is clearing a checkmark. Sending, purchasing, deleting files and security changes have no execution path.
 - The JVM suite covers the state machine. Android input routing, layout, focus, lock behavior and real widget execution still need device validation. See the [manual checks and phased roadmap](docs/scope.md).
 
 Build outputs and local configuration are ignored by Git. Keep signing files, tokens and local paths outside version control.

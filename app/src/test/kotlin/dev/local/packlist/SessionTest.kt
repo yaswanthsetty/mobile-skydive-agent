@@ -167,5 +167,49 @@ fun main() {
         }
         check(clicks == 4)
     }
+    test("guide never clicks, ignores unchanged samples and advances on a verified event") {
+        start(Goal.GUIDE)
+        val first = ticket()
+        repeat(5) { step() }
+        check(first === ticket())
+        for (item in Item.entries) {
+            val current = ticket()
+            check(current.item == item)
+            rows = rows.map { if (it.item == item) it.copy(checked = true) else it }
+            session.observeManualCheck(current, item)
+            session.observeManualCheck(first, Item.WATER)
+        }
+        stopped()
+        check(clicks == 0 && (session.status as Status.Done).message.startsWith("Verified"))
+    }
+    test("guide stops on an unobserved edit, wrong item or incomplete update") {
+        start(Goal.GUIDE)
+        session.observeManualCheck(ticket(), Item.MAP)
+        stopped()
+        start(Goal.GUIDE)
+        session.observeManualCheck(ticket(), Item.WATER)
+        stopped()
+        start(Goal.GUIDE)
+        packed()
+        step()
+        stopped()
+        check(clicks == 0)
+    }
+    test("no guide read-back after protection, timeout or stop") {
+        start(Goal.GUIDE)
+        env = env.copy(protectedWindow = true)
+        session.observeManualCheck(ticket(), Item.WATER)
+        stopped()
+        env = env.copy(protectedWindow = false)
+        start(Goal.GUIDE)
+        time += TIME_LIMIT_MS
+        step()
+        stopped()
+        start(Goal.GUIDE)
+        val old = ticket()
+        session.stop()
+        session.observeManualCheck(old, Item.WATER)
+        check(reads == 3 && clicks == 0)
+    }
     println("$count tests passed")
 }

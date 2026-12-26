@@ -16,8 +16,16 @@ class MainActivity : GuardedActivity() {
     private lateinit var consent: CheckBox
     private lateinit var allow: CheckBox
     private var automatedClick = false
+    private var highlighted: CheckBox? = null
+    private val outline by lazy {
+        GradientDrawable().apply {
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(3), green)
+        }
+    }
 
     override fun running() = session.status is Status.Pending
+    override fun allowedControl(): View? = highlighted ?: super.allowedControl()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,7 +41,7 @@ class MainActivity : GuardedActivity() {
         for (item in Item.entries) {
             val box = option(item.label).apply {
                 // CompoundButton toggles before reporting whether a listener handled the click.
-                setOnClickListener { if (!automatedClick) interruptRun() }
+                setOnClickListener { if (!automatedClick) manualCheck(item) }
             }
             rows[item] = box
             list.addView(box)
@@ -44,12 +52,14 @@ class MainActivity : GuardedActivity() {
         setup.addView(label("Run a local task", 19, true))
         setup.addView(label("The agent reads and clicks only these three checkboxes for up to " +
             "one minute. Pack checks missing items. Clear asks before each removal. " +
-            "Nothing is saved or sent. Stop or touch the list to take over.", 15))
+            "Guide highlights the next item for you to check. Nothing is saved or sent. " +
+            "Tap Stop to take over.", 15))
         consent = option("I consent to one run")
         allow = option("Allow only Dayplan ($DEMO_PACKAGE)")
         setup.addView(consent)
         setup.addView(allow)
         setup.addView(action("Pack missing items", green) { start(Goal.PACK) })
+        setup.addView(action("Guide me through packing", green) { start(Goal.GUIDE) })
         setup.addView(action("Review and clear", ink) { start(Goal.CLEAR) })
         render()
     }
@@ -65,6 +75,8 @@ class MainActivity : GuardedActivity() {
 
     private fun render() {
         handler.removeCallbacksAndMessages(null)
+        highlighted?.overlay?.remove(outline)
+        highlighted = null
         val current = session.status
         setup.visibility = if (current is Status.Done) View.VISIBLE else View.GONE
         approve.visibility = View.GONE
@@ -73,7 +85,13 @@ class MainActivity : GuardedActivity() {
             is Status.Done -> current.message
             is Status.Pending -> {
                 val item = current.item.label
-                if (current.goal == Goal.CLEAR) {
+                if (current.goal == Goal.GUIDE) {
+                    val box = rows.getValue(current.item)
+                    highlighted = box
+                    outline.setBounds(0, 0, box.width, box.height)
+                    box.overlay.add(outline)
+                    "Guide · Check $item yourself. Touch elsewhere to stop."
+                } else if (current.goal == Goal.CLEAR) {
                     approve.visibility = View.VISIBLE
                     approve.isEnabled = false
                     // Require a distinct, deliberate press for each new item.
@@ -100,9 +118,13 @@ class MainActivity : GuardedActivity() {
         handler.postDelayed({
             if (session.status === ticket) {
                 session.tick(ticket)
+                if (session.status === ticket && ticket.goal == Goal.GUIDE &&
+                    highlighted?.let { fullyVisible(it) } != true) {
+                    session.stop("Stopped. The guide target is not fully visible.")
+                }
                 if (session.status === ticket) schedule(ticket) else render()
             }
-        }, 1_500)
+        }, if (ticket.goal == Goal.GUIDE) 300 else 1_500)
     }
 
     override fun cancel() {
@@ -112,8 +134,11 @@ class MainActivity : GuardedActivity() {
         render()
     }
 
-    private fun interruptRun() {
-        if (session.status is Status.Pending) cancel()
+    private fun manualCheck(item: Item) {
+        val ticket = session.status as? Status.Pending ?: return
+        if (ticket.goal != Goal.GUIDE || !fullyVisible(rows.getValue(item))) return cancel()
+        session.observeManualCheck(ticket, item)
+        render()
     }
 
     private inner class OwnedPanel : Panel {
