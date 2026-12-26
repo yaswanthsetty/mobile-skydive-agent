@@ -59,7 +59,11 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" packing
 
 Run one suite at a time. The normal fixture is English, API 35, 1080×2400 portrait at 420 dpi. Use a daytime local clock for the three-stop plan. The `handoff` suite expects Google Calendar and Maps handlers and no Samsung Calendar. It stops at approval. The preview-only `voice` suite needs a fresh Android permission prompt and selects Deny. No script grants a permission or saves a UI tree. See [coverage and remaining checks](docs/progress.md).
 
-The `clipped` regression uses the same Google Calendar handler with an intentionally short 1080×1300 portrait viewport at 420 dpi. Expect a refusal and a return to the editable plan. The runner does not change display settings.
+The `clipped` regression requires a Google Calendar handler and a short 1080×1300 portrait viewport at 420 dpi. Expect a refusal and a return to the editable plan. Set up this fixture separately.
+
+The `interrupt` suite expects the standard fixture locked to portrait. It rotates the emulator to landscape for one check and restores portrait in a cleanup step. The `timeout` and `review-timeout` suites each wait 62 seconds for an actual approval to expire.
+
+The `sleep` suite puts the emulator to sleep during a run and wakes it. It requires a disposable fixture that returns directly to Dayplan. If Android shows a lock screen, the test stops without attempting to unlock it.
 
 **Offline handoff tests open the named app.** Use `--account-free maps-return` or `--account-free calendar-return` only on a disposable emulator with no accounts and networking isolated at the host. The flag confirms the operator checked that condition. The script also checks guest settings and the IPv4 routing table. It approves one synthetic Coffee request, checks foreground package ownership, uses Back and reads the status and fresh grants in Dayplan. It never taps Save, signs in or reads the receiving app’s controls. These tests cannot verify search results or saved fields.
 

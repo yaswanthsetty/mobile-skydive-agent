@@ -20,6 +20,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `5e8451e` | Verified APK signatures on both disposable test copies and installed them sequentially on one isolated API 35 x86_64 emulator. | No release key, physical device or account. |
 | `98cb31f` | Added seven black-box suites. Reproduced enabled Calendar approval with an incomplete preview on a short screen during further testing. | No handoff dispatch in those suites. |
 | `dba5657` | Both API 36 builds passed 16 session and 20 planner cases, voice assertions, Back and AppFunctions tests and 17 manifest mutations total. Verified signatures and reinstalled both on API 35. Both rejected clipped reviews. Retested ordinary reviews and packing on the default build and denial on the preview. | Microphone access remained denied. |
+| `faccc3c` | Exercised the real Android intent adapter, package focus, Back, result notices and reset of both grants on the default APK. | Offline synthetic requests only. No evidence of an event save or search results. |
 
 ## Emulator evidence
 
@@ -29,15 +30,18 @@ The existing API 35 Google Play image ran with temporary offline data and no hos
 | --- | --- |
 | `packing`, `timeout` | Missing or partial consent caused no changes. Stop, a row touch and Back interrupted before the scheduled click. Pack preserved a manual check. Approving one removal left the other two items checked. Waiting 62 seconds expired approval. |
 | `guide` | Manual steps skipped a checked item. Returning from Home showed the same three checkmarks, cleared grants and no pending removal. Outline pixels were not inspected. |
+| `interrupt` | Stop between clicks preserved Water alone. An off-target tap ended guidance without checking Torch. Rotation during removal dropped transient state, left Stop available in landscape and restored portrait without approval. |
+| `sleep` | Android reported sleep during packing. After wake, the unattended run had stopped, no row changed and grants were cleared. This did not test a credential-protected lock. |
 | `plan`, `privacy` | Both variants rejected missing grants, preserved the plan on Stop, displayed the omission and verified the shorter schedule after approval. The local capability check showed no microphone grant and closed on Stop. |
 | `handoff` | Samsung Calendar was unavailable. Google Calendar and Maps resolved on this image. Stop canceled each review before launch. |
+| `review-timeout` | Waited 62 seconds with Maps approval enabled. Dayplan removed approval, showed expiry and required both grants again. |
 | `maps-return`, `calendar-return` | Separate offline tests approved a synthetic coffee shop query and a Coffee calendar draft. Android focused the matching package each time. After Back, Dayplan reported an unverified outcome and both grants were blank on the next review. No external UI tree, login, save or search result was inspected. |
 | `voice` | Android microphone permission denied, including the repeated prompt. Dayplan reported denial and cleared both pre-dialog grants. New in-app grants alone failed to start listening or create a proposal. No microphone or recognition service test with granted access. |
 | `clipped` | Reproduced enabled approval at 1080×1300 and 420 dpi. The updated preview canceled the review before offering approval. This conservative rule may prevent handoffs on small screens or with larger fonts. |
 
 ## Next evidence needed
 
-1. **Runtime acceptance.** Only the existing emulator and these two APKs are authorized. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring other OS images, separate audio permission or additional fixtures. Do not use real accounts.
+1. **Runtime acceptance.** Only the existing emulator and these two APKs are authorized. Only API 35 has a local system image. The [test matrix](scope.md#runtime-test-matrix) includes checks requiring API 34 and 36 images, separate audio permission or other fixtures for obscured touches, secure windows and sensitive rows. Do not use real accounts.
 2. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
 
 ## Phase 1 · Local planning and scoped actions

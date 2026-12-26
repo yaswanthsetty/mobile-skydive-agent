@@ -14,7 +14,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--serial", required=True)
 parser.add_argument("--profile", required=True, type=Path, help="Expected isolated emulator data path")
 parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "handoff", "voice",
-                                      "privacy", "clipped", "maps-return", "calendar-return"])
+                                      "privacy", "clipped", "maps-return", "calendar-return",
+                                      "review-timeout", "interrupt", "sleep"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -186,6 +187,79 @@ def timeout():
     idle("100")
     find("Session expired.")
     print("PASS 60 second deadline without approval")
+
+
+def review_timeout():
+    press("Coffee ·")
+    press("Review app options")
+    press("Find coffee shops")
+    press("I consent", "Allow only", "Check app and review", delay=1)
+    find("Ready for approval")
+    require(find("Open Google Maps once")["enabled"] == "true", "Expected live review")
+    time.sleep(62)
+    read()
+    find("Stopped. Review expired")
+    require(not matches("Open Google"), "Expired approval still visible")
+    press("Review app options")
+    press("Find coffee shops")
+    for grant in ("I consent", "Allow only"):
+        require(find(grant)["checked"] == "false", "Expired grant reused")
+    press("Stop")
+    print("PASS expired Maps approval discarded with both grants")
+
+
+def interrupt():
+    press("Open local packing")
+    cmd = "; ".join([tap("I consent"), tap("Allow only"), tap("Pack missing"),
+                     "sleep 2", tap("Stop")])
+    shell(cmd)
+    time.sleep(2)
+    read()
+    idle("100")
+    find("Stopped")
+    print("PASS Stop preserves the first verified click and cancels the next")
+    press("I consent", "Allow only", "Guide me")
+    find("Guide · Check Map")
+    press("Torch")
+    idle("100")
+    find("Stopped")
+    print("PASS touching a different row cancels guidance without changing it")
+    press("I consent", "Allow only", "Review and clear", delay=1)
+    find("Uncheck Water")
+    require(shell("wm user-rotation") == "lock 0", "Expected locked portrait fixture")
+    try:
+        shell("wm user-rotation lock 1")
+        time.sleep(2)
+        read()
+        require(find("Stop")["enabled"] == "true", "Stop unavailable in landscape")
+        require(not matches("Uncheck "), "Approval survived recreation")
+        require(int(re.findall(r"\d+", find("Stop")["bounds"])[2]) > 1080, "No landscape layout")
+    finally:
+        shell("wm user-rotation lock 0")
+        time.sleep(2)
+    read()
+    idle("000")
+    require(not matches("Uncheck "), "Approval resumed on return to portrait")
+    print("PASS rotation discards transient list and approval, Stop available in landscape")
+
+
+def sleep_interrupt():
+    press("Open local packing")
+    cmd = "; ".join([tap("I consent"), tap("Allow only"), tap("Pack missing"),
+                     "sleep 0.25", "input keyevent KEYCODE_SLEEP"])
+    try:
+        shell(cmd)
+        time.sleep(3)
+        require("mWakefulness=Asleep" in shell("dumpsys power | grep mWakefulness="),
+                "Sleep not established")
+    finally:
+        shell("input keyevent KEYCODE_WAKEUP")
+    time.sleep(3)
+    # A locked guest must be left alone. Never attempt to dismiss the keyguard.
+    read()
+    idle("000")
+    find("Stopped")
+    print("PASS sleep interrupted packing, no resumption on wake")
 
 
 def plan():
@@ -372,4 +446,5 @@ if __name__ == "__main__":
     launch()
     {"packing": packing, "guide": guide, "timeout": timeout, "plan": plan,
      "handoff": handoff, "voice": voice, "privacy": privacy, "clipped": clipped,
-     "maps-return": maps_return, "calendar-return": calendar_return}[args.suite]()
+     "maps-return": maps_return, "calendar-return": calendar_return,
+     "review-timeout": review_timeout, "interrupt": interrupt, "sleep": sleep_interrupt}[args.suite]()
