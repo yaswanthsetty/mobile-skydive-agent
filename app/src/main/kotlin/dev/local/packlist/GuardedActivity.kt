@@ -186,7 +186,8 @@ abstract class GuardedActivity : Activity() {
                 !lock.isKeyguardLocked && !lock.isDeviceLocked,
             protectedWindow = flags and WindowManager.LayoutParams.FLAG_SECURE != 0,
             safePanel = panel.isShown && panel.isAttachedToWindow && !panel.isAccessibilityDataSensitive &&
-                panel.rootView === window.decorView && fullyVisible(stop)
+                panel.rootView === window.decorView && fullyVisible(stop) &&
+                stop.isClickable && stop.hasOnClickListeners() && stop.text == "Stop"
         )
     }
 

@@ -63,8 +63,7 @@ class Session(private val panel: Panel, private val now: () -> Long) {
         if (now() >= deadline) return stop("Session expired.")
         when (ticket.goal) {
             Goal.PACK -> execute(ticket)
-            Goal.CLEAR -> guarded { requireSafe() }
-            Goal.GUIDE -> guarded { check(inspect() == expected) }
+            Goal.CLEAR, Goal.GUIDE -> guarded { check(inspect() == expected) }
         }
     }
 

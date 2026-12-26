@@ -98,8 +98,14 @@ class MainActivity : GuardedActivity() {
                     // Require a distinct, deliberate press for each new item.
                     handler.postDelayed({
                         if (session.status === current) {
+                            session.tick(current)
+                            if (session.status !== current) return@postDelayed render()
                             approve.isEnabled = true
+                            if (!reviewVisible(current)) return@postDelayed cancel()
                             approve.setOnClickListener {
+                                if (session.status !== current || !reviewVisible(current)) {
+                                    return@setOnClickListener cancel()
+                                }
                                 session.approveClear(current)
                                 render()
                             }
@@ -115,17 +121,24 @@ class MainActivity : GuardedActivity() {
         if (current is Status.Pending) schedule(current)
     }
 
+    private fun reviewVisible(ticket: Status.Pending) =
+        fullyVisible(rows.getValue(ticket.item)) && fullyVisible(approve) &&
+            approve.text == "Uncheck ${ticket.item.label}"
+
     private fun schedule(ticket: Status.Pending) {
         handler.postDelayed({
             if (session.status === ticket) {
                 session.tick(ticket)
-                if (session.status === ticket && ticket.goal == Goal.GUIDE &&
-                    highlighted?.let { fullyVisible(it) } != true) {
-                    session.stop("Stopped. The guide target is not fully visible.")
+                if (session.status === ticket && !fullyVisible(rows.getValue(ticket.item))) {
+                    session.stop("Stopped. The target is not fully visible.")
+                }
+                if (session.status === ticket && ticket.goal == Goal.CLEAR &&
+                    approve.isEnabled && !reviewVisible(ticket)) {
+                    session.stop("Stopped. Check the removal prompt.")
                 }
                 if (session.status === ticket) schedule(ticket) else render()
             }
-        }, if (ticket.goal == Goal.GUIDE) 300 else 1_500)
+        }, if (ticket.goal == Goal.PACK) 1_500 else 300)
     }
 
     override fun cancel() {
@@ -149,6 +162,7 @@ class MainActivity : GuardedActivity() {
             val box = list.getChildAt(index)
             check(box is CheckBox && box === rows[item] && box.isShown && box.isEnabled &&
                 box.isClickable && !box.isAccessibilityDataSensitive && !box.onCheckIsTextEditor())
+            check(box.text == item.label)
             return box
         }
 
@@ -160,7 +174,9 @@ class MainActivity : GuardedActivity() {
         override fun click(item: Item): Boolean {
             automatedClick = true
             try {
-                return target(item.ordinal, item).performClick()
+                val box = target(item.ordinal, item)
+                check(fullyVisible(box))
+                return box.performClick()
             } finally {
                 automatedClick = false
             }

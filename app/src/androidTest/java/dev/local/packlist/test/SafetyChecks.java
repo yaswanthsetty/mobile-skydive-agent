@@ -26,7 +26,9 @@ public final class SafetyChecks extends Instrumentation {
     private String suite;
     private enum Case {
         CONTROL, SECURE_BEFORE, SENSITIVE_BEFORE, SECURE_DURING, SENSITIVE_DURING,
-        STOP_HIDDEN, OBSCURED, PARTIAL, STOP_TRANSPARENT, BAR_TRANSPARENT, STOP_CLIPPED, STOP_SENSITIVE
+        STOP_HIDDEN, OBSCURED, PARTIAL, STOP_TRANSPARENT, BAR_TRANSPARENT, STOP_CLIPPED, STOP_SENSITIVE,
+        STOP_INERT, STOP_RELABELED, PACK_TRANSPARENT, PACK_CLIPPED, PACK_RELABELED,
+        CLEAR_SENSITIVE, CLEAR_TRANSPARENT, CLEAR_RELABELED
     }
 
     @Override public void onCreate(Bundle arguments) {
@@ -311,16 +313,20 @@ public final class SafetyChecks extends Instrumentation {
             int[] changes = {0};
             Button[] start = new Button[1];
             CheckBox[] grants = new CheckBox[2];
+            boolean clear = scenario == Case.CLEAR_SENSITIVE || scenario == Case.CLEAR_TRANSPARENT ||
+                    scenario == Case.CLEAR_RELABELED;
             ui(() -> {
                 // Bind only the known synthetic controls before applying any protection.
                 View root = activity.getWindow().getDecorView();
+                CheckBox water = (CheckBox) find(root, "Water");
+                if (clear) water.setChecked(true);
                 CheckBox last = null;
                 for (String name : new String[]{"Water", "Map", "Torch"}) {
                     last = (CheckBox) find(root, name);
-                    check(last != null && !last.isChecked(), "initial state");
+                    check(last != null && last.isChecked() == (clear && last == water), "initial state");
                     last.setOnCheckedChangeListener((button, checked) -> changes[0]++);
                 }
-                start[0] = (Button) find(root, "Pack missing items");
+                start[0] = (Button) find(root, clear ? "Review and clear" : "Pack missing items");
                 grants[0] = (CheckBox) find(root, "I consent to one run");
                 grants[1] = (CheckBox) find(root, "Allow only Dayplan (" + APP + ")");
                 for (CheckBox grant : grants) grant.performClick();
@@ -339,10 +345,18 @@ public final class SafetyChecks extends Instrumentation {
                 if (scenario == Case.BAR_TRANSPARENT) ((View) stop.getParent()).setAlpha(0f);
                 if (scenario == Case.STOP_CLIPPED) stop.setTranslationX(root.getWidth());
                 if (scenario == Case.STOP_SENSITIVE) stop.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
+                if (scenario == Case.STOP_INERT) stop.setOnClickListener(null);
+                if (scenario == Case.STOP_RELABELED) ((Button) stop).setText("Other");
                 check(start[0].performClick(), "start");
                 boolean shouldStart = scenario == Case.CONTROL || scenario == Case.SECURE_DURING ||
-                        scenario == Case.SENSITIVE_DURING;
+                        scenario == Case.SENSITIVE_DURING || scenario == Case.PACK_TRANSPARENT ||
+                        scenario == Case.PACK_CLIPPED || scenario == Case.PACK_RELABELED || clear;
                 check(start[0].isShown() != shouldStart, "incorrect initial admission");
+                if (scenario == Case.PACK_TRANSPARENT) water.setAlpha(0f);
+                if (scenario == Case.PACK_CLIPPED) water.setTranslationX(root.getWidth());
+                if (scenario == Case.PACK_RELABELED) water.setText("Other");
+                if (scenario == Case.CLEAR_SENSITIVE)
+                    last.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
                 if (scenario == Case.SECURE_DURING) activity.getWindow().addFlags(SECURE);
                 if (scenario == Case.SENSITIVE_DURING) last.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
                 if (scenario == Case.SECURE_BEFORE || scenario == Case.SECURE_DURING)
@@ -350,6 +364,18 @@ public final class SafetyChecks extends Instrumentation {
                 if (scenario == Case.SENSITIVE_BEFORE || scenario == Case.SENSITIVE_DURING)
                     check(last.isAccessibilityDataSensitive(), "sensitivity absent");
             });
+            if (scenario == Case.CLEAR_TRANSPARENT || scenario == Case.CLEAR_RELABELED) {
+                SystemClock.sleep(1000);
+                ui(() -> {
+                    View root = activity.getWindow().getDecorView();
+                    TextView approval = find(root, "Uncheck Water");
+                    check(approval != null && approval.isShown() && approval.isEnabled(), "expected approval");
+                    // Change after arming, then dispatch in this same main-thread turn.
+                    if (scenario == Case.CLEAR_TRANSPARENT) find(root, "Water").setAlpha(0f);
+                    else approval.setText("Uncheck Torch");
+                    check(approval.performClick(), "dispatch approval");
+                });
+            }
             // Run past the first scheduled step. The control must actually execute.
             SystemClock.sleep(scenario == Case.CONTROL ? 5200 : 2100);
             ui(() -> {

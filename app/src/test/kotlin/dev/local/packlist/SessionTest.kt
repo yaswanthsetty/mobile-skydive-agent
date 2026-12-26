@@ -100,6 +100,28 @@ fun main() {
         stopped()
         check(clicks == 3)
     }
+    test("clear discards stale review on a non-target change before approval") {
+        packed()
+        start(Goal.CLEAR)
+        val old = ticket()
+        step()
+        check(ticket() === old && clicks == 0)
+        rows = rows.map { if (it.item == Item.TORCH) it.copy(checked = false) else it }
+        step()
+        stopped()
+        session.approveClear(old)
+        check(clicks == 0)
+    }
+    test("clear cancels on protection during passive review") {
+        packed()
+        start(Goal.CLEAR)
+        val old = ticket()
+        onRead = { env = env.copy(protectedWindow = true) }
+        step()
+        stopped()
+        session.approveClear(old)
+        check(clicks == 0)
+    }
     test("clear requires fresh approval per target, rejects replay") {
         packed()
         start(Goal.CLEAR)

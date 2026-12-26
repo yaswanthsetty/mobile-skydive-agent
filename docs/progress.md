@@ -42,6 +42,7 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | `e2684c8` | Both variants passed 12 Android 16 safety fixtures and the full host suites, including 37 manifest mutations. Reran planning and handoff reviews on the default APK, voice denial and Back gestures on the preview. | Earlier Android versions were tested before this visibility fix. |
 | `16abf07` | Both API 36 variants passed five intercepted outgoing intent and return tests. Reconfirmed the account-free Calendar redirect on the default APK. | No field-level verification inside a receiver. |
 | `c0f3af5` | Both builds passed six intercepted contracts. Preview passed four synthetic voice results and OS denial. Default passed actual Maps return with fresh grants. | No search or calendar outcome verified. |
+| `e788dc9` | Both host builds passed 19 session cases, 26 planner cases, voice, Back, AppFunctions and 37 manifest checks. API 36 preview repeated denial, four synthetic voice results and six intercepted contracts. | Partial interruptions and cleanup exceptions used fakes. No audio. |
 | `102321e` baseline | Retested a real Google Calendar draft on API 36 revision 7 using the default APK. Android focused Calendar then Google Play services. The harness withheld Back. | No sign-in, return, field mapping in Calendar or save observed. |
 
 ## Emulator evidence
@@ -77,6 +78,8 @@ The `outline` test used checkbox positions from the UI tree and checked the midd
 After the API 34 change, a fresh API 36 profile passed `back-gesture`, `guide`, `packing` and `required` on the default variant and `voice`, `back-gesture` and `privacy` on the preview. Both variants passed the initial eight [instrumentation checks](../app/src/androidTest/java/dev/local/packlist/test/SafetyChecks.java). The control changed all three synthetic rows. A secure window or a sensitive non-target row blocked initial admission and interrupted an admitted run. A hidden Stop blocked admission. Synthetic full and partial obscuration flags cleared pre-run grants. No screenshots or other apps were involved in instrumentation.
 
 A follow-up test reproduced admission with a transparent Stop button. The updated visibility check rejects transparent or sensitive ancestors as well as missing or clipped controls. After rebuilding, both API 36 variants passed all 12 instrumentation cases. The additional cases covered a transparent Stop, a transparent parent bar, a displaced Stop outside the viewport and a sensitive Stop. Normal approval, schedule verification and canceled handoffs still passed on the default build. These are targeted retests. The full API 34 and 35 matrices were not repeated after this change.
+
+The expanded safety suite adds eight cases for an inert or mislabeled Stop, a transparent, displaced or renamed packing target, a newly sensitive row during removal review and changes to the row or approval label in the same UI turn as a press. One positive control packs three rows. The other 19 cases require zero agent mutations and cleared grants.
 
 The API 36 profiles were stopped and removed. Their test packages, temporary identities, ADB keys, guest data, logs and download archive were removed from the project scratch area. The SDK images and unsigned project builds remain local.
 
@@ -134,6 +137,7 @@ The temporary API 34 profile was shut down and removed along with its local ADB 
 - [x] Exercise interruption, screen sleep, rotation, missing handlers and both 60-second expiry paths on API 36. The 1080×1300 Calendar test refused clipped approval.
 - [x] Repeat local consent, cancellation, planning, rotation, guide, deadline and handoff return checks on API 34.
 - [x] On Android 16 exercise both variants with real secure-window and accessibility sensitivity flags before and during packing. Verify hidden, transparent, clipped and sensitive Stop refusal and both obscured touch flags in-process.
+- [x] Recheck pending removal against the whole list, reject altered labels and require a fully visible target before a click. Two additional host cases exercise changes and new protection during review. Both Android 16 variants passed the 20-case safety suite. The default also passed targeted `packing`, `guide` and `interrupt` regressions including rotation.
 - [ ] Test delivery of real obscured touches and credential lock on authorized fixtures. Validate actual destination fields and outcomes independently with synthetic data.
 - [x] Compile both APKs against Platform 36 revision 2 with Build Tools 36.0.0. Inspect the packaged compile, target and minimum levels. The APKs report 36, 36 and 34 respectively.
 - [ ] Review current distribution policies again before considering release.
