@@ -18,6 +18,12 @@ The initial checklist attempt failed. A diagnostic repetition confirmed the firs
 
 The revised driver reports a single canceled no-focus result without printing the runner payload. It checks locked portrait before launching the interruption suite as well as before Home. Both new host cases failed before the driver fix and all 20 then passed. The unchanged APKs passed the 14 `agent` cases and the visible `agent-ui` checks for missing consent, Stop, override, Back and one verified click.
 
+**Two-screen checks.** Driver change `3e07444` was pushed. On the same APKs, `agent-summary` passed all 15 cases and `agent-labels` passed all seven, including five refusals and two unverified destinations. The visible `agent-trip` flow passed fresh approvals, cancellation, both read-only values, manual return without grants and edit revocation.
+
+**Driver hardening.** A host regression reproduced the driver accepting a longer approval label by prefix. The driver now checks exact preview tap labels, the full disclosure, the expected deadline, both source rows, Stop and the state of all review controls. The shared tap parser rejects negative or malformed bounds. All 22 Python tests passed. These are harness changes. No new permission or app action was added.
+
+On this profile, `agent-trip-interrupt` refused to start with free rotation. After locking portrait the next attempt stopped at the second rotation check before Home because the setting had reverted. After restoring portrait and observing it remain locked for 15 seconds, a targeted repeat passed with the stricter review checks. Home canceled the pending navigation. Rotation cleared prior verification and grants. Portrait was restored. The source of the rotation reset is undetermined.
+
 ### Earlier Android 16 run
 
 **Handoff.** The API 36 two-screen checks passed within the synthetic scope below. The app fix `37de95f` and driver update `e5faaab` were pushed to private main. The final driver addition in this entry is `agent-trip-grant-timeout`. It passed on those APKs after waiting 62 seconds with consent alone. The checklist stayed checked, consent cleared and the late app grant alone could not arm review. Fresh selections armed review and Stop prevented navigation. All 18 Python tests passed again. The emulator was stopped and its profile, keys, logs and signed test copies removed.
@@ -262,7 +268,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 
 - [x] Repeat the two-screen approval, interruption and read-back checks on API 36. Reject the tested source change before dispatch. Report either altered destination field as unverified with no retry.
 - [x] On API 36, expire partial consent before summary review, refuse the later app grant alone and require two fresh selections. Confirm Stop prevents navigation after fresh setup.
-- [ ] On a separately authorized offline API 34 profile, repeat the seven label regressions and two-screen launcher checks with the updated driver. Require the same refusals, unverified results and grant-free return as on API 36.
+- [x] Repeat the seven label regressions and two-screen launcher checks on an authorized offline API 34 profile. The same refusals, unverified results and grant-free return were observed as on API 36. The stricter pre-approval driver passed a targeted `agent-trip` repeat on API 34.
 
 - [x] Build an opt-in, permission-free source set with a non-exported review activity. Require one approval for one known widget click. Verify original row identities and exactly one expected change. Reject missing, duplicate, clipped, inaccessible or changed targets, stale approvals and replay. Clear grants on interruption and never retry an uncertain dispatch.
 - [x] Repeat the original one-click approval and refusal cases on API 34, including timeout and clipped-screen refusal.

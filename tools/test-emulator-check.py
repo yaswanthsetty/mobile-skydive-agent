@@ -171,6 +171,41 @@ class WindowChecks(unittest.TestCase):
                         read=lambda: None, shell=lambda cmd: self.assertEqual(cmd.count(self.window), 2)):
             press("Stop", "Stop", delay=0)
 
+    def test_preview_taps_reject_prefixes_and_untrusted_bounds_before_input(self):
+        press = self.api["press"]
+        label = "Approve · Check Day pass"
+        target = dict(text=label, enabled="true", clickable="true", bounds="[10,30][120,100]")
+        invalid = [dict(target, text=label + " and continue"), dict(target, bounds="[-10,30][120,100]"),
+                   dict(target, bounds="10,30,120,100"), dict(target, bounds="[10,30][120,100] extra")]
+        for bad in invalid:
+            with patch.dict(press.__globals__, agent=True, nodes=[bad], observed_window=self.window,
+                            shell=lambda _: self.fail("Unexpected input")):
+                with self.assertRaises(RuntimeError):
+                    press(label, delay=0)
+
+    def test_review_requires_exact_disclosure_controls_and_source_values(self):
+        check = self.api["check_preview_review"]
+        labels = ["Agent Preview", "Stop", "Open local summary · 60 seconds", "Approve · Open trip summary",
+                  "Open Trip summary in Dayplan. It will show Day pass as ready and Travel bag as still needed. "
+                  "No rows change and nothing is sent.", "Day pass", "Travel bag", "I consent to one local review",
+                  "Allow only Dayplan (dev.local.packlist)", "Review trip summary"]
+        valid = [dict(text=text, enabled="true" if i < 7 else "false",
+                      checkable="true" if 5 <= i <= 8 else "false", checked="true" if i == 5 else "false",
+                      clickable="false" if i in (0, 2, 4) else "true") for i, text in enumerate(labels)]
+        check(valid, opening=True)
+        for wrong in (valid[:-1], valid + [valid[3]], valid + [dict(valid[3], text="Extra")]):
+            with self.assertRaises(RuntimeError):
+                check(wrong, opening=True)
+        for i, node in enumerate(valid):
+            for attr in node:
+                changed = dict(node)
+                changed[attr] = node[attr] + " extra" if attr == "text" else (
+                    "false" if node[attr] == "true" else "true")
+                with self.assertRaises(RuntimeError):
+                    check(valid[:i] + [changed] + valid[i+1:], opening=True)
+        with self.assertRaises(RuntimeError):
+            check(valid, opening=False)
+
     def test_focus_loss_invalidates_old_coordinates_and_does_not_dump(self):
         read = self.api["read"]
         with patch.dict(read.__globals__, nodes=[dict(text="old")], observed_window=self.window,
