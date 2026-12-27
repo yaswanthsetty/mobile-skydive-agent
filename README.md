@@ -32,6 +32,7 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-sum
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-labels
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-grant-timeout
+python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-grant-interrupt
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-timeout
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-interrupt
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-split
@@ -46,6 +47,8 @@ The `agent-trip` check compares the visible labels, control states, field order 
 Before each preview approval, the driver independently compares the full disclosure, destination, source values, deadline, Stop, cleared grants and button states. Preview taps require exact labels. The shared test driver rejects malformed or negative tap bounds. These checks run in the test harness and grant no additional app capabilities.
 
 The `agent-trip-interrupt` check requires a disposable emulator locked to portrait. It checks for `wm user-rotation` reporting `lock 0` before launch and again before Home. It sends Home during review, resumes the existing task and verifies empty grants. It then rotates during a fresh review and restores portrait. Rotation must discard the in-memory checklist verification.
+
+`agent-trip-grant-interrupt` tests the earlier setup stage. It confirms both grants are selected, interrupts with Stop or Home, then checks that neither grant survives and an immediate review request fails. Both Home suites expect the stock Google APIs fixture launcher (`com.google.android.apps.nexuslauncher`) for user 0. The driver checks only focus metadata while away from Dayplan. It stops on missing, ambiguous or unexpected focus and rechecks the test target before returning.
 
 Keep the signed test runner in `build/emulator-check/safety-tests.apk` until testing ends. Before instrumentation starts, the Python driver checks the installed runner's base APK against that file, its test-only flag and its registration for Dayplan. A missing or mismatched copy stops the test.
 

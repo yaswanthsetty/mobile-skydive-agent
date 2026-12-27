@@ -75,6 +75,49 @@ class WindowChecks(unittest.TestCase):
                         launch()
                 self.assertEqual(["wm user-rotation"], calls)
 
+    def test_home_requires_expected_focus_before_resuming_and_reading(self):
+        resume = self.api["resume_preview_after_home"]
+        preview = self.window.replace(".PlannerActivity", ".agent.AgentPreviewActivity")
+        home = "mCurrentFocus=Window{aaaa u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}"
+        for origin in (None, self.window, preview.replace("u0", "u1")):
+            with patch.dict(resume.__globals__, observed_window=origin, shell=lambda _: self.fail("Unexpected input")):
+                with self.assertRaises(RuntimeError):
+                    resume()
+        for focus in ("", self.focus, home + "\n" + home, home.replace("u0", "u1"),
+                      home.replace("nexuslauncher", "nexuslauncher.other"), home):
+            calls = []
+
+            def shell(command):
+                if command == "dumpsys window | grep mCurrentFocus":
+                    return focus
+                calls.append(command)
+
+            with patch.dict(resume.__globals__, observed_window=preview, shell=shell, LAUNCHER="preview",
+                            check_target=lambda: calls.append("identity"), read=lambda: calls.append("read")), \
+                    patch("time.sleep"):
+                if focus == home:
+                    resume()
+                else:
+                    with self.assertRaises(RuntimeError):
+                        resume()
+            expected = [self.api["guarded_input"]("input keyevent HOME", preview)]
+            if focus == home:
+                expected += ["identity", "preview -f 0x10200000", "read"]
+            self.assertEqual(calls, expected)
+
+    def test_home_rejects_replaced_preview_window(self):
+        resume = self.api["resume_preview_after_home"]
+        preview = self.window.replace(".PlannerActivity", ".agent.AgentPreviewActivity")
+        home = "mCurrentFocus=Window{aaaa u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}"
+
+        def replaced():
+            resume.__globals__["observed_window"] = preview.replace("ab123", "ab124")
+
+        with patch.dict(resume.__globals__, observed_window=preview, shell=lambda _: home,
+                        check_target=lambda: None, read=replaced), patch("time.sleep"):
+            with self.assertRaisesRegex(RuntimeError, "window changed"):
+                resume()
+
     def test_late_ready_marker_cannot_trigger_input_after_failure(self):
         collect = self.api["review_interruption"]
         with patch("subprocess.Popen") as popen, patch("threading.Timer"), \

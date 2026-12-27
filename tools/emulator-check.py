@@ -24,7 +24,7 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "agent", "agent-ui", "agent-timeout", "agent-lock", "agent-sleep-review",
                                       "agent-compact", "agent-summary", "agent-trip", "agent-trip-timeout",
                                       "agent-trip-interrupt", "agent-split", "agent-labels",
-                                      "agent-trip-grant-timeout"])
+                                      "agent-trip-grant-timeout", "agent-trip-grant-interrupt"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -1150,6 +1150,23 @@ def check_preview_review(visible, opening):
                 "Unexpected preview review control")
 
 
+def resume_preview_after_home():
+    origin = observed_window
+    expected = ".agent.AgentPreviewActivity}"
+    require(origin and " u0 " + PKG + "/" in origin and
+            origin.split("/", 1)[1] in (expected, PKG + expected), "Expected the preview review window")
+    shell(guarded_input("input keyevent HOME"))
+    time.sleep(1)
+    # Check only the stock fixture's focus metadata. No tree or input on Home.
+    focus = shell("dumpsys window | grep mCurrentFocus")
+    home = focused_window(focus, ("com.google.android.apps.nexuslauncher",))
+    require(" u0 " in home, "Unexpected launcher user")
+    check_target()
+    shell(LAUNCHER + " -f 0x10200000")
+    read()
+    require(origin == observed_window, "Preview window changed on return")
+
+
 def agent_ui():
     def idle(checked=False):
         find("Stop")
@@ -1207,6 +1224,25 @@ def agent_ui():
     press("Review trip summary")
     idle(checked=True)
     find("Stopped")
+    if args.suite == "agent-trip-grant-interrupt":
+        for interrupt in ("Stop", "Home"):
+            press(PREVIEW_CONSENT, PREVIEW_ALLOW)
+            require(all(find(label)["checked"] == "true" for label in (PREVIEW_CONSENT, PREVIEW_ALLOW)),
+                    "Expected two live setup grants")
+            require(not matches("Approve ·") and not matches("Trip summary"), "Early dispatch or approval")
+            if interrupt == "Home":
+                resume_preview_after_home()
+            else:
+                press("Stop")
+            idle(checked=True)
+            find("Stopped")
+            press("Review trip summary", delay=1.1)
+            idle(checked=True)
+            find("Stopped")
+        review_trip()
+        interrupt_review("Stop", True)
+        print("PASS Stop and Home cleared both setup grants, fresh review stopped without navigation")
+        return
     if args.suite == "agent-trip-grant-timeout":
         # The verified pass can survive setup expiry. The first grant cannot.
         origin = observed_window
@@ -1239,13 +1275,7 @@ def agent_ui():
         return
     if args.suite == "agent-trip-interrupt":
         require(shell("wm user-rotation") == "lock 0", "Expected locked portrait fixture")
-        shell(guarded_input("input keyevent HOME"))
-        time.sleep(1)
-        # Observe only the change in focus, never inspect the launcher's tree.
-        require(PKG + "/" not in shell("dumpsys window | grep mCurrentFocus"), "No focus loss")
-        check_target()
-        shell(LAUNCHER + " -f 0x10200000")
-        read()
+        resume_preview_after_home()
         idle(checked=True)
         find("Stopped")
         review_trip()
