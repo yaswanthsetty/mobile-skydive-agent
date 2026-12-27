@@ -41,6 +41,8 @@ Full builds include JVM tests, Android SDK interface tests and packaged DEX and 
 
 For approved emulator work, follow the [preview instructions](README.md#agent-preview). Verify the serial, absolute AVD data path, guest API, offline settings and installed APK identity. Use one UI suite at a time. Start with `agent`, `agent-ui`, `agent-summary` and `agent-trip`. Run the timeout, interruption, split-screen and compact checks on their documented fixtures. Restore temporary display settings even after failure. Stop only the verified temporary profile and remove only its confirmed disposable scratch files and keys.
 
+Treat a missing focus result as a failed run. Check the foreground owner and guest readiness before a new attempt. Never click through a system error or a different app to make a fixture pass. Confirm portrait lock after boot as well as after a display reset, before starting `agent-trip-interrupt`.
+
 ## Evidence and delivery
 
 For reproducibility, record the source revision and any uncommitted test harness changes separately. Keep matching local signed app and runner copies until the last check completes. Recheck rotation after changing display size. A stopped or missing test session is not a pass.

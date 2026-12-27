@@ -51,6 +51,30 @@ class WindowChecks(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 verify(invalid, expected)
 
+    def test_no_focus_is_a_sanitized_failure_only_for_one_canceled_case(self):
+        verify = self.api["check_completion"]
+        failed = "INSTRUMENTATION_RESULT: summary=FAIL SUCCESS no focus"
+        canceled = "INSTRUMENTATION_CODE: 0"
+        with self.assertRaisesRegex(RuntimeError, "did not gain focus"):
+            verify([failed, canceled], "PASS")
+        for wrong in ([failed, canceled, canceled], [failed, "INSTRUMENTATION_CODE: -1"],
+                      [failed + " unexpected detail", canceled], [failed, failed, canceled]):
+            with self.assertRaisesRegex(RuntimeError, "conflicting") as error:
+                verify(wrong, "PASS")
+            self.assertNotIn("unexpected detail", str(error.exception))
+
+    def test_interruption_requires_portrait_before_launch_or_touch(self):
+        launch = self.api["launch"]
+        with patch.object(self.api["args"], "suite", "agent-trip-interrupt"):
+            for setting in ("free", "lock 1", "", "lock 0\nfree"):
+                calls = []
+                with patch.dict(launch.__globals__, agent=True, check_target=lambda: None,
+                                shell=lambda cmd: calls.append(cmd) or setting,
+                                read=lambda: self.fail("Unexpected launch")):
+                    with self.assertRaisesRegex(RuntimeError, "portrait"):
+                        launch()
+                self.assertEqual(["wm user-rotation"], calls)
+
     def test_late_ready_marker_cannot_trigger_input_after_failure(self):
         collect = self.api["review_interruption"]
         with patch("subprocess.Popen") as popen, patch("threading.Timer"), \

@@ -12,9 +12,17 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
+**Android 14 rerun.** Built Agent Preview and its test-only runner from `13eddb2` with the existing SDK 36 and Build Tools 36.0.0. The host rerun passed 87 agent, 24 session and 30 planner cases plus voice checks. The preview build and both signatures passed. The signed APK had the same three payload files as the unsigned build plus signing metadata. Its manifest passed 20 negative checks. Both installed hashes matched. Only these two APKs were installed on the fresh Google APIs x86_64 API 34 revision 14 profile, 1080×2400 at 420 dpi. Airplane mode was on with Wi-Fi and mobile data off, no IPv4 or default IPv6 route and no microphone grant.
+
+The initial checklist attempt failed. A diagnostic repetition confirmed the first case could not obtain focus. A Bluetooth system error dialog owned the foreground. Cold boot without virtual Bluetooth hardware did not resolve it. After turning off the guest radio through Android's Bluetooth manager and cold-booting the same profile with default virtual hardware, the system reported the radio off and the launcher focused. No dialog input or system package changes were used. This sequence establishes recovery on this fixture, not the underlying cause.
+
+The revised driver reports a single canceled no-focus result without printing the runner payload. It checks locked portrait before launching the interruption suite as well as before Home. Both new host cases failed before the driver fix and all 20 then passed. The unchanged APKs passed the 14 `agent` cases and the visible `agent-ui` checks for missing consent, Stop, override, Back and one verified click.
+
+### Earlier Android 16 run
+
 **Handoff.** The API 36 two-screen checks passed within the synthetic scope below. The app fix `37de95f` and driver update `e5faaab` were pushed to private main. The final driver addition in this entry is `agent-trip-grant-timeout`. It passed on those APKs after waiting 62 seconds with consent alone. The checklist stayed checked, consent cleared and the late app grant alone could not arm review. Fresh selections armed review and Stop prevented navigation. All 18 Python tests passed again. The emulator was stopped and its profile, keys, logs and signed test copies removed.
 
-**Next step.** Approval is pending for a fresh offline API 34 profile with only the preview and instrumentation APKs. Repeat `agent-labels`, `agent-summary`, `agent-trip`, `agent-trip-grant-timeout` and the interruption checks using the current driver. Earlier Android 14 evidence predates the label fix. No real assistive input, obscuration flag delivery, or external Calendar or Maps outcome was demonstrated in this run.
+This run did not demonstrate real assistive input, obscuration flag delivery or external Calendar or Maps outcomes.
 
 **Independent test evidence.** The old launcher driver discarded unlabeled controls before inspecting their properties. A synthetic host test reproduced the omission. Driver `e5faaab` checks the preview nodes and window identity before accepting labels. It rejects ambiguous instrumentation completions and late interruption markers. All 18 Python tests passed, including malformed tree and completion cases and a mock verifying zero input on a late marker. On the unchanged `37de95f` APKs, targeted API 36 reruns of `agent-trip`, `agent-ui`, `agent-trip-interrupt` and `agent-labels` passed with the stricter driver. At 1080×1100, `agent-compact` refused a clipped review. Original size and locked portrait were restored. No new lock test was performed.
 

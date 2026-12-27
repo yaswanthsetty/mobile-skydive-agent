@@ -43,7 +43,7 @@ Each deadline test waits 62 seconds. `agent-timeout` and `agent-trip-timeout` wa
 
 The `agent-trip` check compares the visible labels, control states, field order and original window identity against the expected local summary. Before filtering by text, the launcher tests reject unexpected owners, separate content descriptions, long presses and unlabeled clickable or checkable nodes. They compare focus before and after each tree read. The instrumentation driver requires a single expected summary followed by a single success code.
 
-The `agent-trip-interrupt` check requires a disposable emulator locked to portrait. It sends Home during review, resumes the existing task and verifies empty grants. It then rotates during a fresh review and restores portrait. Rotation must discard the in-memory checklist verification.
+The `agent-trip-interrupt` check requires a disposable emulator locked to portrait. It checks for `wm user-rotation` reporting `lock 0` before launch and again before Home. It sends Home during review, resumes the existing task and verifies empty grants. It then rotates during a fresh review and restores portrait. Rotation must discard the in-memory checklist verification.
 
 Keep the signed test runner in `build/emulator-check/safety-tests.apk` until testing ends. Before instrumentation starts, the Python driver checks the installed runner's base APK against that file, its test-only flag and its registration for Dayplan. A missing or mismatched copy stops the test.
 

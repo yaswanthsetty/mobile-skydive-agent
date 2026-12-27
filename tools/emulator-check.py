@@ -101,6 +101,10 @@ def check_target():
 
 def launch():
     check_target()
+    # Refuse a bad rotation fixture before entering or arming the preview.
+    # The interrupted review checks again immediately before sending Home.
+    if args.suite == "agent-trip-interrupt":
+        require(shell("wm user-rotation") == "lock 0", "Expected locked portrait fixture")
     # Each independent suite needs a fresh Dayplan root. Launcher semantics
     # can instead restore a receiver left on top of a previous test's task.
     shell(LAUNCHER + " -S -f 0x14200000")
@@ -156,6 +160,9 @@ def check_completion(lines, summary):
     # Require a single, ordered result. A matching line cannot override an
     # earlier failure or a second completion. Never echo raw runner output.
     markers = [line.strip() for line in lines if line.strip().startswith(COMPLETION_PREFIXES)]
+    if (len(markers) == 2 and markers[1] == "INSTRUMENTATION_CODE: 0" and
+            re.fullmatch(r"INSTRUMENTATION_RESULT: summary=FAIL [A-Z_]+ no focus", markers[0])):
+        raise RuntimeError("Test activity did not gain focus. Check the offline fixture before rerunning.")
     require(markers == ["INSTRUMENTATION_RESULT: summary=" + summary, "INSTRUMENTATION_CODE: -1"],
             "Missing, conflicting or unsuccessful instrumentation completion")
 
