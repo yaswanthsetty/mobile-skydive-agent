@@ -23,7 +23,7 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "fixture-dialog", "grant-timeout", "sleep-review", "lock", "budget",
                                       "agent", "agent-ui", "agent-timeout", "agent-lock", "agent-sleep-review",
                                       "agent-compact", "agent-summary", "agent-trip", "agent-trip-timeout",
-                                      "agent-trip-interrupt"])
+                                      "agent-trip-interrupt", "agent-split"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -152,6 +152,7 @@ def instrumentation():
                "agent-sleep-review": "PASS agent-sleep-review revoked armed review without dispatch",
                "agent": "PASS 14 owned Agent Preview checks",
                "agent-summary": "PASS 15 trip summary checks",
+               "agent-split": "PASS trip approval revoked and split preview entry refused",
                "agent-compact": "PASS compact Agent Preview refused clipped screen",
                "sleep-review": "PASS sleep-review revoked armed review without dispatch",
                "safety": "PASS 26 synthetic safety checks",
@@ -1186,7 +1187,7 @@ def agent_ui():
 
 if __name__ == "__main__":
     if lock_review or args.suite in ("safety", "contracts", "voice-results", "split", "budget",
-                                    "agent", "agent-compact", "agent-summary"):
+                                    "agent", "agent-compact", "agent-summary", "agent-split"):
         instrumentation()
         raise SystemExit(0)
     launch()

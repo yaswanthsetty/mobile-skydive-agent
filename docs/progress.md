@@ -12,6 +12,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
+**API 34 retest.** The hardening changes were pushed as `cb0c5ad` and the [repository instructions](../AGENTS.md) as `868325d`. After the interruption, the existing temporary profile was cold-booted with guest network isolation. Both installed APK hashes matched the local signed copies. The same Agent Preview passed the original 14 instrumentation cases, all 15 trip summary cases and the stricter visible `agent-trip` flow again. Only the separate runner was then updated for `agent-split`. On Android 14 it verified revocation of an armed summary approval and refused entry from the focused adjacent preview launcher. These checks do not cover physical devices or the two-screen preview on other Android versions.
+
 **Recovered hardening changes.** After the session interrupted at `c5f6081`, the two-field proposal, identity checks and stricter launcher assertions were still in the worktree. The preview now copies both approved values into the proposal. It rejects reuse of source panels or rows in another role. All three full builds passed with 87 agent, 24 session and 30 planner cases plus voice and SDK checks. Manifest checks rejected 18 ordinary, 19 voice and 20 Agent Preview mutations. Thirteen Python tests passed. The stricter API 34 launcher test checked exact labels, ordered read-only fields, Stop, manual return and the same foreground window. No permission or component changed.
 
 **Two-screen Agent Preview.** Implementation `c5f6081` passed both the 14-case original instrumentation suite and the launcher flow through separate approval, navigation, return and manual edit revocation. The earlier API 34 baseline is recorded in `f31d934`. Added separate `CHECK_DAY_PASS` and `OPEN_TRIP_SUMMARY` operations within the preview only. The navigation must start from a verified, unchanged checklist. It consumes new grants and approval, and independently checks both destination fields on the next pre-draw. The host build passed 83 agent cases, 24 session cases, 30 planner cases, voice and SDK checks, 20 negative manifest checks and the packaged DEX and signature checks. Twelve Python runner tests passed.
@@ -275,6 +277,8 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [ ] For a future task with a demonstrated visual gap, require separate capture consent, least scope, revocation, foreground disclosure, bounded queues and no frames after Stop. No approval for a backend, transmission or external account.
 
 ## Phase 3 · Guide and hardening
+
+- [x] On API 34 interrupt a verified checklist’s summary review by launching the preview’s own launcher in an adjacent task. Confirm Android reports focused multi-window mode. The original approval must be hidden, have no listener and reject replay. Stop remains visible and entry cannot trigger a new launch.
 
 - [x] Implement a highlight in an owned view without synthesizing clicks. Advance only on matching user changes. Exit on ambiguity or override.
 - [x] Cancel active work on predictive Back callbacks and interrupted touch streams. Host tests cover dispatcher registration, commit, cancellation, stale callbacks and release.

@@ -37,7 +37,7 @@ git diff --check
 
 Full builds include JVM tests, Android SDK interface tests and packaged DEX and manifest checks. Run the affected variants and all three for shared or isolation changes. Update `build.ps1` and `tools/check-manifest.ps1` together for any approved component change. Add failure-path tests beside success cases. Check `tools/build-fixtures.ps1` when changing shared sources.
 
-For approved emulator work, follow the [preview instructions](README.md#agent-preview). Verify the serial, absolute AVD data path, guest API, offline settings and installed APK identity. Use one UI suite at a time. Start with `agent`, `agent-ui`, `agent-summary` and `agent-trip`. Run the timeout, interruption and compact checks on their documented fixtures. Restore temporary display settings even after failure. Stop only the verified temporary profile and remove only its confirmed disposable scratch files and keys.
+For approved emulator work, follow the [preview instructions](README.md#agent-preview). Verify the serial, absolute AVD data path, guest API, offline settings and installed APK identity. Use one UI suite at a time. Start with `agent`, `agent-ui`, `agent-summary` and `agent-trip`. Run the timeout, interruption, split-screen and compact checks on their documented fixtures. Restore temporary display settings even after failure. Stop only the verified temporary profile and remove only its confirmed disposable scratch files and keys.
 
 ## Evidence and delivery
 

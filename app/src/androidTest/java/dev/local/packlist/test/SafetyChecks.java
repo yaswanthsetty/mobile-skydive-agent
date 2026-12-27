@@ -54,6 +54,12 @@ public final class SafetyChecks extends Instrumentation {
                 finish(Activity.RESULT_OK, result);
                 return;
             }
+            if ("agent-split".equals(suite)) {
+                runTripSplit();
+                result.putString("summary", "PASS trip approval revoked and split preview entry refused");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if ("agent-compact".equals(suite)) {
                 runCompactPreview();
                 result.putString("summary", "PASS compact Agent Preview refused clipped screen");
@@ -117,7 +123,8 @@ public final class SafetyChecks extends Instrumentation {
                     "agent".equals(suite) ? AgentCase.values() : "contracts".equals(suite) ? Return.values() :
                     "budget".equals(suite) ? BudgetCase.values() : Case.values();
             String name = lockSuite() ? "LOCK" :
-                    "split".equals(suite) ? "SPLIT" : "voice-results".equals(suite) ? "VOICE" :
+                    ("split".equals(suite) || "agent-split".equals(suite)) ? "SPLIT" :
+                    "voice-results".equals(suite) ? "VOICE" :
                     passed < cases.length ? cases[passed].name() : "finish";
             String reason = error instanceof AssertionError ? error.getMessage() : error.getClass().getSimpleName();
             result.putString("summary", "FAIL " + name + " " + reason);
@@ -518,6 +525,72 @@ public final class SafetyChecks extends Instrumentation {
     private enum TripCase {
         SUCCESS, NO_GRANTS, STOP, WRONG_APPROVAL, CHANGED_CHECKLIST, PROTECTED_SOURCE,
         WRONG_PASS, WRONG_BAG, DUPLICATE, MISSING, INACCESSIBLE, SENSITIVE, CLIPPED, SECURE, STOP_AFTER
+    }
+
+    private void runTripSplit() {
+        Activity source = startActivitySync(new Intent().setClassName(APP, APP + PREVIEW)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        String launcher = APP + ".agent.PreviewLauncher";
+        ActivityMonitor adjacent = addMonitor(launcher, null, false);
+        Activity[] second = new Activity[1];
+        Button[] original = new Button[1];
+        try {
+            awaitFocus(source);
+            View root = source.getWindow().getDecorView();
+            ui(() -> {
+                check(!source.isInMultiWindowMode(), "expected full screen");
+                armPreview(root);
+            });
+            SystemClock.sleep(1050);
+            ui(() -> press(root, APPROVE_PASS));
+            SystemClock.sleep(450);
+            ui(() -> {
+                check(find(root, "Verified · Only Day pass changed") != null, "unverified click");
+                press(root, ONE);
+                press(root, ONLY);
+                press(root, TRIP_REVIEW);
+            });
+            SystemClock.sleep(1050);
+            ui(() -> {
+                original[0] = (Button) find(root, TRIP_OPEN);
+                check(original[0] != null && original[0].isShown() && original[0].isEnabled() &&
+                        original[0].hasOnClickListeners(), "navigation was never armed");
+                source.startActivity(new Intent().setClassName(APP, launcher)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK |
+                                Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT));
+            });
+            second[0] = waitForMonitorWithTimeout(adjacent, 6000);
+            check(second[0] != null, "no adjacent launcher");
+            awaitFocus(second[0]);
+            SystemClock.sleep(1000);
+            Capture trap = new Capture(Return.CANCELLED);
+            addMonitor(trap);
+            try {
+                ui(() -> {
+                    Activity entry = second[0];
+                    check(entry.hasWindowFocus() && entry.isInMultiWindowMode(), "no focused split");
+                    check(!original[0].hasOnClickListeners() && original[0].getVisibility() == View.GONE,
+                            "original approval survived");
+                    check(!original[0].performClick() && find(root, "Trip summary") == null, "stale approval");
+                    View current = entry.getWindow().getDecorView();
+                    check(find(current, "Stop").isShown(), "missing Stop");
+                    press(current, "Enter preview");
+                    check(trap.calls == 0, "split entry dispatched");
+                });
+                waitForIdleSync();
+                ui(() -> check(trap.calls == 0 && second[0].isInMultiWindowMode() &&
+                        second[0].hasWindowFocus(), "delayed launch or lost split"));
+            } finally {
+                removeMonitor(trap);
+            }
+        } finally {
+            removeMonitor(adjacent);
+            ui(() -> {
+                if (second[0] != null) second[0].finishAndRemoveTask();
+                if (!source.isDestroyed()) source.finishAndRemoveTask();
+            });
+            waitForIdleSync();
+        }
     }
 
     private void runTrip(TripCase scenario) {

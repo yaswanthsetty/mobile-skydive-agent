@@ -32,11 +32,14 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-sum
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-timeout
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-interrupt
+python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-split
 ```
 
 The `agent` and `agent-summary` suites use instrumentation. The remaining suites exercise the launcher and visible controls using the synthetic app tree. Each timeout suite waits 62 seconds during the corresponding review. The runner compares the installed preview to the local signed APK. The separately authorized `agent-sleep-review` and `agent-lock` suites use the same restrictions as the [interruption tests](#offline-emulator-checks) and require `--account-free`. They monitor the Day pass click count and use no screen dump.
 
 The `agent-trip` check compares the visible labels, control states, field order and original window identity against the expected local summary. The `agent-trip-interrupt` check requires a disposable emulator locked to portrait. It sends Home during review, resumes the existing task and verifies empty grants. It then rotates during a fresh review and restores portrait. Rotation must discard the in-memory checklist verification.
+
+Run `agent-split` from full screen with the standard portrait fixture. Instrumentation opens the preview’s own launcher alongside an enabled summary approval. It requires a focused multi-window launcher, a revoked original approval and zero further launches when pressing **Enter preview**. A device that ignores the adjacent launch request cannot pass this check.
 
 On the separate 1080×1100 portrait fixture, run `agent-compact` with the same instrumentation APK. The runner checks that the review button is clipped with Stop visible, exercises setup programmatically, then checks for an unchanged list and cleared grants. This is a refusal test. It does not demonstrate usability at that size.
 
