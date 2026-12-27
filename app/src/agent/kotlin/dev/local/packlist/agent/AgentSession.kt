@@ -11,8 +11,12 @@ data class Screen(val root: Any, val nodes: List<Node>, val page: Page = Page.CH
 
 // No coordinates, supplied strings, arbitrary packages or executable callbacks in a proposal.
 enum class Operation { CHECK_DAY_PASS, OPEN_TRIP_SUMMARY }
-class ActionProposal internal constructor(val operation: Operation) {
+class ActionProposal internal constructor(val operation: Operation, source: Screen) {
     val owner = AGENT_PACKAGE
+    // Copy only the two typed fields, never views or instructions. Dispatch
+    // cannot silently substitute newer widget values for the approved pair.
+    private val fields = source.nodes.associate { it.target to it.checked }
+    fun checked(target: Target) = fields.getValue(target)
 }
 
 enum class ActionResult { VERIFIED, UNVERIFIED, STOPPED }
@@ -27,32 +31,37 @@ fun interface ActionDispatcher {
 }
 
 object SafetyGate {
-    fun permits(screen: Screen, root: Any): Boolean =
-        screen.root === root && screen.nodes.map { it.target } == Target.entries &&
-            screen.nodes.all { it.usable } && screen.nodes[0].identity !== screen.nodes[1].identity
+    fun permits(screen: Screen): Boolean =
+        screen.nodes.map { it.target } == Target.entries &&
+            screen.nodes.all { it.usable && it.identity !== screen.root } &&
+            screen.nodes[0].identity !== screen.nodes[1].identity
 }
 
 // Compare object identities too. Replacing a row with a lookalike breaks the review.
 object ResultVerifier {
     fun matches(before: Screen, after: Screen, clicked: Boolean): Boolean =
-        before.page == Page.CHECKLIST && after.page == before.page &&
-            SafetyGate.permits(after, before.root) && before.nodes.zip(after.nodes).all { (a, b) ->
-            a.identity === b.identity && b.checked == (a.checked || (clicked && a.target == Target.PASS))
-        }
+        before.page == Page.CHECKLIST && after.page == before.page && before.root === after.root &&
+            SafetyGate.permits(before) && SafetyGate.permits(after) &&
+            before.nodes.zip(after.nodes).all { (a, b) ->
+                a.identity === b.identity && b.checked == (a.checked || (clicked && a.target == Target.PASS))
+            }
 
     // Only this action may replace the checklist. Both values must survive
     // the move to distinct, read-only summary fields in the original order.
     fun summary(before: Screen, after: Screen): Boolean =
         before.page == Page.CHECKLIST && after.page == Page.TRIP_SUMMARY &&
-            after.root !== before.root && SafetyGate.permits(after, after.root) &&
-            after.nodes.none { field -> before.nodes.any { it.identity === field.identity } } &&
+            after.root !== before.root && SafetyGate.permits(before) && SafetyGate.permits(after) &&
+            before.nodes.none { it.identity === after.root } &&
+            after.nodes.none { field ->
+                field.identity === before.root || before.nodes.any { it.identity === field.identity }
+            } &&
             before.nodes.map { it.checked } == after.nodes.map { it.checked }
 }
 
 class ApprovalGate {
     var pending: ActionProposal? = null
         private set
-    fun propose(operation: Operation) { pending = ActionProposal(operation) }
+    fun propose(operation: Operation, source: Screen) { pending = ActionProposal(operation, source) }
     fun clear() { pending = null }
     fun consume(ticket: ActionProposal): Boolean {
         if (pending !== ticket) return false
@@ -115,7 +124,7 @@ class SessionController(
         val tree = provider.read()
         val copy = tree.copy(nodes = tree.nodes.toList())
         live(token)
-        check(SafetyGate.permits(copy, copy.root))
+        check(SafetyGate.permits(copy))
         return copy
     }
 
@@ -139,7 +148,7 @@ class SessionController(
                 check(ResultVerifier.matches(checkNotNull(verifiedChecklist), tree, false))
         }
         baseline = tree
-        approval.propose(operation)
+        approval.propose(operation, tree)
     }
 
     fun poll(ticket: ActionProposal) = guarded {

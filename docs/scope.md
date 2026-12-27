@@ -20,6 +20,8 @@ This comparison uses sections 3, 5 and 6 of the supplied report as design goals.
 
 The checklist and trip summary share a non-exported activity. Only `OPEN_TRIP_SUMMARY` may replace the checklist. The controller retains the verified row values and identities in memory while that checklist is intact. This evidence cannot authorize an action. Fresh consent, the same single package grant, a new review deadline and a new approval are required even after a manual return. A manually checked box cannot establish verification. Recreating the activity loses the synthetic state.
 
+The proposal copies just the two checked states keyed by the known targets. Approval rechecks the live checklist before dispatch. The destination is built from the approved values. A source panel or row cannot change roles and appear as a field or panel on the destination.
+
 The view adapter checks that the previous panel detached and the new one has the expected title, ordered fields and return control. It parses the displayed values from the two read-only fields. The verifier compares both to the approved source. A failed check after dispatch can leave the summary visible with an unverified warning. There is no automatic retry, rollback, persistence or external navigation.
 
 ## Platform and distribution review

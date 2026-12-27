@@ -109,11 +109,11 @@ class AgentPreviewActivity : GuardedActivity() {
 
     // This local transition reuses the guarded window and its fixed Stop.
     // The destination has a new tree and no grant or approval controls.
-    private inner class TripSummary(values: List<Boolean>) {
+    private inner class TripSummary(proposal: ActionProposal) {
         val panel = column()
         val title = label(TRIP_TITLE, 21, true)
-        val fields = Target.entries.mapIndexed { i, target ->
-            label(fieldText(target, values[i]), 18)
+        val fields = Target.entries.map { target ->
+            label(fieldText(target, proposal.checked(target)), 18)
         }
         val back = action(RETURN, ink) {
             if (running()) cancel()
@@ -195,7 +195,7 @@ class AgentPreviewActivity : GuardedActivity() {
                     try { rows.first().performClick() && changes == 1 } finally { dispatching = false }
                 }
                 Operation.OPEN_TRIP_SUMMARY -> {
-                    val trip = TripSummary(rows.map { it.isChecked })
+                    val trip = TripSummary(action)
                     summary = trip
                     showPanel(trip.panel)
                     true

@@ -150,6 +150,24 @@ class WindowChecks(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 build(*invalid)
 
+    def test_summary_requires_exact_fields_and_no_residual_controls(self):
+        verify = self.api["check_trip_summary"]
+        labels = ["Agent Preview", "Stop", "Verified · Trip summary matches", "Trip summary",
+                  "Day pass · Ready", "Travel bag · Still needed", "Back to checklist"]
+        valid = [dict(text=name, enabled="true", clickable="true" if i in (1, 6) else "false")
+                 for i, name in enumerate(labels)]
+        verify(self.window, self.window, valid)
+        for wrong in (valid[:-1], valid + [valid[4]], valid + [dict(text="Allow only")],
+                      valid[:4] + [valid[5], valid[4], valid[6]],
+                      valid[:5] + [dict(valid[5], text="Travel bag · Ready"), valid[6]],
+                      valid[:5] + [dict(valid[5], text=labels[5] + " extra"), valid[6]],
+                      valid[:5] + [dict(valid[5], clickable="true"), valid[6]],
+                      valid[:1] + [dict(valid[1], enabled="false")] + valid[2:]):
+            with self.assertRaises(RuntimeError):
+                verify(self.window, self.window, wrong)
+        with self.assertRaises(RuntimeError):
+            verify(self.window, self.window.replace("ab123", "ab124"), valid)
+
     def test_unavailable_case_restores_default_after_failed_approval(self):
         scenario = self.api["fixture_unavailable"]
         receiver = self.api["RECEIVER"]

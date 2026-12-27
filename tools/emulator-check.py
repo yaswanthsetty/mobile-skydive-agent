@@ -22,7 +22,8 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "fixture", "fixture-interrupt", "fixture-unavailable", "fixture-plan",
                                       "fixture-dialog", "grant-timeout", "sleep-review", "lock", "budget",
                                       "agent", "agent-ui", "agent-timeout", "agent-lock", "agent-sleep-review",
-                                      "agent-compact", "agent-summary", "agent-trip", "agent-trip-timeout"])
+                                      "agent-compact", "agent-summary", "agent-trip", "agent-trip-timeout",
+                                      "agent-trip-interrupt"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -1055,6 +1056,22 @@ def voice():
     print("PASS no microphone grant, no voice proposal")
 
 
+def check_trip_summary(origin, current, visible):
+    # Independent of the app's result message. Require the same foreground
+    # window, exactly these visible labels and two read-only values in order.
+    require(origin and origin == current, "Unexpected summary window")
+    labels = [node["text"] for node in visible]
+    fields = ["Day pass · Ready", "Travel bag · Still needed"]
+    expected = ["Agent Preview", "Stop", "Verified · Trip summary matches",
+                "Trip summary", *fields, "Back to checklist"]
+    require(sorted(labels) == sorted(expected), "Unexpected summary contents")
+    require([name for name in labels if name in fields] == fields, "Wrong field order")
+    for node in visible:
+        interactive = node["text"] in ("Stop", "Back to checklist")
+        require(node.get("enabled") == "true" and
+                node.get("clickable") == ("true" if interactive else "false"), "Unexpected summary control")
+
+
 def agent_ui():
     def idle(checked=False):
         find("Stop")
@@ -1080,25 +1097,30 @@ def agent_ui():
         find("Stopped")
         print("PASS Agent Preview deadline cleared both grants with zero changes")
         return
-    press("Review one click")
-    idle()
-    find("Stopped")
-    for action in ("Stop", "Travel bag", "Back"):
-        arm()
+
+    def interrupt_review(action, checked):
         if action == "Back":
             shell(guarded_input("input keyevent BACK"))
             time.sleep(.6)
             read()
         else:
             press(action)
+        idle(checked)
+        find("Stopped")
+
+    if args.suite == "agent-ui":
+        press("Review one click")
         idle()
         find("Stopped")
+        for action in ("Stop", "Travel bag", "Back"):
+            arm()
+            interrupt_review(action, False)
     arm()
     press("Approve · Check Day pass")
     idle(checked=True)
     find("Verified · Only Day pass changed")
-    print("PASS Agent Preview missing consent, Stop, override, Back, one click and read-back")
-    if args.suite not in ("agent-trip", "agent-trip-timeout"):
+    if args.suite == "agent-ui":
+        print("PASS Agent Preview missing consent, Stop, override, Back, one click and read-back")
         return
 
     def review_trip():
@@ -1120,22 +1142,41 @@ def agent_ui():
         find("Stopped")
         print("PASS navigation deadline preserved the verified checklist without opening the summary")
         return
-    for action in ("Stop", "Travel bag", "Back"):
-        if action == "Back":
-            shell(guarded_input("input keyevent BACK"))
-            time.sleep(.6)
-            read()
-        else:
-            press(action)
+    if args.suite == "agent-trip-interrupt":
+        require(shell("wm user-rotation") == "lock 0", "Expected locked portrait fixture")
+        shell(guarded_input("input keyevent HOME"))
+        time.sleep(1)
+        # Observe only the change in focus, never inspect the launcher's tree.
+        require(PKG + "/" not in shell("dumpsys window | grep mCurrentFocus"), "No focus loss")
+        check_target()
+        shell(LAUNCHER + " -f 0x10200000")
+        read()
         idle(checked=True)
         find("Stopped")
         review_trip()
+        try:
+            shell(guarded_input("wm user-rotation lock 1"))
+            time.sleep(2)
+            read()
+            stop = find("Stop")
+            require(stop["enabled"] == "true" and int(re.findall(r"\d+", stop["bounds"])[2]) > 1080,
+                    "Stop not available in landscape")
+            require(not matches("Approve ·") and not matches("Trip summary"), "Navigation survived rotation")
+        finally:
+            check_target()
+            shell("wm user-rotation lock 0")
+            time.sleep(2)
+        read()
+        idle()
+        require(not matches("Review trip summary"), "Old verification survived recreation")
+        print("PASS navigation canceled on Home, rotation cleared proof and grants, portrait restored")
+        return
+    for action in ("Stop", "Travel bag", "Back"):
+        interrupt_review(action, True)
+        review_trip()
+    origin = observed_window
     press("Approve · Open trip summary")
-    for label in ("Trip summary", "Day pass · Ready", "Travel bag · Still needed",
-                  "Verified · Trip summary matches", "Stop", "Back to checklist"):
-        find(label)
-    for label in ("I consent", "Allow only", "Approve ·", "Review trip"):
-        require(not matches(label), "Unexpected controls on destination")
+    check_trip_summary(origin, observed_window, nodes)
     press("Back to checklist")
     idle(checked=True)
     press("I consent", "Allow only", "Day pass")

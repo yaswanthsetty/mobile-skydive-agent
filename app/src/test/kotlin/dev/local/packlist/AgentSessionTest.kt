@@ -30,7 +30,9 @@ private class Fixture : PerceptionProvider, ActionDispatcher {
             }
             Operation.OPEN_TRIP_SUMMARY -> {
                 opens++
-                tree = Screen(Any(), tree.nodes.map { it.copy(identity = Any()) }, Page.TRIP_SUMMARY)
+                tree = Screen(Any(), tree.nodes.map {
+                    it.copy(identity = Any(), checked = action.checked(it.target))
+                }, Page.TRIP_SUMMARY)
             }
         }
         afterClick()
@@ -243,6 +245,33 @@ fun main() {
     for ((name, failure) in failures) test("summary $name") {
         verifiedPass()
         afterClick = { failure() }
+        finish(armSummary(), unknown, 1)
+        check(opens == 1)
+    }
+    test("summary payload is frozen before dispatch") {
+        verifiedPass()
+        val t = armSummary()
+        update(1) { it.copy(checked = true) }
+        check(t.checked(Target.PASS) && !t.checked(Target.BAG))
+        finish(t, stop, 1)
+        check(opens == 0)
+    }
+    test("target cannot be its own screen root") {
+        update(0) { it.copy(identity = tree.root) }
+        start()
+        check(session.result == stop && reads == 1)
+    }
+    test("source root cannot be displayed as a summary row") {
+        verifiedPass()
+        val old = tree
+        afterClick = { update(0) { it.copy(identity = old.root) } }
+        finish(armSummary(), unknown, 1)
+        check(opens == 1)
+    }
+    test("source row cannot become summary root") {
+        verifiedPass()
+        val old = tree
+        afterClick = { tree = tree.copy(root = old.nodes.first().identity) }
         finish(armSummary(), unknown, 1)
         check(opens == 1)
     }
