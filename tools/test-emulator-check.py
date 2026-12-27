@@ -93,7 +93,8 @@ class WindowChecks(unittest.TestCase):
                 calls.append(command)
 
             with patch.dict(resume.__globals__, observed_window=preview, shell=shell, LAUNCHER="preview",
-                            check_target=lambda: calls.append("identity"), read=lambda: calls.append("read")), \
+                            check_target=lambda: calls.append("identity"),
+                            read=lambda expected_window: calls.append(expected_window)), \
                     patch("time.sleep"):
                 if focus == home:
                     resume()
@@ -102,7 +103,7 @@ class WindowChecks(unittest.TestCase):
                         resume()
             expected = [self.api["guarded_input"]("input keyevent HOME", preview)]
             if focus == home:
-                expected += ["identity", "preview -f 0x10200000", "read"]
+                expected += ["identity", "preview -f 0x10200000", preview]
             self.assertEqual(calls, expected)
 
     def test_home_rejects_replaced_preview_window(self):
@@ -110,7 +111,8 @@ class WindowChecks(unittest.TestCase):
         preview = self.window.replace(".PlannerActivity", ".agent.AgentPreviewActivity")
         home = "mCurrentFocus=Window{aaaa u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}"
 
-        def replaced():
+        def replaced(expected_window):
+            self.assertEqual(expected_window, preview)
             resume.__globals__["observed_window"] = preview.replace("ab123", "ab124")
 
         with patch.dict(resume.__globals__, observed_window=preview, shell=lambda _: home,
@@ -304,8 +306,40 @@ class WindowChecks(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 build(*invalid)
 
+    def test_preview_refuses_unexpected_activity_or_user_before_dumping(self):
+        read = self.api["read"]
+        preview = self.focus.replace(".PlannerActivity", ".agent.AgentPreviewActivity")
+        launcher = self.focus.replace(".PlannerActivity", ".agent.PreviewLauncher")
+        for wrong in (self.focus, launcher, preview.replace("u0", "u1"), preview.replace("Activity", "Activity2")):
+            with patch.dict(read.__globals__, agent=True, shell=lambda _: wrong,
+                            run=lambda *_: self.fail("Unexpected tree read")):
+                with self.assertRaises(RuntimeError):
+                    read()
+
+    def test_preview_rejects_wrong_user_before_package_lookup(self):
+        verify = self.api["check_target"]
+        for user in ("", "1", "0\n1"):
+            answers = {"getprop ro.boot.qemu": "1", "am get-current-user": user}
+            with patch.dict(verify.__globals__, agent=True, run=lambda *_: ".", shell=answers.__getitem__):
+                with self.assertRaisesRegex(RuntimeError, "preview user"):
+                    verify()
+
+    def test_preview_checks_window_identity_before_home_return_tree(self):
+        read = self.api["read"]
+        window = self.window.replace(".PlannerActivity", ".agent.AgentPreviewActivity")
+        with patch.dict(read.__globals__, agent=True, shell=lambda _: "mCurrentFocus=" + window,
+                        run=lambda *_: self.fail("Unexpected tree read")):
+            with self.assertRaisesRegex(RuntimeError, "window changed"):
+                read(expected_window=window.replace("ab123", "ab124"))
+            with self.assertRaisesRegex(RuntimeError, "activity"):
+                read(preview_launcher=True)
+            self.assertIsNone(read.__globals__["observed_window"])
+            self.assertEqual(read.__globals__["nodes"], [])
+
     def test_preview_checks_unlabeled_controls_before_filtering_text(self):
         read = self.api["read"]
+        window = self.window.replace(".PlannerActivity", ".agent.AgentPreviewActivity")
+        focused = "mCurrentFocus=" + window
         plain = 'content-desc="" clickable="false" long-clickable="false" checkable="false"'
 
         def tree(attrs):
@@ -313,12 +347,12 @@ class WindowChecks(unittest.TestCase):
                     f'<node package="dev.local.packlist" text="Day pass" {plain}/></hierarchy>')
 
         def observe(xml, after=None):
-            focus = iter([self.focus, after or self.focus])
+            focus = iter([focused, after or focused])
             with patch.dict(read.__globals__, agent=True, run=lambda *_: xml, shell=lambda _: next(focus)):
                 read()
                 return read.__globals__["observed_window"], [n["text"] for n in read.__globals__["nodes"]]
 
-        self.assertEqual(observe(tree(plain)), (self.window, ["Day pass"]))
+        self.assertEqual(observe(tree(plain)), (window, ["Day pass"]))
         for attr in ("clickable", "long-clickable", "checkable", "content-desc"):
             key = attr + ('=""' if attr == "content-desc" else '="false"')
             for bad in (plain.replace(key, "", 1), plain.replace(key, attr + '="true"', 1)):
@@ -328,7 +362,7 @@ class WindowChecks(unittest.TestCase):
             observe(tree(plain).replace('text="Day pass" content-desc=""',
                                         'text="Day pass" content-desc="Travel bag"'))
         with self.assertRaises(RuntimeError):
-            observe(tree(plain), self.focus.replace("ab123", "ab124"))
+            observe(tree(plain), focused.replace("ab123", "ab124"))
         with self.assertRaises(RuntimeError):
             observe(tree(plain).replace("dev.local.packlist", "other", 1))
         self.assertEqual(self.api["nodes"], [])

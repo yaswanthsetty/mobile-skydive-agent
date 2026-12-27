@@ -44,6 +44,8 @@ For approved emulator work, follow the [preview instructions](README.md#agent-pr
 
 Treat a missing focus result as a failed run. Check the foreground owner and guest readiness before a new attempt. Never click through a system error or a different app to make a fixture pass. Confirm portrait lock after boot as well as after a display reset, before starting `agent-trip-interrupt`.
 
+Before installing on a fresh profile, wait for boot to finish and check the guest data setting as well as airplane mode, Wi-Fi and both route tables. For preview tests require Android user 0 and the specific launcher or review activity before reading the UI tree. On return from Home require the original review window before inspection and confirm it still owns focus afterwards.
+
 ## Evidence and delivery
 
 For reproducibility, record the source revision and any uncommitted test harness changes separately. Keep matching local signed app and runner copies until the last check completes. Recheck rotation after changing display size. A stopped or missing test session is not a pass.

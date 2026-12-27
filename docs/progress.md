@@ -12,9 +12,17 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
-**Handoff.** The scoped API 34 checks below passed after fixture recovery. The targeted `agent-trip-interrupt` repeat with the new Home checks confirmed return to the same preview window, canceled navigation and reset verification after rotation. The final fixture had its original size and portrait lock. The emulator was stopped and its profile, test APK copies, logs and keys removed. The APK code and production allowlist did not change.
+**Android 16 exact review and return checks.** With the revised driver and the same `7137f9d` APKs, `agent-trip` passed both exact reviews and field checks, cancellation, return with no grants and revocation on edit. In `agent-trip-grant-interrupt`, Stop and Home cleared both selected grants before review. Immediate review failed until fresh setup. In `agent-trip-interrupt`, Home canceled an armed review and rotation cleared checklist verification and grants. Both Home tests confirmed the original review window before reading it again. Portrait was restored.
 
-**Next evidence.** On a separately approved offline Android 16 profile, use the [preview instructions](../README.md#agent-preview) and run `agent-ui`, `agent-trip`, `agent-trip-grant-interrupt` and `agent-trip-interrupt` with the exact review and Home checks. A fresh profile and installation of the two test APKs need approval. Real assistive input, delivered obscuration flags and independently verified Calendar or Maps outcomes remain outside this evidence.
+**Android 16 baseline.** Built Agent Preview and the instrumentation runner from `7137f9d` using the installed SDK 36 and Build Tools 36.0.0. Passed 103 controller, 24 session and 30 planner cases, voice and SDK checks and 24 Python tests. Both APK signatures, signed payload comparison and packaged DEX checks passed. Both versions of the preview manifest passed 20 negative checks each.
+
+The fresh API 36 Google APIs x86_64 revision 7 profile used emulator 36.1.9, 1080×2400 at 420 dpi. The first isolation check refused the fixture because the guest mobile data setting was still on. After explicitly disabling data, the guest reported airplane mode on, Wi-Fi and mobile data off and no IPv4 or default IPv6 route. Only the two approved APKs were installed. Both installed hashes matched and no microphone access was granted.
+
+The unchanged APKs passed `agent` (14 checklist cases), `agent-summary` (15 navigation cases) and `agent-ui` (visible consent, Stop, outside touch, Back and read-back). The driver was being extended separately. A failing Python test showed it could request a tree for a different activity under the same package. The revised driver checks the user and specific activity first. A returning window must match its original token before the tree request. All 27 host driver tests then passed. These tests simulate refusals and do not observe a second user on the device.
+
+### Earlier Android 14 run
+
+The scoped API 34 checks below passed after fixture recovery. The targeted `agent-trip-interrupt` repeat with the new Home checks confirmed return to the same preview window, canceled navigation and reset verification after rotation. The final fixture had its original size and portrait lock. The emulator was stopped and its profile, test APK copies, logs and keys removed. The APK code and production allowlist did not change.
 
 **Setup interruptions on Android 14.** `agent-trip-grant-interrupt` passed on the original `13eddb2` APKs. After the verified Day pass click, both consent and the Dayplan grant were visibly selected. Stop and Home each cleared both before review. Requesting review immediately failed. Two fresh selections then armed review and Stop prevented navigation. Home returned to the same preview window. The test driver checks only the Google APIs launcher’s focus metadata while outside Dayplan. Its 24 host tests include incorrect owner, wrong user, missing or ambiguous focus and a replaced preview window.
 
@@ -280,7 +288,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [x] In host simulations, revoke safety during the final read of each approved operation. Require an unverified result and no effect from a replayed frame, approval or expiry.
 - [x] On API 36, expire partial consent before summary review, refuse the later app grant alone and require two fresh selections. Confirm Stop prevents navigation after fresh setup.
 - [x] On API 34, test partial setup expiry and interrupt two selected grants with Stop and Home before navigation review. Require both grants cleared and a refused review until fresh consent.
-- [ ] On a future authorized API 36 profile, repeat the exact pre-approval disclosure checks and both Home paths with the current driver. Require the original preview window on return. Prior API 36 runs predate these driver assertions.
+- [x] On the new offline API 36 profile, repeat the exact pre-approval disclosure checks and both Home paths. Require the original preview window on return.
 - [x] Repeat the seven label regressions and two-screen launcher checks on an authorized offline API 34 profile. The same refusals, unverified results and grant-free return were observed as on API 36. The stricter pre-approval driver passed a targeted `agent-trip` repeat on API 34.
 
 - [x] Build an opt-in, permission-free source set with a non-exported review activity. Require one approval for one known widget click. Verify original row identities and exactly one expected change. Reject missing, duplicate, clipped, inaccessible or changed targets, stale approvals and replay. Clear grants on interruption and never retry an uncertain dispatch.

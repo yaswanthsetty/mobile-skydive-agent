@@ -83,6 +83,8 @@ def check_target():
     path = Path(run("emu", "avd", "path").splitlines()[0])
     require(path.resolve() == args.profile.resolve(), "Emulator identity changed")
     require(shell("getprop ro.boot.qemu") == "1", "Physical devices excluded")
+    if agent:
+        require(shell("am get-current-user") == "0", "Unexpected preview user")
     require(shell("settings get global airplane_mode_on") == "1", "Require offline test session")
     require(shell("settings get global wifi_on") == "0", "Turn off guest Wi-Fi before testing")
     require(shell("settings get global mobile_data") == "0" and not shell("ip route"),
@@ -108,7 +110,7 @@ def launch():
     # Each independent suite needs a fresh Dayplan root. Launcher semantics
     # can instead restore a receiver left on top of a previous test's task.
     shell(LAUNCHER + " -S -f 0x14200000")
-    read()
+    read(preview_launcher=agent)
     if agent:
         press("Enter preview")
         find("Review one click")
@@ -241,7 +243,13 @@ def preview_labels(root, window):
     return labels
 
 
-def read(*, receiver=False):
+def require_preview_window(window, launcher=False):
+    expected = (".agent.PreviewLauncher" if launcher else ".agent.AgentPreviewActivity") + "}"
+    require(window and " u0 " + PKG + "/" in window and
+            window.split("/", 1)[1] in (expected, PKG + expected), "Unexpected preview activity or user")
+
+
+def read(*, receiver=False, preview_launcher=False, expected_window=None):
     global observed_window
     observed_window = None
     nodes.clear()
@@ -254,6 +262,11 @@ def read(*, receiver=False):
             time.sleep(.35)
             continue
         window = focused_window(focus, (target,))
+        if agent:
+            # Package alone cannot distinguish the launcher from the owned
+            # review. Reject a replacement before asking for any UI data.
+            require_preview_window(window, preview_launcher)
+            require(expected_window is None or window == expected_window, "Preview window changed on return")
         tree = run("exec-out", "uiautomator", "dump", "/dev/tty")
         if "<hierarchy" in tree and "</hierarchy>" in tree:
             root = ET.fromstring(tree[tree.index("<hierarchy"):tree.index("</hierarchy>")+12])
@@ -1152,9 +1165,7 @@ def check_preview_review(visible, opening):
 
 def resume_preview_after_home():
     origin = observed_window
-    expected = ".agent.AgentPreviewActivity}"
-    require(origin and " u0 " + PKG + "/" in origin and
-            origin.split("/", 1)[1] in (expected, PKG + expected), "Expected the preview review window")
+    require_preview_window(origin)
     shell(guarded_input("input keyevent HOME"))
     time.sleep(1)
     # Check only the stock fixture's focus metadata. No tree or input on Home.
@@ -1163,7 +1174,7 @@ def resume_preview_after_home():
     require(" u0 " in home, "Unexpected launcher user")
     check_target()
     shell(LAUNCHER + " -f 0x10200000")
-    read()
+    read(expected_window=origin)
     require(origin == observed_window, "Preview window changed on return")
 
 

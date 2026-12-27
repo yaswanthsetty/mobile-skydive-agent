@@ -50,6 +50,8 @@ The `agent-trip-interrupt` check requires a disposable emulator locked to portra
 
 `agent-trip-grant-interrupt` tests the earlier setup stage. It confirms both grants are selected, interrupts with Stop or Home, then checks that neither grant survives and an immediate review request fails. Both Home suites expect the stock Google APIs fixture launcher (`com.google.android.apps.nexuslauncher`) for user 0. The driver checks only focus metadata while away from Dayplan. It stops on missing, ambiguous or unexpected focus and rechecks the test target before returning.
 
+The preview driver requires user 0. Before requesting each UI tree it checks for the exact preview launcher during entry or the internal review activity during the flow. After Home it requires the original review window before reading the tree. A second focus check rejects a change during observation. These checks cannot make focus and observation atomic.
+
 Keep the signed test runner in `build/emulator-check/safety-tests.apk` until testing ends. Before instrumentation starts, the Python driver checks the installed runner's base APK against that file, its test-only flag and its registration for Dayplan. A missing or mismatched copy stops the test.
 
 Run `agent-split` from full screen with the standard portrait fixture. Instrumentation opens the preview’s own launcher alongside an enabled summary approval. It requires a focused multi-window launcher, a revoked original approval and zero further launches when pressing **Enter preview**. A device that ignores the adjacent launch request cannot pass this check.
