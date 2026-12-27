@@ -49,7 +49,7 @@ class AgentPreviewActivity : GuardedActivity() {
         checklist = installPage("Agent Preview")
         stop.setOnClickListener { cancel() }
         page.addView(explanation)
-        grants = RunGrants(CONSENT, ALLOW)
+        grants = RunGrants(CONSENT, ALLOW) { adapter.exposed(it) && adapter.exposed(stop) }
         rows.forEach { box ->
             page.addView(box)
             box.setOnClickListener { if (!dispatching) cancel() }
@@ -141,7 +141,10 @@ class AgentPreviewActivity : GuardedActivity() {
 
     private inner class OwnedTree : PerceptionProvider, ActionDispatcher {
         override fun environment() = environmentFor(page)
-        private fun exposed(view: View): Boolean {
+        // These synthetic controls have complete, visible text. Reject a
+        // second label that could present a different action or result.
+        fun exposed(view: View): Boolean {
+            if (view.contentDescription != null) return false
             if (view.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO) return false
             var parent: View? = view
             while (parent != null) {
@@ -221,8 +224,8 @@ class AgentPreviewActivity : GuardedActivity() {
         approve.isEnabled = false
         approve.visibility = View.VISIBLE
         fun intact() = runCatching {
-            environmentFor(page).allowsAgent() && fullyVisible(status) && status.text == message &&
-                visibleApproval(approval)
+            environmentFor(page).allowsAgent() && fullyVisible(status) && adapter.exposed(status) &&
+                status.text == message && visibleApproval(approval) && adapter.exposed(approve)
         }.getOrDefault(false)
         fun poll() {
             if (session.pending !== ticket) return

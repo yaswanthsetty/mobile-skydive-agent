@@ -66,12 +66,13 @@ public final class SafetyChecks extends Instrumentation {
                 finish(Activity.RESULT_OK, result);
                 return;
             }
-            if ("agent-summary".equals(suite)) {
-                for (TripCase scenario : TripCase.values()) {
+            if ("agent-summary".equals(suite) || "agent-labels".equals(suite)) {
+                for (TripCase scenario : tripCases()) {
                     runTrip(scenario);
                     passed++;
                 }
-                result.putString("summary", "PASS " + passed + " trip summary checks");
+                result.putString("summary", "PASS " + passed +
+                        ("agent-labels".equals(suite) ? " preview accessibility checks" : " trip summary checks"));
                 finish(Activity.RESULT_OK, result);
                 return;
             }
@@ -119,7 +120,7 @@ public final class SafetyChecks extends Instrumentation {
             result.putString("summary", "PASS " + passed + " synthetic safety checks");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
-            Enum<?>[] cases = "agent-summary".equals(suite) ? TripCase.values() :
+            Enum<?>[] cases = ("agent-summary".equals(suite) || "agent-labels".equals(suite)) ? tripCases() :
                     "agent".equals(suite) ? AgentCase.values() : "contracts".equals(suite) ? Return.values() :
                     "budget".equals(suite) ? BudgetCase.values() : Case.values();
             String name = lockSuite() ? "LOCK" :
@@ -524,7 +525,14 @@ public final class SafetyChecks extends Instrumentation {
     private static final String TRIP_BAG = "Travel bag · Still needed";
     private enum TripCase {
         SUCCESS, NO_GRANTS, STOP, WRONG_APPROVAL, CHANGED_CHECKLIST, PROTECTED_SOURCE,
-        WRONG_PASS, WRONG_BAG, DUPLICATE, MISSING, INACCESSIBLE, SENSITIVE, CLIPPED, SECURE, STOP_AFTER
+        WRONG_PASS, WRONG_BAG, DUPLICATE, MISSING, INACCESSIBLE, SENSITIVE, CLIPPED, SECURE, STOP_AFTER,
+        APPROVAL_ALIAS, HIDDEN_APPROVAL, STOP_ALIAS, ROW_ALIAS, GRANT_ALIAS, FIELD_ALIAS, RETURN_ALIAS
+    }
+
+    private TripCase[] tripCases() {
+        return "agent-labels".equals(suite) ?
+                java.util.EnumSet.range(TripCase.APPROVAL_ALIAS, TripCase.RETURN_ALIAS).toArray(new TripCase[0]) :
+                java.util.EnumSet.range(TripCase.SUCCESS, TripCase.STOP_AFTER).toArray(new TripCase[0]);
     }
 
     private void runTripSplit() {
@@ -619,20 +627,29 @@ public final class SafetyChecks extends Instrumentation {
                 grants[0] = (CheckBox) find(root, ONE);
                 grants[1] = (CheckBox) find(root, ONLY);
                 check(!grants[0].isChecked() && !grants[1].isChecked(), "first grants survived");
+                if (scenario == TripCase.GRANT_ALIAS) grants[1].setContentDescription("Allow another app");
                 if (scenario != TripCase.NO_GRANTS) {
                     press(root, ONE);
                     press(root, ONLY);
                 }
+                // Restore the label before setup consumption. An invalid click
+                // must not become consent just because the label looks safe now.
+                if (scenario == TripCase.GRANT_ALIAS) grants[1].setContentDescription(null);
                 press(root, TRIP_REVIEW);
             });
             SystemClock.sleep(1050);
             ui(() -> {
                 Button open = (Button) find(root, TRIP_OPEN);
-                if (scenario == TripCase.NO_GRANTS) {
+                if (scenario == TripCase.NO_GRANTS || scenario == TripCase.GRANT_ALIAS) {
                     check(open == null, "unauthorized proposal");
                     return;
                 }
                 check(open != null && open.isShown() && open.isEnabled(), "summary not armed");
+                if (scenario == TripCase.APPROVAL_ALIAS) open.setContentDescription("Back to checklist");
+                if (scenario == TripCase.HIDDEN_APPROVAL)
+                    open.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                if (scenario == TripCase.STOP_ALIAS) find(root, "Stop").setContentDescription("Continue");
+                if (scenario == TripCase.ROW_ALIAS) source[0].setContentDescription("Travel bag");
                 if (scenario == TripCase.STOP) press(root, "Stop");
                 if (scenario == TripCase.WRONG_APPROVAL) open.setText(APPROVE_PASS);
                 if (scenario == TripCase.CHANGED_CHECKLIST) source[1].setText("Changed");
@@ -646,6 +663,8 @@ public final class SafetyChecks extends Instrumentation {
                 ViewGroup page = (ViewGroup) pass.getParent();
                 switch (scenario) {
                     case WRONG_PASS: pass.setText("Day pass · Still needed"); break;
+                    case FIELD_ALIAS: bag.setContentDescription("Travel bag · Ready"); break;
+                    case RETURN_ALIAS: find(root, "Back to checklist").setContentDescription("Approve"); break;
                     case WRONG_BAG: bag.setText("Travel bag · Ready"); break;
                     case DUPLICATE:
                         TextView extra = new TextView(activity);
@@ -665,6 +684,9 @@ public final class SafetyChecks extends Instrumentation {
             ui(() -> {
                 if (scenario == TripCase.SECURE) activity.getWindow().clearFlags(SECURE);
                 boolean refused = scenario == TripCase.NO_GRANTS || scenario == TripCase.STOP ||
+                        scenario == TripCase.APPROVAL_ALIAS || scenario == TripCase.HIDDEN_APPROVAL ||
+                        scenario == TripCase.STOP_ALIAS || scenario == TripCase.ROW_ALIAS ||
+                        scenario == TripCase.GRANT_ALIAS ||
                         scenario == TripCase.WRONG_APPROVAL || scenario == TripCase.CHANGED_CHECKLIST ||
                         scenario == TripCase.PROTECTED_SOURCE;
                 check(!grants[0].isChecked() && !grants[1].isChecked(), "summary grants survived");

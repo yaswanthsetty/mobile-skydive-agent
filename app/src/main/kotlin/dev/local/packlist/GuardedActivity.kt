@@ -75,7 +75,11 @@ abstract class GuardedActivity : Activity() {
         setupGrants = null
     }
 
-    protected inner class RunGrants(consentLabel: String, appLabel: String) {
+    protected inner class RunGrants(
+        consentLabel: String,
+        appLabel: String,
+        private val additionalCheck: (CheckBox) -> Boolean = { true }
+    ) {
         val consent = option(consentLabel)
         val allow = option(appLabel)
         private val labels = mapOf(consent to consentLabel, allow to appLabel)
@@ -113,6 +117,7 @@ abstract class GuardedActivity : Activity() {
         // Require the whole label at selection, then the same attached controls.
         private fun intact() = runCatching {
             labels.keys.all { safeHierarchy(it) && environmentFor(it).allowsAgent() } &&
+                labels.keys.all(additionalCheck) &&
                 labels.all { (box, expected) ->
                     box.isEnabled && box.isClickable && box.hasOnClickListeners() && box.text == expected
                 }

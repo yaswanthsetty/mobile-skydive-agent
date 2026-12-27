@@ -24,6 +24,10 @@ The proposal copies just the two checked states keyed by the known targets. Appr
 
 The view adapter checks that the previous panel detached and the new one has the expected title, ordered fields and return control. It parses the displayed values from the two read-only fields. The verifier compares both to the approved source. A failed check after dispatch can leave the summary visible with an unverified warning. There is no automatic retry, rollback, persistence or external navigation.
 
+### Preview accessibility labels
+
+These synthetic widgets already have visible text. The preview refuses an explicit Android `contentDescription` on the controls and fields checked by its adapter. This conservative rule includes matching overrides. The shared grant component accepts an additional preview predicate, checked at selection, while monitoring setup and at consumption. Ordinary Dayplan and the voice preview use the unchanged default checks. Rejecting an altered result after navigation yields an unverified notice and no retry. These checks cannot establish what a particular screen reader announces.
+
 ## Platform and distribution review
 
 Public first-party documentation checked on 2026-12-26. No account, model endpoint or Play Console submission was used to test these capabilities.

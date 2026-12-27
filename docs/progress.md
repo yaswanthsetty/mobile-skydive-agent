@@ -12,6 +12,10 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
+**Android 16 accessibility regression.** With the updated test-only runner and the `37bf3fe` app, the first `agent-labels` case failed. An enabled approval still opened the summary when its visible text said to open it but its Android content description said to go back. The preview now rejects content-description overrides on its text-labeled controls and fields. It also checks whether the approval is hidden from accessibility. A preview predicate runs inside the existing grant checks, including at selection. Other variants do not supply this predicate.
+
+The corrected preview passed all seven synthetic `agent-labels` cases on the same API 36 profile. Five refused navigation, including a false grant label restored before starting review. Two conflicting destination labels left the result unverified. No screen reader or external accessibility service was used. These new cases have not run on API 34.
+
 **API 36 baseline.** Rebuilt Agent Preview and the test runner from `37bf3fe` using the existing Platform 36 and Build Tools 36.0.0. The host passed 87 agent, 24 session and 30 planner cases, voice, Back, pre-draw and 15 Python checks. The signed preview payload matched its unsigned APK. Both signatures, both installed APK hashes, DEX separation and 20 negative manifest cases passed.
 
 On a new offline Android 16 Google APIs x86_64 revision 7 profile, 1080×2400 portrait at 420 dpi, `agent` passed 14 checklist cases and `agent-summary` passed 15 navigation cases. The latter included changing a source label before approval, changing either destination field before read-back and interrupting dispatch. The original case sets ran on the baseline APK and instrumentation. The host runner was being extended with a separate label suite. No credential lock was configured for this profile.
@@ -291,6 +295,8 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [ ] For a future task with a demonstrated visual gap, require separate capture consent, least scope, revocation, foreground disclosure, bounded queues and no frames after Stop. No approval for a backend, transmission or external account.
 
 ## Phase 3 · Guide and hardening
+
+- [x] Reject an approval that is hidden from accessibility or has conflicting visible and accessibility labels. Check the grant at selection, the live source and Stop at review and both the displayed values and return control at read-back. Verify no extra target clicks or app launches in all seven API 36 cases.
 
 - [x] On API 34 interrupt a verified checklist’s summary review by launching the preview’s own launcher in an adjacent task. Confirm Android reports focused multi-window mode. The original approval must be hidden, have no listener and reject replay. Stop remains visible and entry cannot trigger a new launch.
 
