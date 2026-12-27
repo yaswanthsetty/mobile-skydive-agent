@@ -132,6 +132,37 @@ fun main() {
         check(session.pending === fresh && clicks == 0)
         finish(fresh, ActionResult.VERIFIED, 1)
     }
+    test("replacement controller refuses the prior click and frame on identical widgets") {
+        val old = arm()
+        session.stop()
+        val next = SessionController(this, this) { time }
+        next.start(true, setOf(AGENT_PACKAGE))
+        val fresh = checkNotNull(next.pending)
+        val before = reads
+        next.approve(old) { error("stale approval must not inspect review") }
+        next.expire(old)
+        next.poll(old)
+        check(next.pending === fresh && reads == before && clicks == 0)
+        next.approve(fresh) { true }
+        next.verify(old)
+        check(next.running && next.result == null && !next.hasVerifiedPass && clicks == 1)
+        next.verify(fresh)
+        check(next.result == ActionResult.VERIFIED && next.hasVerifiedPass && clicks == 1)
+    }
+    test("replacement controller cannot inherit summary authority from preserved rows") {
+        verifiedPass()
+        val old = armSummary()
+        session.stop()
+        // Keep the exact same root, rows and checked states across controllers.
+        val next = SessionController(this, this) { time }
+        next.start(true, setOf(AGENT_PACKAGE), Operation.OPEN_TRIP_SUMMARY)
+        check(!next.hasVerifiedPass && next.result == stop && next.pending == null)
+        val before = reads
+        next.approve(old) { true }
+        next.verify(old)
+        next.expire(old)
+        check(reads == before && !next.running && next.result == stop && clicks == 1 && opens == 0)
+    }
     test("stop inside click") { afterClick = { session.stop() }; finish(arm(), unknown, 1) }
     test("false click") { success = false; finish(arm(), unknown, 1) }
     test("throw after click") { afterClick = { error("dispatch") }; finish(arm(), unknown, 1) }

@@ -12,6 +12,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
+**Controller replacement.** Two JVM tests use a new controller on the identical in-memory adapter and widgets. An old ticket cannot approve or verify a fresh click, and a verified checklist cannot authorize summary navigation in a new controller even with new grants. All 105 agent, 24 session and 30 planner cases passed alongside voice and SDK checks. The preview APK rebuilt with the same payload as the signed test APK. These are host simulations independent of the Android 16 cold-start evidence in `5351bc0`.
+
 **API 36 cold restart.** On the same `7137f9d` APKs, `agent-trip-restart` interrupted each armed review in turn using the preview test launcher’s force-stop option. Each time, the driver confirmed a new process and window, an empty checklist, no approval or grants and a refused immediate review. No app storage was cleared. This tests a forced cold start. OS task restoration after low-memory eviction is untested. All 28 Python tests passed, including refusals for a reused process or window, an ambiguous process list and an unexpected activity.
 
 **Targeted retests.** The revised driver in `25621b1` passed `agent-ui` again and `agent-labels` passed all seven instrumentation cases. The same installed APKs also passed `agent-split`, revoking the active approval and refusing entry in split screen.
