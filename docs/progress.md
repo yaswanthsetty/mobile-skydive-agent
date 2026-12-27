@@ -12,9 +12,13 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
-**Handoff.** The two-screen preview passed its scoped offline API 34 checks. The final `agent-trip-timeout` run waited 62 seconds and preserved the checked pass with no navigation. `agent-split` passed again with the installed test runner check enabled. The emulator was stopped and its temporary data, signed copies, logs and test keys were removed. The installed SDK image and ignored unsigned APKs remain. No downloads, external apps or accounts were needed for the synthetic tests.
+**API 36 baseline.** Rebuilt Agent Preview and the test runner from `37bf3fe` using the existing Platform 36 and Build Tools 36.0.0. The host passed 87 agent, 24 session and 30 planner cases, voice, Back, pre-draw and 15 Python checks. The signed preview payload matched its unsigned APK. Both signatures, both installed APK hashes, DEX separation and 20 negative manifest cases passed.
 
-Start with [AGENTS.md](../AGENTS.md) and the [offline checks](../README.md#build-and-test-offline). The next cross-version check needs approval for a fresh offline API 36 profile with the current preview and runner. Repeat `agent`, `agent-summary`, `agent-trip`, `agent-trip-interrupt`, `agent-trip-timeout` and `agent-split`. The previous Android 16 credential-lock result covered only the first click review. No new lock test is implied.
+On a new offline Android 16 Google APIs x86_64 revision 7 profile, 1080×2400 portrait at 420 dpi, `agent` passed 14 checklist cases and `agent-summary` passed 15 navigation cases. The latter included changing a source label before approval, changing either destination field before read-back and interrupting dispatch. The original case sets ran on the baseline APK and instrumentation. The host runner was being extended with a separate label suite. No credential lock was configured for this profile.
+
+### Earlier API 34 evidence
+
+The two-screen preview passed its scoped offline API 34 checks. The final `agent-trip-timeout` run waited 62 seconds and preserved the checked pass with no navigation. `agent-split` passed again with the installed test runner check enabled. The emulator was stopped and its temporary data, signed copies, logs and test keys were removed.
 
 **Current test boundary.** The Android 14 split-screen test shipped in `d68d0c1`. The preview APK is still built from `cb0c5ad`. The updated Python driver verifies the installed test runner's exact APK hash and test-only flag before instrumentation. Fifteen host tests passed, including missing, ambiguous and mismatched APK checks. Both local test signatures, the signed preview payload and 20 signed-manifest rejection checks passed. The shared hash helper's isolated sender and receiver path was not exercised on this profile.
 
