@@ -241,6 +241,12 @@ def preview_labels(root, window):
                     "Unlabeled preview control")
     after = focused_window(shell("dumpsys window | grep mCurrentFocus"), (PKG,))
     require(after == window, "Preview window changed during observation")
+    # Covers the launcher, partial grant selection and rotation as well as
+    # the complete checklist, approval and summary snapshots.
+    stops = [node for node in labels if node["text"] == "Stop"]
+    require(len(stops) == 1 and stops[0].get("enabled") == "true" and
+            stops[0].get("clickable") == "true" and stops[0].get("checkable") == "false",
+            "Expected one enabled Stop button")
     return labels
 
 
@@ -1142,26 +1148,36 @@ PREVIEW_CONSENT = "I consent to one local review"
 PREVIEW_ALLOW = "Allow only Dayplan (dev.local.packlist)"
 
 
-def check_preview_review(visible, opening):
-    # Compare the complete disclosure and controls independently of the APK.
+def check_preview_checklist(visible, opening, *, reviewing=False):
+    # Require the same exact controls before setup and while armed. In
+    # particular, a "Stopped" status must never satisfy a search for Stop.
     review = "Review trip summary" if opening else "Review one click"
     approval = "Approve · Open trip summary" if opening else "Approve · Check Day pass"
-    message = "Open local summary · 60 seconds" if opening else "Check Day pass once · 60 seconds"
     disclosure = ("Open Trip summary in Dayplan. It will show Day pass as ready and Travel bag as still needed. "
                   "No rows change and nothing is sent." if opening else
                   "Sample trip · Read both rows and check Day pass once. Travel bag must stay empty. "
                   "Nothing leaves this app.")
     grants = (PREVIEW_CONSENT, PREVIEW_ALLOW)
     boxes = ("Day pass", "Travel bag", *grants)
-    expected = ["Agent Preview", "Stop", message, approval, disclosure, *boxes, review]
-    require(sorted(n["text"] for n in visible) == sorted(expected), "Unexpected preview review contents")
+    expected = ["Agent Preview", "Stop", disclosure, *boxes, review]
+    if reviewing:
+        message = "Open local summary · 60 seconds" if opening else "Check Day pass once · 60 seconds"
+        expected.extend([message, approval])
+    else:
+        allowed = {"Stopped · No action pending", "Stopped · No action approved",
+                   "Setup expired or unsafe. Choose both grants again.",
+                   "Verified · Only Day pass changed" if opening else "Ready · Both rows must start empty"}
+        status = [n["text"] for n in visible if n["text"] in allowed]
+        require(len(status) == 1, "Missing or conflicting preview status")
+        expected.extend(status)
+    require(sorted(n["text"] for n in visible) == sorted(expected), "Unexpected preview checklist contents")
     for node in visible:
         label = node["text"]
-        require(node.get("enabled") == ("false" if label in (*grants, review) else "true") and
+        require(node.get("enabled") == ("false" if reviewing and label in (*grants, review) else "true") and
                 node.get("checkable") == ("true" if label in boxes else "false") and
                 node.get("checked") == ("true" if opening and label == "Day pass" else "false") and
                 node.get("clickable") == ("true" if label in (*boxes, review, approval, "Stop") else "false"),
-                "Unexpected preview review control")
+                "Unexpected preview checklist control")
 
 
 def require_fixture_home():
@@ -1235,17 +1251,11 @@ def recreate_preview():
 
 def agent_ui():
     def idle(checked=False):
-        find("Stop")
-        review = "Review trip summary" if checked else "Review one click"
-        require(not matches("Approve ·") and not matches("Trip summary") and find(review)["enabled"] == "true",
-                "Review or destination survived")
-        for label in ("Day pass", "Travel bag", PREVIEW_CONSENT, PREVIEW_ALLOW):
-            state = "true" if label == "Day pass" and checked else "false"
-            require(find(label)["checked"] == state, "Unexpected row or grant")
+        check_preview_checklist(nodes, opening=checked)
 
     def arm():
         press(PREVIEW_CONSENT, PREVIEW_ALLOW, "Review one click", delay=1.1)
-        check_preview_review(nodes, opening=False)
+        check_preview_checklist(nodes, opening=False, reviewing=True)
 
     def check_fresh_start():
         idle()
@@ -1297,7 +1307,7 @@ def agent_ui():
     def review_trip():
         find("Open Trip summary in Dayplan.")
         press(PREVIEW_CONSENT, PREVIEW_ALLOW, "Review trip summary", delay=1.1)
-        check_preview_review(nodes, opening=True)
+        check_preview_checklist(nodes, opening=True, reviewing=True)
 
     press("Review trip summary")
     idle(checked=True)

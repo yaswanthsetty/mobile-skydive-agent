@@ -12,9 +12,19 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
+**API 34 cold restart.** The stricter driver passed `agent-trip-restart` on the unchanged APKs. During the initial review and again during summary review the launcher forced a cold start without clearing storage. Each restart produced a different process and window. Both rows and both grants were clear. No approval or summary remained, and immediate review without fresh consent failed.
+
+**Android 14 process checks.** Both test APKs were rebuilt from `a0bd93d` with the installed SDK 36 and Build Tools 36.0.0. Host results were 105 agent, 24 session and 30 planner cases, voice and SDK checks and 29 Python tests. Both signatures and the signed payload comparison passed. The preview passed packaged DEX checks and 20 manifest rejection cases before and after signing.
+
+Only Agent Preview and its test runner were installed on a fresh disposable Google APIs x86_64 API 34 revision 14 profile, 1080×2400 at 420 dpi. Both installed hashes matched. The guest had airplane mode on, Wi-Fi and mobile data off, no IPv4 or default IPv6 route and no microphone grant. The guest Bluetooth radio was disabled during setup. `agent` passed 14 checklist cases and `agent-summary` passed 15 navigation cases. The visible `agent-ui` and `agent-trip` checks passed consent, cancellation, separate approval, both displayed values, return and manual edit revocation.
+
+**Stop regression in the driver.** While the above suites ran, a host test reproduced a false positive in the idle checklist check. A screen with only a “Stopped” status and no Stop button would allow the driver to attempt consent. The updated driver requires one exact, enabled and clickable Stop on every preview tree read. It checks the complete idle checklist, including the status, disclosure, expected rows, cleared grants and absence of approval. All 30 Python tests passed. This was a synthetic test-harness failure. No missing Stop was observed in the APK.
+
+### Earlier Android 16 run with process tests
+
 **Handoff.** The approved API 36 two-screen retest and lifecycle checks passed. The driver and host test milestones `25621b1`, `5351bc0` and `f7f05e8` were pushed to private main. The final driver adds task recreation. After sharing the Home and process checks, targeted reruns of `agent-trip-grant-interrupt` and `agent-trip-restart` passed. Instrumentation refused a clipped review in `agent-compact` at 1080×1100. The original 1080×2400 display and portrait lock were restored. The temporary profile, signed copies, keys and logs were removed. No application code, permissions or production allowlist changed.
 
-**Next evidence.** The new process tests have only run on Android 16. A future approved Android 14 preview fixture can run `agent-trip-restart` and `agent-trip-recreate` using the [preview instructions](../README.md#agent-preview). Separately, the remaining touch-delivery gap needs an authorized second-window fixture. The earlier API 36 dialog did not establish receipt of Android obscuration flags. Real Calendar and Maps effects still require independent confirmation. No live provider, account, audio or deployment is authorized.
+The earlier API 36 dialog did not establish receipt of Android obscuration flags. Real Calendar and Maps effects still require independent confirmation. No live provider, account, audio or deployment is authorized.
 
 **Android 16 task restoration.** The new `agent-trip-recreate` driver passed against the unchanged `7137f9d` APKs. It sent Home during summary approval and used Android's background process command only for the verified preview package and user 0. Android returned to the original task and activity record in a new process and window. Both rows were empty, the summary and approval were absent, both grants were clear and requesting review without consent failed. This is controlled process recreation after Home. It does not establish behavior under actual memory pressure or identify which lifecycle callback cleared the approval.
 
@@ -306,6 +316,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [x] On API 34, test partial setup expiry and interrupt two selected grants with Stop and Home before navigation review. Require both grants cleared and a refused review until fresh consent.
 - [x] On the new offline API 36 profile, repeat the exact pre-approval disclosure checks and both Home paths. Require the original preview window on return.
 - [x] Force a cold start of the preview on API 36 during each armed review. Require a new process and window without prior checklist state, grants or approval. Confirm immediate review fails.
+- [x] Repeat both forced cold starts on API 34. Require independent evidence of process and window turnover plus an exact, grant-free checklist and refusal before fresh consent.
 - [x] On API 36, separately resume the original task after background process termination. Require the original activity record in a new process and window. Reject restored checklist state, grants, approval and reuse of verification.
 - [x] Repeat the seven label regressions and two-screen launcher checks on an authorized offline API 34 profile. The same refusals, unverified results and grant-free return were observed as on API 36. The stricter pre-approval driver passed a targeted `agent-trip` repeat on API 34.
 

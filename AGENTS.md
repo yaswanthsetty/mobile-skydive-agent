@@ -56,6 +56,8 @@ When editing the emulator driver, run the Python host suite first. Preserve chec
 
 Keep the expected disclosures and control states in the driver independent of the app. Match preview tap labels exactly and reject malformed or negative bounds. If preview copy changes, review both the displayed action and the driver expectation before testing.
 
+Check that every observed preview tree has exactly one enabled, clickable Stop button. Never accept a status starting with “Stopped” as a substitute. Validate the complete idle checklist before granting consent and after cancellation or recreation, including cleared grants, expected row states and absence of approval.
+
 Update the acceptance backlog with the tested revision, environment, exact suites, outcomes, remaining gaps and next safe step. Separate host, instrumentation, visible emulator and targeted retest evidence. Never infer parity, policy approval, hardware support or phase completion from a build. Recheck current official policies and API documentation before relying on a new platform capability.
 
 Review the diff, stage explicit files, run `git diff --cached --check`, then commit and push verified milestones to the authorized origin. Confirm local HEAD and remote main agree. If interrupted, leave a concise handoff in `docs/progress.md` with push status, unresolved failures and remaining approvals. Do not store transient emulator identifiers or machine-specific configuration in this file.

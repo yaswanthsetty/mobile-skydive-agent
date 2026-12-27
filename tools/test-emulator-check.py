@@ -228,8 +228,33 @@ class WindowChecks(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     press(label, delay=0)
 
+    def test_stopped_message_cannot_replace_stop_before_consent(self):
+        run = self.api["agent_ui"]
+        labels = ["Agent Preview", "Stopped · No action pending",
+                  "Sample trip · Read both rows and check Day pass once. Travel bag must stay empty. "
+                  "Nothing leaves this app.", "Day pass", "Travel bag", "I consent to one local review",
+                  "Allow only Dayplan (dev.local.packlist)", "Review one click"]
+        screen = [dict(text=text, enabled="true", checked="false", checkable="true" if 3 <= i <= 6 else "false",
+                       clickable="true" if i >= 3 else "false") for i, text in enumerate(labels)]
+        with patch.dict(run.__globals__, agent=True, nodes=screen,
+                        press=lambda *_, **kwargs: self.fail("Consent attempted without Stop")):
+            with self.assertRaises(RuntimeError):
+                run()
+        check = self.api["check_preview_checklist"]
+        valid = [*screen, dict(screen[-1], text="Stop")]
+        check(valid, opening=False)
+        for i, change in ((1, {"text": "Verified · Only Day pass changed"}),
+                          (2, {"text": labels[2] + " extra"}), (5, {"checked": "true"}),
+                          (6, {"text": labels[6] + " extra"}), (7, {"enabled": "false"}),
+                          (8, {"clickable": "false"})):
+            with self.assertRaises(RuntimeError):
+                check(valid[:i] + [dict(valid[i], **change)] + valid[i+1:], opening=False)
+        with self.assertRaises(RuntimeError):
+            check(valid + [dict(screen[-1], text="Approve · Check Day pass")], opening=False)
+
     def test_review_requires_exact_disclosure_controls_and_source_values(self):
-        check = self.api["check_preview_review"]
+        def check(visible, opening):
+            self.api["check_preview_checklist"](visible, opening, reviewing=True)
         labels = ["Agent Preview", "Stop", "Open local summary · 60 seconds", "Approve · Open trip summary",
                   "Open Trip summary in Dayplan. It will show Day pass as ready and Travel bag as still needed. "
                   "No rows change and nothing is sent.", "Day pass", "Travel bag", "I consent to one local review",
@@ -429,9 +454,12 @@ class WindowChecks(unittest.TestCase):
         focused = "mCurrentFocus=" + window
         plain = 'content-desc="" clickable="false" long-clickable="false" checkable="false"'
 
-        def tree(attrs):
+        stop = ('<node package="dev.local.packlist" text="Stop" enabled="true" clickable="true" '
+                'content-desc="" long-clickable="false" checkable="false"/>')
+
+        def tree(attrs, control=stop):
             return (f'<hierarchy><node package="dev.local.packlist" text="" {attrs}/>'
-                    f'<node package="dev.local.packlist" text="Day pass" {plain}/></hierarchy>')
+                    f'{control}<node package="dev.local.packlist" text="Day pass" {plain}/></hierarchy>')
 
         def observe(xml, after=None):
             focus = iter([focused, after or focused])
@@ -439,7 +467,14 @@ class WindowChecks(unittest.TestCase):
                 read()
                 return read.__globals__["observed_window"], [n["text"] for n in read.__globals__["nodes"]]
 
-        self.assertEqual(observe(tree(plain)), (window, ["Day pass"]))
+        self.assertEqual(observe(tree(plain)), (window, ["Stop", "Day pass"]))
+        for wrong in ("", stop + stop, stop.replace("Stop", "Stopped"),
+                      stop.replace('enabled="true"', 'enabled="false"'),
+                      stop.replace('clickable="true"', 'clickable="false"'),
+                      stop.replace('checkable="false"', 'checkable="true"')):
+            with self.assertRaisesRegex(RuntimeError, "Stop"):
+                observe(tree(plain, wrong))
+            self.assertEqual(self.api["nodes"], [])
         for attr in ("clickable", "long-clickable", "checkable", "content-desc"):
             key = attr + ('=""' if attr == "content-desc" else '="false"')
             for bad in (plain.replace(key, "", 1), plain.replace(key, attr + '="true"', 1)):
