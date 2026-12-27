@@ -333,6 +333,66 @@ class WindowChecks(unittest.TestCase):
                         restart()
             self.assertEqual(len(launches), int(before == "111"))
 
+    def test_recreation_requires_original_activity_and_task_and_a_new_process_and_window(self):
+        recreate = self.api["recreate_preview"]
+        old = self.window.replace(".PlannerActivity", ".agent.AgentPreviewActivity")
+        new = old.replace("ab123", "ca321")
+        record = "mFocusedApp=ActivityRecord{caf3 u0 dev.local.packlist/.agent.AgentPreviewActivity t12}"
+        home = "Window{aaaa u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}"
+        for case in ("success", "wrong task", "new activity", "same process", "same window",
+                     "other user", "duplicate record", "wrong home", "target changed"):
+            calls = []
+            result = []
+            current = old if case == "same window" else new
+
+            def shell(command):
+                if command == "dumpsys window | grep mCurrentFocus":
+                    if "resume" in calls:
+                        return "mCurrentFocus=" + current
+                    if "home" in calls and case != "wrong home":
+                        return "mCurrentFocus=" + home
+                    return "mCurrentFocus=" + old
+                if command.startswith("dumpsys window | grep 'mFocusedApp="):
+                    if case == "other user":
+                        return record.replace("u0", "u1")
+                    if case == "duplicate record":
+                        return record + "\n" + record
+                    if "resume" in calls:
+                        if case == "wrong task":
+                            return record.replace("t12", "t13")
+                        if case == "new activity":
+                            return record.replace("caf3", "cab1")
+                    return record
+                if command == "pidof dev.local.packlist":
+                    return "2" if "resume" in calls and case != "same process" else "1"
+                if "input keyevent HOME" in command:
+                    calls.append("home")
+                elif command == "am kill --user 0 dev.local.packlist":
+                    calls.append("stop")
+                elif command == "preview -f 0x10200000":
+                    calls.append("resume")
+                else:
+                    self.fail("Unexpected fixture command")
+
+            def target():
+                if case == "target changed":
+                    raise RuntimeError("changed")
+
+            with patch.object(self.api["args"], "suite", "agent-trip-recreate"), patch("time.sleep"), \
+                    patch.dict(recreate.__globals__, agent=True, observed_window=old, shell=shell,
+                               LAUNCHER="preview", read=lambda expected_window: result.append(expected_window),
+                               check_target=target):
+                if case == "success":
+                    recreate()
+                    self.assertEqual(calls, ["home", "stop", "resume"])
+                    self.assertEqual(result, [new])
+                else:
+                    with self.assertRaises(RuntimeError):
+                        recreate()
+                    self.assertEqual(result, [])
+                    if case in ("other user", "duplicate record", "wrong home", "target changed"):
+                        self.assertNotIn("stop", calls)
+
     def test_preview_refuses_unexpected_activity_or_user_before_dumping(self):
         read = self.api["read"]
         preview = self.focus.replace(".PlannerActivity", ".agent.AgentPreviewActivity")

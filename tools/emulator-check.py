@@ -25,7 +25,7 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "agent-compact", "agent-summary", "agent-trip", "agent-trip-timeout",
                                       "agent-trip-interrupt", "agent-split", "agent-labels",
                                       "agent-trip-grant-timeout", "agent-trip-grant-interrupt",
-                                      "agent-trip-restart"])
+                                      "agent-trip-restart", "agent-trip-recreate"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -1164,36 +1164,73 @@ def check_preview_review(visible, opening):
                 "Unexpected preview review control")
 
 
-def resume_preview_after_home():
-    origin = observed_window
-    require_preview_window(origin)
-    shell(guarded_input("input keyevent HOME"))
-    time.sleep(1)
+def require_fixture_home():
     # Check only the stock fixture's focus metadata. No tree or input on Home.
     focus = shell("dumpsys window | grep mCurrentFocus")
     home = focused_window(focus, ("com.google.android.apps.nexuslauncher",))
     require(" u0 " in home, "Unexpected launcher user")
+
+
+def background_preview():
+    require_preview_window(observed_window)
+    shell(guarded_input("input keyevent HOME"))
+    time.sleep(1)
+    require_fixture_home()
     check_target()
+
+
+def resume_preview_after_home():
+    origin = observed_window
+    background_preview()
     shell(LAUNCHER + " -f 0x10200000")
     read(expected_window=origin)
     require(origin == observed_window, "Preview window changed on return")
 
 
+def preview_identity(window):
+    require_preview_window(window)
+    require(focused_window(shell("dumpsys window | grep mCurrentFocus"), (PKG,)) == window,
+            "Lost preview focus before restart check")
+    pid = shell("pidof " + PKG)
+    require(re.fullmatch(r"[1-9][0-9]*", pid), "Expected one preview process")
+    return pid, window
+
+
 def restart_preview():
     # launch() checks the target and force-stops only this preview package.
     # No data clearing or instrumentation is needed to simulate a cold start.
-    def identity():
-        require_preview_window(observed_window)
-        require(focused_window(shell("dumpsys window | grep mCurrentFocus"), (PKG,)) == observed_window,
-                "Lost preview focus before restart check")
-        pid = shell("pidof " + PKG)
-        require(re.fullmatch(r"[1-9][0-9]*", pid), "Expected one preview process")
-        return pid, observed_window
-
-    old_pid, old_window = identity()
+    old_pid, old_window = preview_identity(observed_window)
     launch()
-    new_pid, new_window = identity()
+    new_pid, new_window = preview_identity(observed_window)
     require(old_pid != new_pid and old_window != new_window, "Cold restart unconfirmed")
+
+
+def preview_task():
+    report = shell("dumpsys window | grep 'mFocusedApp=.*dev.local.packlist/'")
+    match = re.fullmatch(r"mFocusedApp=ActivityRecord\{([0-9a-fA-F]+) u0 dev\.local\.packlist/"
+                         r"(?:dev\.local\.packlist)?\.agent\.AgentPreviewActivity t([0-9]+)\}", report)
+    require(match, "Expected one focused preview activity record")
+    return match.groups()
+
+
+def recreate_preview():
+    # Only the disposable preview. Keep the task, activity record and app data.
+    require(agent and args.suite == "agent-trip-recreate" and PKG == "dev.local.packlist",
+            "Unexpected recreation fixture")
+    old_pid, old_window = preview_identity(observed_window)
+    record = preview_task()
+    background_preview()
+    require_fixture_home()
+    shell("am kill --user 0 dev.local.packlist")
+    time.sleep(2)
+    check_target()
+    require_fixture_home()
+    shell(LAUNCHER + " -f 0x10200000")
+    current = focused_window(shell("dumpsys window | grep mCurrentFocus"), (PKG,))
+    new_pid, new_window = preview_identity(current)
+    require(old_pid != new_pid and old_window != new_window and preview_task() == record,
+            "Original task recreation unconfirmed")
+    read(expected_window=new_window)
 
 
 def agent_ui():
@@ -1210,8 +1247,7 @@ def agent_ui():
         press(PREVIEW_CONSENT, PREVIEW_ALLOW, "Review one click", delay=1.1)
         check_preview_review(nodes, opening=False)
 
-    def restart_review():
-        restart_preview()
+    def check_fresh_start():
         idle()
         require(not matches("Verified") and not matches("Review trip summary"), "Stale verification")
         find("Ready · Both rows must start empty")
@@ -1248,7 +1284,8 @@ def agent_ui():
             interrupt_review(action, False)
     if args.suite == "agent-trip-restart":
         arm()
-        restart_review()
+        restart_preview()
+        check_fresh_start()
     arm()
     press("Approve · Check Day pass")
     idle(checked=True)
@@ -1307,8 +1344,14 @@ def agent_ui():
         print("PASS partial consent expired, late app grant refused, fresh review stopped without navigation")
         return
     review_trip()
+    if args.suite == "agent-trip-recreate":
+        recreate_preview()
+        check_fresh_start()
+        print("PASS original task recreated with new process, empty checklist and no review authority")
+        return
     if args.suite == "agent-trip-restart":
-        restart_review()
+        restart_preview()
+        check_fresh_start()
         print("PASS both armed reviews lost grants, approval and checklist state across cold restarts")
         return
     if args.suite == "agent-trip-timeout":
