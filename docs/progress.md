@@ -12,6 +12,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
+**Final read interruptions.** Added 16 host cases after `3c09c44`. The fake adapter changes the owner, focus, lock, secure flag, panel safety or deadline during the final read, signals an edit or throws. These cases cover both operations. Even with expected values available, the session must end unverified. Replaying callbacks after recovery must perform no more reads, clicks or navigation. The rebuilt preview passed 103 agent, 24 session and 30 planner cases plus voice and SDK checks. Its payload still matched the installed signed copy. Both signed and unsigned manifests passed 20 negative checks each. These are host tests, with no device credential or real lock involved.
+
 **Android 14 rerun.** Built Agent Preview and its test-only runner from `13eddb2` with the existing SDK 36 and Build Tools 36.0.0. The host rerun passed 87 agent, 24 session and 30 planner cases plus voice checks. The preview build and both signatures passed. The signed APK had the same three payload files as the unsigned build plus signing metadata. Its manifest passed 20 negative checks. Both installed hashes matched. Only these two APKs were installed on the fresh Google APIs x86_64 API 34 revision 14 profile, 1080×2400 at 420 dpi. Airplane mode was on with Wi-Fi and mobile data off, no IPv4 or default IPv6 route and no microphone grant.
 
 The initial checklist attempt failed. A diagnostic repetition confirmed the first case could not obtain focus. A Bluetooth system error dialog owned the foreground. Cold boot without virtual Bluetooth hardware did not resolve it. After turning off the guest radio through Android's Bluetooth manager and cold-booting the same profile with default virtual hardware, the system reported the radio off and the launcher focused. No dialog input or system package changes were used. This sequence establishes recovery on this fixture, not the underlying cause.
@@ -267,6 +269,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 ## Phase 1 · Local planning and scoped actions
 
 - [x] Repeat the two-screen approval, interruption and read-back checks on API 36. Reject the tested source change before dispatch. Report either altered destination field as unverified with no retry.
+- [x] In host simulations, revoke safety during the final read of each approved operation. Require an unverified result and no effect from a replayed frame, approval or expiry.
 - [x] On API 36, expire partial consent before summary review, refuse the later app grant alone and require two fresh selections. Confirm Stop prevents navigation after fresh setup.
 - [x] Repeat the seven label regressions and two-screen launcher checks on an authorized offline API 34 profile. The same refusals, unverified results and grant-free return were observed as on API 36. The stricter pre-approval driver passed a targeted `agent-trip` repeat on API 34.
 

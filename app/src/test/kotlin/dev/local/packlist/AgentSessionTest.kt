@@ -248,6 +248,38 @@ fun main() {
         finish(armSummary(), unknown, 1)
         check(opens == 1)
     }
+    // Both fields can match even if the window becomes unsafe while the
+    // adapter is reading them. Simulate that boundary after dispatch.
+    val interruptions = listOf<Pair<String, Fixture.() -> Unit>>(
+        "owner changed" to { env = env.copy(owner = "other") },
+        "lost focus" to { env = env.copy(foreground = false) },
+        "locked" to { env = env.copy(unlocked = false) },
+        "secure" to { env = env.copy(protectedWindow = true) },
+        "unsafe panel" to { env = env.copy(safePanel = false) },
+        "deadline" to { time += TIME_LIMIT_MS },
+        "manual edit" to { session.edited() },
+        "read error" to { error("interrupted read") }
+    )
+    for (opening in listOf(false, true)) for ((name, interrupt) in interruptions) {
+        test("${if (opening) "summary" else "click"} interrupted during final read: $name") {
+            if (opening) verifiedPass()
+            val ticket = if (opening) armSummary() else arm()
+            session.approve(ticket) { true }
+            check(session.running && session.pending == null && session.result == null)
+            val beforeRead = reads
+            val safe = env
+            onRead = { interrupt() }
+            session.verify(ticket)
+            check(session.result == unknown && !session.running && reads == beforeRead + 1)
+            if (!opening) check(!session.hasVerifiedPass)
+
+            // A later healthy frame and replayed callbacks cannot certify or retry it.
+            env = safe
+            onRead = {}
+            finish(ticket, unknown, 1)
+            check(reads == beforeRead + 1 && opens == (if (opening) 1 else 0))
+        }
+    }
     test("summary payload is frozen before dispatch") {
         verifiedPass()
         val t = armSummary()
