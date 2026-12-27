@@ -1,4 +1,5 @@
 """Host-only safety tests. No ADB, device, SDK or third-party modules required."""
+import hashlib
 import os
 import runpy
 import sys
@@ -15,6 +16,35 @@ class WindowChecks(unittest.TestCase):
             self.api = runpy.run_path(str(source))
         self.window = "Window{ab123 u0 dev.local.packlist/.PlannerActivity}"
         self.focus = "mCurrentFocus=" + self.window
+
+    def test_installed_test_runner_matches_one_signed_file(self):
+        verify = self.api["check_apk"]
+        app = "dev.local.packlist.test"
+        path = "/data/app/~~abc/runner-123/base.apk"
+        digest = hashlib.sha256(b"synthetic").hexdigest() + "  " + path
+        good = {"pm path " + app: "package:" + path, "sha256sum " + path: digest,
+                "dumpsys package " + app + " | grep pkgFlags=": "pkgFlags=[ TEST_ONLY ]"}
+        with patch.object(Path, "is_file", return_value=True), patch.object(Path, "read_bytes", return_value=b"synthetic"):
+            with patch.dict(verify.__globals__, shell=good.__getitem__):
+                verify(app, "safety-tests.apk", test_only=True)
+            for key, value in good.items():
+                bad = ["", value + "\n" + value] if "pkgFlags" not in key else ["", "NOT_TEST_ONLY"]
+                if key.startswith("pm"):
+                    bad += ["package:/data/app/../base.apk", "package:" + path + " extra"]
+                if key.startswith("sha"):
+                    bad += ["0" * 64 + "  " + path, value + ".other"]
+                for wrong in bad:
+                    with patch.dict(verify.__globals__, shell={**good, key: wrong}.__getitem__):
+                        with self.assertRaises(RuntimeError):
+                            verify(app, "safety-tests.apk", test_only=True)
+
+    def test_missing_runner_prevents_instrumentation(self):
+        run = self.api["instrumentation"]
+        with patch.dict(run.__globals__, check_target=lambda: None), patch.object(Path, "is_file", return_value=False), \
+                patch("subprocess.run") as execute:
+            with self.assertRaisesRegex(RuntimeError, "Missing local signed"):
+                run()
+            execute.assert_not_called()
 
     def test_requires_exact_unique_owner(self):
         parse = self.api["focused_window"]

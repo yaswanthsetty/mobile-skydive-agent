@@ -12,6 +12,14 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
+**Handoff.** The two-screen preview passed its scoped offline API 34 checks. The final `agent-trip-timeout` run waited 62 seconds and preserved the checked pass with no navigation. `agent-split` passed again with the installed test runner check enabled. The emulator was stopped and its temporary data, signed copies, logs and test keys were removed. The installed SDK image and ignored unsigned APKs remain. No downloads, external apps or accounts were needed for the synthetic tests.
+
+Start with [AGENTS.md](../AGENTS.md) and the [offline checks](../README.md#build-and-test-offline). The next cross-version check needs approval for a fresh offline API 36 profile with the current preview and runner. Repeat `agent`, `agent-summary`, `agent-trip`, `agent-trip-interrupt`, `agent-trip-timeout` and `agent-split`. The previous Android 16 credential-lock result covered only the first click review. No new lock test is implied.
+
+**Current test boundary.** The Android 14 split-screen test shipped in `d68d0c1`. The preview APK is still built from `cb0c5ad`. The updated Python driver verifies the installed test runner's exact APK hash and test-only flag before instrumentation. Fifteen host tests passed, including missing, ambiguous and mismatched APK checks. Both local test signatures, the signed preview payload and 20 signed-manifest rejection checks passed. The shared hash helper's isolated sender and receiver path was not exercised on this profile.
+
+The compact check passed on that preview. Resetting the display size released the rotation lock on this emulator. The interruption suite initially stopped at its portrait prerequisite. After restoring locked portrait, the Home and rotation cases passed and the runner restored portrait.
+
 **API 34 retest.** The hardening changes were pushed as `cb0c5ad` and the [repository instructions](../AGENTS.md) as `868325d`. After the interruption, the existing temporary profile was cold-booted with guest network isolation. Both installed APK hashes matched the local signed copies. The same Agent Preview passed the original 14 instrumentation cases, all 15 trip summary cases and the stricter visible `agent-trip` flow again. Only the separate runner was then updated for `agent-split`. On Android 14 it verified revocation of an armed summary approval and refused entry from the focused adjacent preview launcher. These checks do not cover physical devices or the two-screen preview on other Android versions.
 
 **Recovered hardening changes.** After the session interrupted at `c5f6081`, the two-field proposal, identity checks and stricter launcher assertions were still in the worktree. The preview now copies both approved values into the proposal. It rejects reuse of source panels or rows in another role. All three full builds passed with 87 agent, 24 session and 30 planner cases plus voice and SDK checks. Manifest checks rejected 18 ordinary, 19 voice and 20 Agent Preview mutations. Thirteen Python tests passed. The stricter API 34 launcher test checked exact labels, ordered read-only fields, Stop, manual return and the same foreground window. No permission or component changed.
@@ -220,6 +228,8 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 2. **Beyond local execution.** A live model, screen stream or partner integration needs an authorized provider, scoped data policy and a task that justifies it. No such connection is configured. No permission to transmit screen or audio data has been assumed.
 
 ## Phase 1 · Local planning and scoped actions
+
+- [ ] Repeat the two-screen approval, interruption and read-back checks on API 36. Verify that changing a source or destination field can never yield a verified result. Keep the API 34 and API 36 results distinct.
 
 - [x] Build an opt-in, permission-free source set with a non-exported review activity. Require one approval for one known widget click. Verify original row identities and exactly one expected change. Reject missing, duplicate, clipped, inaccessible or changed targets, stale approvals and replay. Clear grants on interruption and never retry an uncertain dispatch.
 - [x] Repeat the original one-click approval and refusal cases on API 34, including timeout and clipped-screen refusal.

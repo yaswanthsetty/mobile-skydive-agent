@@ -39,9 +39,13 @@ The `agent` and `agent-summary` suites use instrumentation. The remaining suites
 
 The `agent-trip` check compares the visible labels, control states, field order and original window identity against the expected local summary. The `agent-trip-interrupt` check requires a disposable emulator locked to portrait. It sends Home during review, resumes the existing task and verifies empty grants. It then rotates during a fresh review and restores portrait. Rotation must discard the in-memory checklist verification.
 
+Keep the signed test runner in `build/emulator-check/safety-tests.apk` until testing ends. Before instrumentation starts, the Python driver checks the installed runner's base APK against that file, its test-only flag and its registration for Dayplan. A missing or mismatched copy stops the test.
+
 Run `agent-split` from full screen with the standard portrait fixture. Instrumentation opens the preview’s own launcher alongside an enabled summary approval. It requires a focused multi-window launcher, a revoked original approval and zero further launches when pressing **Enter preview**. A device that ignores the adjacent launch request cannot pass this check.
 
 On the separate 1080×1100 portrait fixture, run `agent-compact` with the same instrumentation APK. The runner checks that the review button is clipped with Stop visible, exercises setup programmatically, then checks for an unchanged list and cleared grants. This is a refusal test. It does not demonstrate usability at that size.
+
+Restore the original display size and rotation policy afterward. On the API 34 emulator, resetting the size also released the portrait lock. Check `wm user-rotation` before running `agent-trip-interrupt`. Only on the authorized test profile, restore `wm user-rotation lock 0` if needed.
 
 ## Plan an outing
 

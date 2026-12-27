@@ -41,6 +41,8 @@ For approved emulator work, follow the [preview instructions](README.md#agent-pr
 
 ## Evidence and delivery
 
+For reproducibility, record the source revision and any uncommitted test harness changes separately. Keep matching local signed app and runner copies until the last check completes. Recheck rotation after changing display size. A stopped or missing test session is not a pass.
+
 Update the acceptance backlog with the tested revision, environment, exact suites, outcomes, remaining gaps and next safe step. Separate host, instrumentation, visible emulator and targeted retest evidence. Never infer parity, policy approval, hardware support or phase completion from a build. Recheck current official policies and API documentation before relying on a new platform capability.
 
 Review the diff, stage explicit files, run `git diff --cached --check`, then commit and push verified milestones to the authorized origin. Confirm local HEAD and remote main agree. If interrupted, leave a concise handoff in `docs/progress.md` with push status, unresolved failures and remaining approvals. Do not store transient emulator identifiers or machine-specific configuration in this file.

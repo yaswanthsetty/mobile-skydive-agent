@@ -63,6 +63,21 @@ def shell(cmd):
     return run("shell", cmd)
 
 
+def check_apk(package, filename, *, test_only=False):
+    # A matching package or runner name can still refer to an earlier build.
+    local = Path(__file__).resolve().parents[1] / "build" / "emulator-check" / filename
+    require(local.is_file(), "Missing local signed " + filename)
+    path = re.fullmatch(r"package:(/data/app/[A-Za-z0-9_./=~+-]+/base\.apk)", shell("pm path " + package))
+    require(path is not None and ".." not in path.group(1).split("/"), "Ambiguous or missing " + filename)
+    remote = path.group(1)
+    digest = shell("sha256sum " + remote).split()
+    require(digest == [hashlib.sha256(local.read_bytes()).hexdigest(), remote],
+            "Installed copy does not match " + filename)
+    if test_only:
+        flags = shell("dumpsys package " + package + " | grep pkgFlags=")
+        require("TEST_ONLY" in flags.split(), "Expected a test-only copy of " + filename)
+
+
 def check_target():
     path = Path(run("emu", "avd", "path").splitlines()[0])
     require(path.resolve() == args.profile.resolve(), "Emulator identity changed")
@@ -77,18 +92,10 @@ def check_target():
     require("android.permission.RECORD_AUDIO: granted=true" not in package,
             "Refusing to run with microphone access")
     if agent:
-        local = Path(__file__).resolve().parents[1] / "build/emulator-check/agent-preview-emulator.apk"
-        remote = re.fullmatch(r"package:(/data/app/[A-Za-z0-9_./=~+-]+/base\.apk)", shell("pm path " + PKG))
-        require(remote is not None and shell("sha256sum " + remote.group(1)).split()[0] ==
-                hashlib.sha256(local.read_bytes()).hexdigest(), "Unexpected Agent Preview installation")
+        check_apk(PKG, "agent-preview-emulator.apk")
     if PKG == SENDER:
         for role, name in (("sender", SENDER), ("receiver", RECEIVER)):
-            local = Path(__file__).resolve().parents[1] / "build" / "emulator-check" / f"fixture-{role}.apk"
-            remote = re.fullmatch(r"package:(/data/app/[A-Za-z0-9_./=~+-]+/base\.apk)", shell("pm path " + name))
-            require(remote is not None, "Missing isolated APK")
-            installed = shell("sha256sum " + remote.group(1)).split()[0]
-            require(installed == hashlib.sha256(local.read_bytes()).hexdigest(), "Unexpected installed fixture")
-            require("TEST_ONLY" in shell("dumpsys package " + name + " | grep pkgFlags="), "Not test-only")
+            check_apk(name, f"fixture-{role}.apk", test_only=True)
 
 
 def launch():
@@ -143,6 +150,7 @@ def review_interruption(command):
 def instrumentation():
     # Do not launch the black-box tests or use uiautomator during these cases.
     check_target()
+    check_apk("dev.local.packlist.test", "safety-tests.apk", test_only=True)
     component = "dev.local.packlist.test/.SafetyChecks"
     registered = shell("pm list instrumentation " + PKG).splitlines()
     require(registered == [f"instrumentation:{component} (target={PKG})"],
