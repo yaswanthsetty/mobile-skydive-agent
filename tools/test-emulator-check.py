@@ -358,7 +358,24 @@ class WindowChecks(unittest.TestCase):
                         restart()
             self.assertEqual(len(launches), int(before == "111"))
 
+    def test_recreation_is_limited_to_the_two_preview_lifecycle_suites(self):
+        recreate = self.api["recreate_preview"]
+        for suite, enabled, package in (("agent-trip", True, "dev.local.packlist"),
+                                        ("agent-summary-recreate", False, "dev.local.packlist"),
+                                        ("agent-trip-recreate", True, "other"),
+                                        ("agent-summary-recreate", True, "dev.local.packlist.test")):
+            with patch.object(self.api["args"], "suite", suite), \
+                    patch.dict(recreate.__globals__, agent=enabled, PKG=package,
+                               preview_identity=lambda _: self.fail("Unexpected fixture operation")):
+                with self.assertRaisesRegex(RuntimeError, "Unexpected recreation fixture"):
+                    recreate()
+
     def test_recreation_requires_original_activity_and_task_and_a_new_process_and_window(self):
+        for suite in ("agent-trip-recreate", "agent-summary-recreate"):
+            with self.subTest(suite=suite):
+                self.check_recreation(suite)
+
+    def check_recreation(self, suite):
         recreate = self.api["recreate_preview"]
         old = self.window.replace(".PlannerActivity", ".agent.AgentPreviewActivity")
         new = old.replace("ab123", "ca321")
@@ -403,7 +420,7 @@ class WindowChecks(unittest.TestCase):
                 if case == "target changed":
                     raise RuntimeError("changed")
 
-            with patch.object(self.api["args"], "suite", "agent-trip-recreate"), patch("time.sleep"), \
+            with patch.object(self.api["args"], "suite", suite), patch("time.sleep"), \
                     patch.dict(recreate.__globals__, agent=True, observed_window=old, shell=shell,
                                LAUNCHER="preview", read=lambda expected_window: result.append(expected_window),
                                check_target=target):

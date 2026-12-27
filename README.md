@@ -37,6 +37,7 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-tri
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-interrupt
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-restart
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-recreate
+python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-summary-recreate
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-split
 ```
 
@@ -57,6 +58,8 @@ The preview driver requires user 0. Before requesting each UI tree it checks for
 `agent-trip-restart` uses the same force-stop and launch command as the other launcher tests. It interrupts the first approval and then a separately armed summary approval. Each restart requires one new preview process and a different review window. The checklist must be empty, approval and grants absent, and an immediate review request must fail. The test leaves app storage intact. It does not exercise Android restoring a task after low-memory eviction.
 
 `agent-trip-recreate` checks task restoration separately. It sends Home during an armed summary review, rechecks the test target and launcher, and asks Android to terminate only the disposable background preview process for user 0. It resumes without force-stop or task clearing. It requires the same task and activity record in a new process and window, then checks the empty checklist and rejection of review without fresh grants. Missing or ambiguous identity evidence fails the test. This controlled process exit cannot establish how often Android would reclaim memory on a physical device.
+
+`agent-summary-recreate` first approves navigation and checks both displayed values. It then repeats the background process test from the read-only summary. The restored task must show the empty checklist with Stop and no approval, grant or leftover result. This checks visible state only. It does not inspect Android's task snapshots or storage.
 
 Keep the signed test runner in `build/emulator-check/safety-tests.apk` until testing ends. Before instrumentation starts, the Python driver checks the installed runner's base APK against that file, its test-only flag and its registration for Dayplan. A missing or mismatched copy stops the test.
 

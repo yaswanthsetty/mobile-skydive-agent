@@ -25,7 +25,7 @@ These instructions apply throughout this repository. Keep this file current when
 - Test setup expiry separately from approval expiry. Use `agent-trip-grant-timeout` for a partial grant and `agent-timeout` and `agent-trip-timeout` for the two armed reviews. The checked row may survive cancellation. No grant or approval may survive it.
 - Run `agent-trip-grant-interrupt` for Stop and Home before review and `agent-trip-interrupt` for Home and rotation after review starts. Check only focus metadata on Home. Refuse other launchers or users without reading their trees or sending further input.
 - For process lifetime changes, run `agent-trip-restart` on an approved disposable profile. Home should return to the original window. A forced restart must establish a new process and window with no restored grants, approval or verification. Do not clear storage to make the restart check pass.
-- Keep `agent-trip-recreate` distinct from a cold restart. It asks Android to stop only the background preview for user 0. Recheck the installed target and Home focus first. Require the same task and activity record, a new process and window, empty rows and fresh authorization. A refusal or ignored stop is inconclusive. Never escalate to a device-wide stop.
+- Test task recreation separately during summary approval (`agent-trip-recreate`) and after verifying both summary fields (`agent-summary-recreate`). Only these suites ask Android to terminate the background preview for user 0. Recheck the installed target and Home focus first. Require the same task and activity record, a new process and window, empty rows and fresh authorization. A refusal or ignored stop is inconclusive. Never escalate to a device-wide stop.
 
 ## Offline verification
 

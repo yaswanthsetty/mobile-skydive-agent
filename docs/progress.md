@@ -12,6 +12,10 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
+**Android 14 task restoration.** With driver `5f1dc6c`, `agent-trip-recreate` passed during an armed summary review. The new `agent-summary-recreate` test also passed after separate approval and independent read-back of both displayed fields. In each case, after Home and Android's targeted background process termination, the activity record and task matched the originals, while both process and window changed. The returned UI was the empty checklist with Stop and neither approval nor grants. Immediate review failed. This is controlled process recreation on API 34. It establishes visible state only, with no evidence about persistent storage, task snapshots or actual memory pressure.
+
+The updated driver passed 31 Python tests. Host simulations cover both recreation cases and reject attempts to run the process operation on a different suite or package. `agent-ui` passed a targeted Android 14 repeat with the exact Stop check and `agent-labels` passed all seven instrumentation cases.
+
 **API 34 cold restart.** The stricter driver passed `agent-trip-restart` on the unchanged APKs. During the initial review and again during summary review the launcher forced a cold start without clearing storage. Each restart produced a different process and window. Both rows and both grants were clear. No approval or summary remained, and immediate review without fresh consent failed.
 
 **Android 14 process checks.** Both test APKs were rebuilt from `a0bd93d` with the installed SDK 36 and Build Tools 36.0.0. Host results were 105 agent, 24 session and 30 planner cases, voice and SDK checks and 29 Python tests. Both signatures and the signed payload comparison passed. The preview passed packaged DEX checks and 20 manifest rejection cases before and after signing.
@@ -318,6 +322,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [x] Force a cold start of the preview on API 36 during each armed review. Require a new process and window without prior checklist state, grants or approval. Confirm immediate review fails.
 - [x] Repeat both forced cold starts on API 34. Require independent evidence of process and window turnover plus an exact, grant-free checklist and refusal before fresh consent.
 - [x] On API 36, separately resume the original task after background process termination. Require the original activity record in a new process and window. Reject restored checklist state, grants, approval and reuse of verification.
+- [x] On API 34, resume the original task after process termination both during review and from a verified summary. Require a new process and window, no previous result or grants and refusal without fresh setup.
 - [x] Repeat the seven label regressions and two-screen launcher checks on an authorized offline API 34 profile. The same refusals, unverified results and grant-free return were observed as on API 36. The stricter pre-approval driver passed a targeted `agent-trip` repeat on API 34.
 
 - [x] Build an opt-in, permission-free source set with a non-exported review activity. Require one approval for one known widget click. Verify original row identities and exactly one expected change. Reject missing, duplicate, clipped, inaccessible or changed targets, stale approvals and replay. Clear grants on interruption and never retry an uncertain dispatch.

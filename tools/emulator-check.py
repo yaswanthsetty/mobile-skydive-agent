@@ -25,7 +25,7 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "agent-compact", "agent-summary", "agent-trip", "agent-trip-timeout",
                                       "agent-trip-interrupt", "agent-split", "agent-labels",
                                       "agent-trip-grant-timeout", "agent-trip-grant-interrupt",
-                                      "agent-trip-restart", "agent-trip-recreate"])
+                                      "agent-trip-restart", "agent-trip-recreate", "agent-summary-recreate"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -1231,7 +1231,7 @@ def preview_task():
 
 def recreate_preview():
     # Only the disposable preview. Keep the task, activity record and app data.
-    require(agent and args.suite == "agent-trip-recreate" and PKG == "dev.local.packlist",
+    require(agent and args.suite in ("agent-trip-recreate", "agent-summary-recreate") and PKG == "dev.local.packlist",
             "Unexpected recreation fixture")
     old_pid, old_window = preview_identity(observed_window)
     record = preview_task()
@@ -1394,12 +1394,22 @@ def agent_ui():
         require(not matches("Review trip summary"), "Old verification survived recreation")
         print("PASS navigation canceled on Home, rotation cleared proof and grants, portrait restored")
         return
-    for action in ("Stop", "Travel bag", "Back"):
-        interrupt_review(action, True)
-        review_trip()
+    if args.suite == "agent-trip":
+        for action in ("Stop", "Travel bag", "Back"):
+            interrupt_review(action, True)
+            review_trip()
+    else:
+        require(args.suite == "agent-summary-recreate", "Unexpected navigation suite")
     origin = observed_window
     press("Approve · Open trip summary")
     check_trip_summary(origin, observed_window, nodes)
+    if args.suite == "agent-summary-recreate":
+        # The same activity must not restore the previous result UI or
+        # treat a verified destination as permission for a new review.
+        recreate_preview()
+        check_fresh_start()
+        print("PASS restored task dropped the verified summary, both rows and all review authority")
+        return
     press("Back to checklist")
     idle(checked=True)
     press(PREVIEW_CONSENT, PREVIEW_ALLOW, "Day pass")
