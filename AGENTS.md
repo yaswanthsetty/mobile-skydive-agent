@@ -22,6 +22,7 @@ These instructions apply throughout this repository. Keep this file current when
 - Keep Stop visible and actionable. Revoke on user override, Back, pause, lost focus, lock, timeout, protected or sensitive content, unsupported windows, ambiguous or clipped controls and unexpected state. Ignore stale callbacks. On uncertainty after dispatch, report unverified and never retry automatically.
 - Verify effects through a fresh read after layout. Distinguish a verified local change, synthetic fixture delivery, an intercepted result, a recipient return and a confirmed external effect. A launch or return cannot prove an event save or Maps result.
 - For the two-screen preview, keep each visible text label unambiguous for accessibility. Run `agent-labels` when changing setup, review or summary widgets. Exercise a changed label during selection, on the approval tap and before read-back. Keep the preview-specific checks scoped to this source set.
+- Test setup expiry separately from approval expiry. Use `agent-trip-grant-timeout` for a partial grant and `agent-timeout` and `agent-trip-timeout` for the two armed reviews. The checked row may survive cancellation. No grant or approval may survive it.
 
 ## Offline verification
 

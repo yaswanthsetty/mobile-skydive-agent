@@ -12,7 +12,11 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
-**Independent test evidence.** The old launcher driver discarded unlabeled controls before inspecting their properties. A synthetic host test reproduced the omission. The updated driver checks the preview nodes and window identity before accepting labels. It rejects ambiguous instrumentation completions and late interruption markers. All 18 Python tests passed, including malformed tree and completion cases and a mock verifying zero input on a late marker. On the unchanged `37de95f` APKs, targeted API 36 reruns of `agent-trip` and `agent-labels` passed with the stricter driver. No new lock test was performed.
+**Handoff.** The API 36 two-screen checks passed within the synthetic scope below. The app fix `37de95f` and driver update `e5faaab` were pushed to private main. The final driver addition in this entry is `agent-trip-grant-timeout`. It passed on those APKs after waiting 62 seconds with consent alone. The checklist stayed checked, consent cleared and the late app grant alone could not arm review. Fresh selections armed review and Stop prevented navigation. All 18 Python tests passed again. The emulator was stopped and its profile, keys, logs and signed test copies removed.
+
+**Next step.** Approval is pending for a fresh offline API 34 profile with only the preview and instrumentation APKs. Repeat `agent-labels`, `agent-summary`, `agent-trip`, `agent-trip-grant-timeout` and the interruption checks using the current driver. Earlier Android 14 evidence predates the label fix. No real assistive input, obscuration flag delivery, or external Calendar or Maps outcome was demonstrated in this run.
+
+**Independent test evidence.** The old launcher driver discarded unlabeled controls before inspecting their properties. A synthetic host test reproduced the omission. Driver `e5faaab` checks the preview nodes and window identity before accepting labels. It rejects ambiguous instrumentation completions and late interruption markers. All 18 Python tests passed, including malformed tree and completion cases and a mock verifying zero input on a late marker. On the unchanged `37de95f` APKs, targeted API 36 reruns of `agent-trip`, `agent-ui`, `agent-trip-interrupt` and `agent-labels` passed with the stricter driver. At 1080×1100, `agent-compact` refused a clipped review. Original size and locked portrait were restored. No new lock test was performed.
 
 **API 36 two-screen regression.** Source `37de95f` passed the following checks on a fresh disposable Android 16 Google APIs x86_64 revision 7 profile. Only the local Agent Preview and its test runner were installed. The guest had airplane mode on, Wi-Fi and mobile data off, no IPv4 or default IPv6 route, and no microphone grant. No accounts, credentials or lock test were used.
 
@@ -249,6 +253,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 ## Phase 1 · Local planning and scoped actions
 
 - [x] Repeat the two-screen approval, interruption and read-back checks on API 36. Reject the tested source change before dispatch. Report either altered destination field as unverified with no retry.
+- [x] On API 36, expire partial consent before summary review, refuse the later app grant alone and require two fresh selections. Confirm Stop prevents navigation after fresh setup.
 - [ ] On a separately authorized offline API 34 profile, repeat the seven label regressions and two-screen launcher checks with the updated driver. Require the same refusals, unverified results and grant-free return as on API 36.
 
 - [x] Build an opt-in, permission-free source set with a non-exported review activity. Require one approval for one known widget click. Verify original row identities and exactly one expected change. Reject missing, duplicate, clipped, inaccessible or changed targets, stale approvals and replay. Clear grants on interruption and never retry an uncertain dispatch.

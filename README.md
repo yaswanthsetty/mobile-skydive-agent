@@ -31,12 +31,15 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-tim
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-summary
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-labels
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip
+python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-grant-timeout
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-timeout
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-interrupt
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-split
 ```
 
-The `agent`, `agent-summary`, `agent-labels` and `agent-split` suites above use instrumentation. The other listed suites exercise the launcher and visible controls using the synthetic app tree. Each timeout suite waits 62 seconds during the corresponding review. The runner compares the installed preview to the local signed APK. The separately authorized `agent-sleep-review` and `agent-lock` suites use the same restrictions as the [interruption tests](#offline-emulator-checks) and require `--account-free`. They monitor the Day pass click count and use no screen dump.
+The `agent`, `agent-summary`, `agent-labels` and `agent-split` suites above use instrumentation. The other listed suites exercise the launcher and visible controls using the synthetic app tree. The runner compares the installed preview to the local signed APK. The separately authorized `agent-sleep-review` and `agent-lock` suites use the same restrictions as the [interruption tests](#offline-emulator-checks) and require `--account-free`. They monitor the Day pass click count and use no screen dump.
+
+Each deadline test waits 62 seconds. `agent-timeout` and `agent-trip-timeout` wait during the click and navigation reviews respectively. `agent-trip-grant-timeout` waits after selecting only consent for the second action. It checks that the late app grant alone cannot start review, then selects both grants again and uses Stop before navigation.
 
 The `agent-trip` check compares the visible labels, control states, field order and original window identity against the expected local summary. Before filtering by text, the launcher tests reject unexpected owners, separate content descriptions, long presses and unlabeled clickable or checkable nodes. They compare focus before and after each tree read. The instrumentation driver requires a single expected summary followed by a single success code.
 

@@ -23,7 +23,8 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "fixture-dialog", "grant-timeout", "sleep-review", "lock", "budget",
                                       "agent", "agent-ui", "agent-timeout", "agent-lock", "agent-sleep-review",
                                       "agent-compact", "agent-summary", "agent-trip", "agent-trip-timeout",
-                                      "agent-trip-interrupt", "agent-split", "agent-labels"])
+                                      "agent-trip-interrupt", "agent-split", "agent-labels",
+                                      "agent-trip-grant-timeout"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -1174,6 +1175,28 @@ def agent_ui():
     press("Review trip summary")
     idle(checked=True)
     find("Stopped")
+    if args.suite == "agent-trip-grant-timeout":
+        # The verified pass can survive setup expiry. The first grant cannot.
+        origin = observed_window
+        press("I consent")
+        require(find("I consent")["checked"] == "true" and find("Allow only")["checked"] == "false",
+                "Expected consent alone")
+        require(not matches("Approve ·") and not matches("Trip summary"), "Early navigation review")
+        time.sleep(62)
+        read()
+        require(observed_window == origin, "Window changed during setup")
+        idle(checked=True)
+        find("Setup expired or unsafe. Choose both grants again.")
+        press("Allow only")
+        require(find("Allow only")["checked"] == "true" and find("I consent")["checked"] == "false",
+                "Expected app grant alone")
+        press("Review trip summary", delay=1.1)
+        idle(checked=True)
+        find("Stopped")
+        review_trip()
+        interrupt_review("Stop", True)
+        print("PASS partial consent expired, late app grant refused, fresh review stopped without navigation")
+        return
     review_trip()
     if args.suite == "agent-trip-timeout":
         time.sleep(62)
