@@ -121,6 +121,10 @@ def sleep_armed_review():
     shell(guarded_input("input keyevent KEYCODE_SLEEP", window))
 
 
+COMPLETION_PREFIXES = ("INSTRUMENTATION_RESULT:", "INSTRUMENTATION_CODE:",
+                       "INSTRUMENTATION_FAILED:", "INSTRUMENTATION_ABORTED:")
+
+
 def review_interruption(command):
     # Require a live marker from this run. No unlock, wake, device lock
     # configuration, screen dump or fallback input on error.
@@ -134,10 +138,10 @@ def review_interruption(command):
             for raw in process.stdout:
                 line = raw.decode("utf8", errors="replace").strip()
                 if line == "INSTRUMENTATION_STATUS: phase=LOCK_READY":
-                    require(not armed, "Repeated review marker")
+                    require(not armed and not lines, "Repeated or late review marker")
                     armed = True
                     sleep_armed_review()
-                elif line.startswith(("INSTRUMENTATION_RESULT: summary=", "INSTRUMENTATION_CODE:")):
+                elif line.startswith(COMPLETION_PREFIXES):
                     lines.append(line)
             require(process.wait() == 0 and armed, "Missing live review marker")
             return lines
@@ -145,6 +149,14 @@ def review_interruption(command):
             timer.cancel()
             if process.poll() is None:
                 process.kill()
+
+
+def check_completion(lines, summary):
+    # Require a single, ordered result. A matching line cannot override an
+    # earlier failure or a second completion. Never echo raw runner output.
+    markers = [line.strip() for line in lines if line.strip().startswith(COMPLETION_PREFIXES)]
+    require(markers == ["INSTRUMENTATION_RESULT: summary=" + summary, "INSTRUMENTATION_CODE: -1"],
+            "Missing, conflicting or unsuccessful instrumentation completion")
 
 
 def instrumentation():
@@ -177,9 +189,7 @@ def instrumentation():
         result = subprocess.run(command, capture_output=True, timeout=120)
         require(result.returncode == 0, "Instrumentation command failed")
         lines = result.stdout.decode("utf8", errors="replace").splitlines()
-    require("INSTRUMENTATION_CODE: -1" in lines and
-            "INSTRUMENTATION_RESULT: summary=" + summary in lines,
-            "Instrumentation did not pass the requested suite")
+    check_completion(lines, summary)
     check_target()
     print(summary)
 
@@ -206,6 +216,23 @@ def focused_window(focus, packages):
     return matches[0][0]
 
 
+def preview_labels(root, window):
+    # Dropping every node without text first would hide extra controls.
+    labels = []
+    for node in root.iter("node"):
+        require(node.get("package") == PKG, "Unexpected preview owner")
+        require(node.get("content-desc") == "" and node.get("long-clickable") == "false",
+                "Unexpected preview description or long press")
+        if node.get("text"):
+            labels.append(node.attrib)
+        else:
+            require(node.get("clickable") == "false" and node.get("checkable") == "false",
+                    "Unlabeled preview control")
+    after = focused_window(shell("dumpsys window | grep mCurrentFocus"), (PKG,))
+    require(after == window, "Preview window changed during observation")
+    return labels
+
+
 def read(*, receiver=False):
     global observed_window
     observed_window = None
@@ -222,7 +249,10 @@ def read(*, receiver=False):
         tree = run("exec-out", "uiautomator", "dump", "/dev/tty")
         if "<hierarchy" in tree and "</hierarchy>" in tree:
             root = ET.fromstring(tree[tree.index("<hierarchy"):tree.index("</hierarchy>")+12])
-            nodes[:] = [n.attrib for n in root.iter("node") if n.get("package") == target and n.get("text")]
+            if agent:
+                nodes[:] = preview_labels(root, window)
+            else:
+                nodes[:] = [n.attrib for n in root.iter("node") if n.get("package") == target and n.get("text")]
             if nodes:
                 observed_window = window
                 return
@@ -1078,7 +1108,7 @@ def check_trip_summary(origin, current, visible):
     require([name for name in labels if name in fields] == fields, "Wrong field order")
     for node in visible:
         interactive = node["text"] in ("Stop", "Back to checklist")
-        require(node.get("enabled") == "true" and
+        require(node.get("enabled") == "true" and node.get("checkable") == "false" and
                 node.get("clickable") == ("true" if interactive else "false"), "Unexpected summary control")
 
 

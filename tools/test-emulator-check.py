@@ -38,6 +38,28 @@ class WindowChecks(unittest.TestCase):
                         with self.assertRaises(RuntimeError):
                             verify(app, "safety-tests.apk", test_only=True)
 
+    def test_instrumentation_requires_one_unambiguous_completion(self):
+        verify = self.api["check_completion"]
+        expected = "PASS 7 preview accessibility checks"
+        passed = "INSTRUMENTATION_RESULT: summary=" + expected
+        ok = "INSTRUMENTATION_CODE: -1"
+        verify([passed, ok], expected)
+        for invalid in ([], [passed], [ok], [ok, passed], [passed, passed, ok], [passed, ok, ok],
+                        [passed + " extra", ok], ["INSTRUMENTATION_RESULT: summary=FAIL", passed, ok],
+                        [passed, ok, "INSTRUMENTATION_CODE: 0"], ["INSTRUMENTATION_FAILED: error", passed, ok],
+                        [passed, "INSTRUMENTATION_ABORTED: error", ok]):
+            with self.assertRaises(RuntimeError):
+                verify(invalid, expected)
+
+    def test_late_ready_marker_cannot_trigger_input_after_failure(self):
+        collect = self.api["review_interruption"]
+        with patch("subprocess.Popen") as popen, patch("threading.Timer"), \
+                patch.dict(collect.__globals__, sleep_armed_review=lambda: self.fail("Unexpected input")):
+            process = popen.return_value.__enter__.return_value
+            process.stdout = [b"INSTRUMENTATION_FAILED: error\n", b"INSTRUMENTATION_STATUS: phase=LOCK_READY\n"]
+            with self.assertRaisesRegex(RuntimeError, "late review marker"):
+                collect(["synthetic"])
+
     def test_missing_runner_prevents_instrumentation(self):
         run = self.api["instrumentation"]
         with patch.dict(run.__globals__, check_target=lambda: None), patch.object(Path, "is_file", return_value=False), \
@@ -180,11 +202,40 @@ class WindowChecks(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 build(*invalid)
 
+    def test_preview_checks_unlabeled_controls_before_filtering_text(self):
+        read = self.api["read"]
+        plain = 'content-desc="" clickable="false" long-clickable="false" checkable="false"'
+
+        def tree(attrs):
+            return (f'<hierarchy><node package="dev.local.packlist" text="" {attrs}/>'
+                    f'<node package="dev.local.packlist" text="Day pass" {plain}/></hierarchy>')
+
+        def observe(xml, after=None):
+            focus = iter([self.focus, after or self.focus])
+            with patch.dict(read.__globals__, agent=True, run=lambda *_: xml, shell=lambda _: next(focus)):
+                read()
+                return read.__globals__["observed_window"], [n["text"] for n in read.__globals__["nodes"]]
+
+        self.assertEqual(observe(tree(plain)), (self.window, ["Day pass"]))
+        for attr in ("clickable", "long-clickable", "checkable", "content-desc"):
+            key = attr + ('=""' if attr == "content-desc" else '="false"')
+            for bad in (plain.replace(key, "", 1), plain.replace(key, attr + '="true"', 1)):
+                with self.assertRaises(RuntimeError):
+                    observe(tree(bad))
+        with self.assertRaises(RuntimeError):
+            observe(tree(plain).replace('text="Day pass" content-desc=""',
+                                        'text="Day pass" content-desc="Travel bag"'))
+        with self.assertRaises(RuntimeError):
+            observe(tree(plain), self.focus.replace("ab123", "ab124"))
+        with self.assertRaises(RuntimeError):
+            observe(tree(plain).replace("dev.local.packlist", "other", 1))
+        self.assertEqual(self.api["nodes"], [])
+
     def test_summary_requires_exact_fields_and_no_residual_controls(self):
         verify = self.api["check_trip_summary"]
         labels = ["Agent Preview", "Stop", "Verified · Trip summary matches", "Trip summary",
                   "Day pass · Ready", "Travel bag · Still needed", "Back to checklist"]
-        valid = [dict(text=name, enabled="true", clickable="true" if i in (1, 6) else "false")
+        valid = [dict(text=name, enabled="true", checkable="false", clickable="true" if i in (1, 6) else "false")
                  for i, name in enumerate(labels)]
         verify(self.window, self.window, valid)
         for wrong in (valid[:-1], valid + [valid[4]], valid + [dict(text="Allow only")],
@@ -192,6 +243,7 @@ class WindowChecks(unittest.TestCase):
                       valid[:5] + [dict(valid[5], text="Travel bag · Ready"), valid[6]],
                       valid[:5] + [dict(valid[5], text=labels[5] + " extra"), valid[6]],
                       valid[:5] + [dict(valid[5], clickable="true"), valid[6]],
+                      valid[:5] + [dict(valid[5], checkable="true"), valid[6]],
                       valid[:1] + [dict(valid[1], enabled="false")] + valid[2:]):
             with self.assertRaises(RuntimeError):
                 verify(self.window, self.window, wrong)

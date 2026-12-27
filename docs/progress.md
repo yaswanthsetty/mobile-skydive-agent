@@ -12,13 +12,24 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
+**Independent test evidence.** The old launcher driver discarded unlabeled controls before inspecting their properties. A synthetic host test reproduced the omission. The updated driver checks the preview nodes and window identity before accepting labels. It rejects ambiguous instrumentation completions and late interruption markers. All 18 Python tests passed, including malformed tree and completion cases and a mock verifying zero input on a late marker. On the unchanged `37de95f` APKs, targeted API 36 reruns of `agent-trip` and `agent-labels` passed with the stricter driver. No new lock test was performed.
+
+**API 36 two-screen regression.** Source `37de95f` passed the following checks on a fresh disposable Android 16 Google APIs x86_64 revision 7 profile. Only the local Agent Preview and its test runner were installed. The guest had airplane mode on, Wi-Fi and mobile data off, no IPv4 or default IPv6 route, and no microphone grant. No accounts, credentials or lock test were used.
+
+| Check | Observed result |
+| --- | --- |
+| Host builds | Ordinary, voice and Agent Preview passed 87 controller, 24 session and 30 planner cases plus voice and SDK checks. Packaged DEX checks and 18, 19 and 20 manifest rejection cases passed respectively. Both isolated fixture APKs built locally with two exact drafts, 36 draft rejections and 20 manifest negatives. Neither was installed. |
+| Instrumentation at 1080×2400, 420 dpi | `agent` passed 14 checklist checks. `agent-summary` passed 15 cases, including a changed source, each incorrect destination value and interruption after dispatch. `agent-labels` passed the seven regressions below. `agent-split` revoked the review and blocked a new preview in split screen. |
+| Visible launcher | `agent-ui` and `agent-trip` passed consent, Stop, outside touch, Back, separate approvals, verified fields, grant-free return and manual edit revocation. `agent-trip-interrupt` canceled on Home and cleared previous verification and grants on rotation. Portrait was restored. |
+| Real deadlines | `agent-timeout` and `agent-trip-timeout` each waited 62 seconds. The first left both rows clear. The second left Day pass checked without opening the summary. Neither retained approval. |
+
 **Android 16 accessibility regression.** With the updated test-only runner and the `37bf3fe` app, the first `agent-labels` case failed. An enabled approval still opened the summary when its visible text said to open it but its Android content description said to go back. The preview now rejects content-description overrides on its text-labeled controls and fields. It also checks whether the approval is hidden from accessibility. A preview predicate runs inside the existing grant checks, including at selection. Other variants do not supply this predicate.
 
 The corrected preview passed all seven synthetic `agent-labels` cases on the same API 36 profile. Five refused navigation, including a false grant label restored before starting review. Two conflicting destination labels left the result unverified. No screen reader or external accessibility service was used. These new cases have not run on API 34.
 
 **API 36 baseline.** Rebuilt Agent Preview and the test runner from `37bf3fe` using the existing Platform 36 and Build Tools 36.0.0. The host passed 87 agent, 24 session and 30 planner cases, voice, Back, pre-draw and 15 Python checks. The signed preview payload matched its unsigned APK. Both signatures, both installed APK hashes, DEX separation and 20 negative manifest cases passed.
 
-On a new offline Android 16 Google APIs x86_64 revision 7 profile, 1080×2400 portrait at 420 dpi, `agent` passed 14 checklist cases and `agent-summary` passed 15 navigation cases. The latter included changing a source label before approval, changing either destination field before read-back and interrupting dispatch. The original case sets ran on the baseline APK and instrumentation. The host runner was being extended with a separate label suite. No credential lock was configured for this profile.
+Before the fix, the original `agent` and `agent-summary` suites passed on the same profile. The visible `agent-trip` flow also passed. The baseline APK and instrumentation were unchanged while the host runner gained a separate label suite. See `ae5779a` for the initial instrumentation evidence.
 
 ### Earlier API 34 evidence
 
@@ -237,7 +248,8 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 
 ## Phase 1 · Local planning and scoped actions
 
-- [ ] Repeat the two-screen approval, interruption and read-back checks on API 36. Verify that changing a source or destination field can never yield a verified result. Keep the API 34 and API 36 results distinct.
+- [x] Repeat the two-screen approval, interruption and read-back checks on API 36. Reject the tested source change before dispatch. Report either altered destination field as unverified with no retry.
+- [ ] On a separately authorized offline API 34 profile, repeat the seven label regressions and two-screen launcher checks with the updated driver. Require the same refusals, unverified results and grant-free return as on API 36.
 
 - [x] Build an opt-in, permission-free source set with a non-exported review activity. Require one approval for one known widget click. Verify original row identities and exactly one expected change. Reject missing, duplicate, clipped, inaccessible or changed targets, stale approvals and replay. Clear grants on interruption and never retry an uncertain dispatch.
 - [x] Repeat the original one-click approval and refusal cases on API 34, including timeout and clipped-screen refusal.

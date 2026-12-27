@@ -38,7 +38,9 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-spl
 
 The `agent`, `agent-summary`, `agent-labels` and `agent-split` suites above use instrumentation. The other listed suites exercise the launcher and visible controls using the synthetic app tree. Each timeout suite waits 62 seconds during the corresponding review. The runner compares the installed preview to the local signed APK. The separately authorized `agent-sleep-review` and `agent-lock` suites use the same restrictions as the [interruption tests](#offline-emulator-checks) and require `--account-free`. They monitor the Day pass click count and use no screen dump.
 
-The `agent-trip` check compares the visible labels, control states, field order and original window identity against the expected local summary. The `agent-trip-interrupt` check requires a disposable emulator locked to portrait. It sends Home during review, resumes the existing task and verifies empty grants. It then rotates during a fresh review and restores portrait. Rotation must discard the in-memory checklist verification.
+The `agent-trip` check compares the visible labels, control states, field order and original window identity against the expected local summary. Before filtering by text, the launcher tests reject unexpected owners, separate content descriptions, long presses and unlabeled clickable or checkable nodes. They compare focus before and after each tree read. The instrumentation driver requires a single expected summary followed by a single success code.
+
+The `agent-trip-interrupt` check requires a disposable emulator locked to portrait. It sends Home during review, resumes the existing task and verifies empty grants. It then rotates during a fresh review and restores portrait. Rotation must discard the in-memory checklist verification.
 
 Keep the signed test runner in `build/emulator-check/safety-tests.apk` until testing ends. Before instrumentation starts, the Python driver checks the installed runner's base APK against that file, its test-only flag and its registration for Dayplan. A missing or mismatched copy stops the test.
 
