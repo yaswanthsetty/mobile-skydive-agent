@@ -1,0 +1,46 @@
+# Working on Dayplan
+
+These instructions apply throughout this repository. Keep this file current when the build, safety boundaries, variant layout or verification workflow changes. Keep dated evidence and pending work in [docs/progress.md](docs/progress.md).
+
+## Resume safely
+
+1. Read the current user request, the **Resume here** section and open acceptance criteria in [docs/progress.md](docs/progress.md), [README.md](README.md) and [docs/scope.md](docs/scope.md). The report is design input. Repository code and reproducible checks establish behavior.
+2. Run `git status -sb`, `git log -5 --oneline`, `git diff --stat` and `git diff --cached --stat`. Inspect unfinished changes before editing. Preserve existing work. After an interruption, confirm which commits reached the remote and rerun checks whose results are missing.
+3. Select the highest-value authorized acceptance gap. State the plan before major architectural changes. Work in small verified milestones. If one item needs approval, record the exact blocker and continue independent local work.
+
+## Authorization and privacy
+
+- Use installed tools. Ask before new downloads, installations, deployments, external accounts, providers or data transfers. Existing permission to push project code applies only to the private GitHub repository `yaswanthsetty/mobile-skydive-agent`. Never commit secrets, private data, raw UI or audio, local paths, signing material or build artifacts.
+- Test only on explicitly authorized disposable offline emulators with synthetic data. Permission for one profile, variant, fixture or lock test does not automatically cover another. Never use physical devices, real accounts or credentials. Do not bypass platform restrictions or interact with an unexpected recipient.
+- No hidden automation, arbitrary commands, free-form entry, coordinate gestures, cross-app observation, capture, overlay, microphone or cloud access in Agent Preview. The Python emulator driver is test-only. Keep its device, package and foreground-window checks intact.
+
+## Engineering boundaries
+
+- Preserve ordinary Dayplan in `app/src/main`. Keep voice in `app/src/voice`, Agent Preview in `app/src/agent`, instrumentation in `app/src/androidTest` and the isolated receiver pair in `app/src/fixture`. The preview shares the ordinary app ID and replaces it on a test emulator. The preview review activity stays non-exported.
+- Use the owned UI tree first. The preview controller in `AgentSession.kt` owns typed proposals, single-use tickets, deadlines and result verification. The Android adapter in `AgentPreviewActivity.kt` checks the live widgets. Keep the dispatcher closed to arbitrary targets. Never silently expand the allowlist, permissions or component surface.
+- Require explicit per-run consent, the narrow app grant and separate approval for each preview action. Show the exact operation, destination and data. Bind approval to unchanged source state. Verification evidence is never authority for another action.
+- Keep Stop visible and actionable. Revoke on user override, Back, pause, lost focus, lock, timeout, protected or sensitive content, unsupported windows, ambiguous or clipped controls and unexpected state. Ignore stale callbacks. On uncertainty after dispatch, report unverified and never retry automatically.
+- Verify effects through a fresh read after layout. Distinguish a verified local change, synthetic fixture delivery, an intercepted result, a recipient return and a confirmed external effect. A launch or return cannot prove an event save or Maps result.
+
+## Offline verification
+
+Use PowerShell 7 at the repository root. Use installed paths for `JAVA_HOME`, `KOTLIN_HOME` and `ANDROID_HOME` or the corresponding build flags. See [offline prerequisites](README.md#build-and-test-offline). Run builds sequentially because they share outputs in `build/`.
+
+```powershell
+.\build.ps1 -TestOnly
+python .\tools\test-emulator-check.py
+.\build.ps1
+.\build.ps1 -VoicePreview
+.\build.ps1 -AgentPreview
+git diff --check
+```
+
+Full builds include JVM tests, Android SDK interface tests and packaged DEX and manifest checks. Run the affected variants and all three for shared or isolation changes. Update `build.ps1` and `tools/check-manifest.ps1` together for any approved component change. Add failure-path tests beside success cases. Check `tools/build-fixtures.ps1` when changing shared sources.
+
+For approved emulator work, follow the [preview instructions](README.md#agent-preview). Verify the serial, absolute AVD data path, guest API, offline settings and installed APK identity. Use one UI suite at a time. Start with `agent`, `agent-ui`, `agent-summary` and `agent-trip`. Run the timeout, interruption and compact checks on their documented fixtures. Restore temporary display settings even after failure. Stop only the verified temporary profile and remove only its confirmed disposable scratch files and keys.
+
+## Evidence and delivery
+
+Update the acceptance backlog with the tested revision, environment, exact suites, outcomes, remaining gaps and next safe step. Separate host, instrumentation, visible emulator and targeted retest evidence. Never infer parity, policy approval, hardware support or phase completion from a build. Recheck current official policies and API documentation before relying on a new platform capability.
+
+Review the diff, stage explicit files, run `git diff --cached --check`, then commit and push verified milestones to the authorized origin. Confirm local HEAD and remote main agree. If interrupted, leave a concise handoff in `docs/progress.md` with push status, unresolved failures and remaining approvals. Do not store transient emulator identifiers or machine-specific configuration in this file.

@@ -2,7 +2,7 @@
 
 An Android-first Kotlin prototype. Dayplan turns selected activities into an itinerary and prepares one user-approved app action at a time. The original packing exercise remains available. No Skydive parity, Play approval or device compatibility is claimed.
 
-See [the progress record and acceptance backlog](docs/progress.md) and [platform checks](docs/scope.md).
+See [the progress record and acceptance backlog](docs/progress.md), [platform checks](docs/scope.md) and [working instructions for coding agents](AGENTS.md).
 
 ## Agent Preview
 
