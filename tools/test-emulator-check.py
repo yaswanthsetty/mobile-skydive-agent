@@ -506,17 +506,38 @@ class WindowChecks(unittest.TestCase):
             observe(tree(plain).replace("dev.local.packlist", "other", 1))
         self.assertEqual(self.api["nodes"], [])
 
-    def test_summary_requires_exact_fields_and_no_residual_controls(self):
-        verify = self.api["check_trip_summary"]
+    def summary_nodes(self):
         labels = ["Agent Preview", "Stop", "Verified · Trip summary matches", "Trip summary",
                   "Day pass · Ready", "Travel bag · Still needed", "Back to checklist"]
-        valid = [dict(text=name, enabled="true", checkable="false", clickable="true" if i in (1, 6) else "false")
-                 for i, name in enumerate(labels)]
+        return [dict(text=name, enabled="true", checkable="false", clickable="true" if i in (1, 6) else "false")
+                for i, name in enumerate(labels)]
+
+    def test_wrong_result_blocks_recreation_even_with_verified_status(self):
+        run = self.api["agent_ui"]
+        screen = self.summary_nodes()
+        screen[5]["text"] = "Travel bag · Ready"
+        inputs = []
+        # Stub the earlier checklist interactions but exercise the actual
+        # summary read-back and its position before the lifecycle operation.
+        with patch.object(self.api["args"], "suite", "agent-summary-recreate"), \
+                patch.dict(run.__globals__, agent=True, nodes=screen, observed_window=self.window,
+                           check_preview_checklist=lambda *a, **kw: None, find=lambda _: None,
+                           press=lambda *labels, **kw: inputs.append(labels),
+                           recreate_preview=lambda: self.fail("Unexpected process operation"),
+                           shell=lambda _: self.fail("Unexpected guest input")):
+            with self.assertRaisesRegex(RuntimeError, "Unexpected summary contents"):
+                run()
+        self.assertEqual(inputs[-1], ("Approve · Open trip summary",))
+        self.assertEqual(inputs.count(inputs[-1]), 1)
+
+    def test_summary_requires_exact_fields_and_no_residual_controls(self):
+        verify = self.api["check_trip_summary"]
+        valid = self.summary_nodes()
         verify(self.window, self.window, valid)
         for wrong in (valid[:-1], valid + [valid[4]], valid + [dict(text="Allow only")],
                       valid[:4] + [valid[5], valid[4], valid[6]],
                       valid[:5] + [dict(valid[5], text="Travel bag · Ready"), valid[6]],
-                      valid[:5] + [dict(valid[5], text=labels[5] + " extra"), valid[6]],
+                      valid[:5] + [dict(valid[5], text=valid[5]["text"] + " extra"), valid[6]],
                       valid[:5] + [dict(valid[5], clickable="true"), valid[6]],
                       valid[:5] + [dict(valid[5], checkable="true"), valid[6]],
                       valid[:1] + [dict(valid[1], enabled="false")] + valid[2:]):

@@ -12,6 +12,8 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
+**Lifecycle regression evidence.** The [runtime test matrix](scope.md#agent-preview-lifecycle) distinguishes Home, rotation, cold starts and background process recreation. After `6951b01`, all 32 Python tests passed. The added host case supplies a false verified status and a wrong Travel bag value. Read-back failed before the driver could send Home or request process termination. The synthetic navigation approval occurred only once. This corruption was simulated on the host.
+
 **Android 14 task restoration.** With driver `5f1dc6c`, `agent-trip-recreate` passed during an armed summary review. The new `agent-summary-recreate` test also passed after separate approval and independent read-back of both displayed fields. In each case, after Home and Android's targeted background process termination, the activity record and task matched the originals, while both process and window changed. The returned UI was the empty checklist with Stop and neither approval nor grants. Immediate review failed. This is controlled process recreation on API 34. It establishes visible state only, with no evidence about persistent storage, task snapshots or actual memory pressure.
 
 The updated driver passed 31 Python tests. Host simulations cover both recreation cases and reject attempts to run the process operation on a different suite or package. `agent-ui` passed a targeted Android 14 repeat with the exact Stop check and `agent-labels` passed all seven instrumentation cases.

@@ -84,6 +84,21 @@ Review the [Play disclosure and consent guidance](https://support.google.com/goo
 
 Use only synthetic data on an authorized emulator. See [observed results on API 34–36](progress.md#emulator-evidence). The following are acceptance criteria. Untested configurations and external outcomes remain open.
 
+### Agent Preview lifecycle
+
+The [preview commands](../README.md#agent-preview) distinguish four ways to return to the checklist. Each requires a fresh observation and no retained grant or approval. The [progress record](progress.md) identifies the tested versions and driver revisions.
+
+| Interruption | Required identity evidence | Required visible state |
+| --- | --- | --- |
+| Home during setup or summary review | The original preview window returns for user 0. Check focus before and after reading. | Day pass stays checked. Review needs both grants again. |
+| Rotation during review | The landscape fixture exposes Stop, then the driver restores portrait. | No pending approval or summary. The previous verification is gone on return to portrait. |
+| Forced cold start during either review | One new preview process and a different review window. No storage clearing. | Empty checklist, no summary or previous verification. Immediate review fails. |
+| Background process exit during summary review or from the verified summary | A new process and window with the original task and activity record. From the summary, independently verify both fields before sending Home. | Empty checklist, no prior result. Immediate review fails. |
+
+These checks cannot establish storage deletion, system snapshot behavior or the timing of a real low-memory eviction. A missing or ambiguous identity prevents a pass.
+
+### Ordinary Dayplan and integration fixtures
+
 | Scenario | Expected result |
 | --- | --- |
 | Start without either grant or with just one | No row is read by the agent or changed. Both grants are required anew. |
