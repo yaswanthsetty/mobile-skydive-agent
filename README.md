@@ -35,6 +35,7 @@ python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-tri
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-grant-interrupt
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-timeout
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-interrupt
+python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-trip-restart
 python .\tools\emulator-check.py --serial $serial --profile "$profile" agent-split
 ```
 
@@ -51,6 +52,8 @@ The `agent-trip-interrupt` check requires a disposable emulator locked to portra
 `agent-trip-grant-interrupt` tests the earlier setup stage. It confirms both grants are selected, interrupts with Stop or Home, then checks that neither grant survives and an immediate review request fails. Both Home suites expect the stock Google APIs fixture launcher (`com.google.android.apps.nexuslauncher`) for user 0. The driver checks only focus metadata while away from Dayplan. It stops on missing, ambiguous or unexpected focus and rechecks the test target before returning.
 
 The preview driver requires user 0. Before requesting each UI tree it checks for the exact preview launcher during entry or the internal review activity during the flow. After Home it requires the original review window before reading the tree. A second focus check rejects a change during observation. These checks cannot make focus and observation atomic.
+
+`agent-trip-restart` uses the same force-stop and launch command as the other launcher tests. It interrupts the first approval and then a separately armed summary approval. Each restart requires one new preview process and a different review window. The checklist must be empty, approval and grants absent, and an immediate review request must fail. The test leaves app storage intact. It does not exercise Android restoring a task after low-memory eviction.
 
 Keep the signed test runner in `build/emulator-check/safety-tests.apk` until testing ends. Before instrumentation starts, the Python driver checks the installed runner's base APK against that file, its test-only flag and its registration for Dayplan. A missing or mismatched copy stops the test.
 

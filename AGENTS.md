@@ -24,6 +24,7 @@ These instructions apply throughout this repository. Keep this file current when
 - For the two-screen preview, keep each visible text label unambiguous for accessibility. Run `agent-labels` when changing setup, review or summary widgets. Exercise a changed label during selection, on the approval tap and before read-back. Keep the preview-specific checks scoped to this source set.
 - Test setup expiry separately from approval expiry. Use `agent-trip-grant-timeout` for a partial grant and `agent-timeout` and `agent-trip-timeout` for the two armed reviews. The checked row may survive cancellation. No grant or approval may survive it.
 - Run `agent-trip-grant-interrupt` for Stop and Home before review and `agent-trip-interrupt` for Home and rotation after review starts. Check only focus metadata on Home. Refuse other launchers or users without reading their trees or sending further input.
+- For process lifetime changes, run `agent-trip-restart` on an approved disposable profile. Home should return to the original window. A forced restart must establish a new process and window with no restored grants, approval or verification. Do not clear storage to make the restart check pass.
 
 ## Offline verification
 

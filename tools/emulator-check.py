@@ -24,7 +24,8 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "agent", "agent-ui", "agent-timeout", "agent-lock", "agent-sleep-review",
                                       "agent-compact", "agent-summary", "agent-trip", "agent-trip-timeout",
                                       "agent-trip-interrupt", "agent-split", "agent-labels",
-                                      "agent-trip-grant-timeout", "agent-trip-grant-interrupt"])
+                                      "agent-trip-grant-timeout", "agent-trip-grant-interrupt",
+                                      "agent-trip-restart"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -1178,6 +1179,23 @@ def resume_preview_after_home():
     require(origin == observed_window, "Preview window changed on return")
 
 
+def restart_preview():
+    # launch() checks the target and force-stops only this preview package.
+    # No data clearing or instrumentation is needed to simulate a cold start.
+    def identity():
+        require_preview_window(observed_window)
+        require(focused_window(shell("dumpsys window | grep mCurrentFocus"), (PKG,)) == observed_window,
+                "Lost preview focus before restart check")
+        pid = shell("pidof " + PKG)
+        require(re.fullmatch(r"[1-9][0-9]*", pid), "Expected one preview process")
+        return pid, observed_window
+
+    old_pid, old_window = identity()
+    launch()
+    new_pid, new_window = identity()
+    require(old_pid != new_pid and old_window != new_window, "Cold restart unconfirmed")
+
+
 def agent_ui():
     def idle(checked=False):
         find("Stop")
@@ -1191,6 +1209,15 @@ def agent_ui():
     def arm():
         press(PREVIEW_CONSENT, PREVIEW_ALLOW, "Review one click", delay=1.1)
         check_preview_review(nodes, opening=False)
+
+    def restart_review():
+        restart_preview()
+        idle()
+        require(not matches("Verified") and not matches("Review trip summary"), "Stale verification")
+        find("Ready · Both rows must start empty")
+        press("Review one click", delay=1.1)
+        idle()
+        find("Stopped")
 
     idle()
     if args.suite == "agent-timeout":
@@ -1219,6 +1246,9 @@ def agent_ui():
         for action in ("Stop", "Travel bag", "Back"):
             arm()
             interrupt_review(action, False)
+    if args.suite == "agent-trip-restart":
+        arm()
+        restart_review()
     arm()
     press("Approve · Check Day pass")
     idle(checked=True)
@@ -1277,6 +1307,10 @@ def agent_ui():
         print("PASS partial consent expired, late app grant refused, fresh review stopped without navigation")
         return
     review_trip()
+    if args.suite == "agent-trip-restart":
+        restart_review()
+        print("PASS both armed reviews lost grants, approval and checklist state across cold restarts")
+        return
     if args.suite == "agent-trip-timeout":
         time.sleep(62)
         read()

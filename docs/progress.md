@@ -12,6 +12,10 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-27
 
+**API 36 cold restart.** On the same `7137f9d` APKs, `agent-trip-restart` interrupted each armed review in turn using the preview test launcher’s force-stop option. Each time, the driver confirmed a new process and window, an empty checklist, no approval or grants and a refused immediate review. No app storage was cleared. This tests a forced cold start. OS task restoration after low-memory eviction is untested. All 28 Python tests passed, including refusals for a reused process or window, an ambiguous process list and an unexpected activity.
+
+**Targeted retests.** The revised driver in `25621b1` passed `agent-ui` again and `agent-labels` passed all seven instrumentation cases. The same installed APKs also passed `agent-split`, revoking the active approval and refusing entry in split screen.
+
 **Android 16 exact review and return checks.** With the revised driver and the same `7137f9d` APKs, `agent-trip` passed both exact reviews and field checks, cancellation, return with no grants and revocation on edit. In `agent-trip-grant-interrupt`, Stop and Home cleared both selected grants before review. Immediate review failed until fresh setup. In `agent-trip-interrupt`, Home canceled an armed review and rotation cleared checklist verification and grants. Both Home tests confirmed the original review window before reading it again. Portrait was restored.
 
 **Android 16 baseline.** Built Agent Preview and the instrumentation runner from `7137f9d` using the installed SDK 36 and Build Tools 36.0.0. Passed 103 controller, 24 session and 30 planner cases, voice and SDK checks and 24 Python tests. Both APK signatures, signed payload comparison and packaged DEX checks passed. Both versions of the preview manifest passed 20 negative checks each.
@@ -289,6 +293,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [x] On API 36, expire partial consent before summary review, refuse the later app grant alone and require two fresh selections. Confirm Stop prevents navigation after fresh setup.
 - [x] On API 34, test partial setup expiry and interrupt two selected grants with Stop and Home before navigation review. Require both grants cleared and a refused review until fresh consent.
 - [x] On the new offline API 36 profile, repeat the exact pre-approval disclosure checks and both Home paths. Require the original preview window on return.
+- [x] Force a cold start of the preview on API 36 during each armed review. Require a new process and window without prior checklist state, grants or approval. Confirm immediate review fails.
 - [x] Repeat the seven label regressions and two-screen launcher checks on an authorized offline API 34 profile. The same refusals, unverified results and grant-free return were observed as on API 36. The stricter pre-approval driver passed a targeted `agent-trip` repeat on API 34.
 
 - [x] Build an opt-in, permission-free source set with a non-exported review activity. Require one approval for one known widget click. Verify original row identities and exactly one expected change. Reject missing, duplicate, clipped, inaccessible or changed targets, stale approvals and replay. Clear grants on interruption and never retry an uncertain dispatch.

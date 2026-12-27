@@ -306,6 +306,33 @@ class WindowChecks(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 build(*invalid)
 
+    def test_restart_needs_one_new_process_and_new_preview_window(self):
+        restart = self.api["restart_preview"]
+        old = self.window.replace(".PlannerActivity", ".agent.AgentPreviewActivity")
+        new = old.replace("ab123", "ca321")
+        for before, after, returned in (("111", "222", new), ("111", "111", new), ("111", "222", old),
+                                        ("", "222", new), ("111 112", "222", new), ("111", "", new),
+                                        ("111", "222", self.window)):
+            launches = []
+
+            def launch():
+                launches.append(1)
+                restart.__globals__["observed_window"] = returned
+
+            def shell(command):
+                if command == "pidof dev.local.packlist":
+                    return after if launches else before
+                self.assertEqual(command, "dumpsys window | grep mCurrentFocus")
+                return "mCurrentFocus=" + (returned if launches else old)
+
+            with patch.dict(restart.__globals__, observed_window=old, shell=shell, launch=launch):
+                if (before, after, returned) == ("111", "222", new):
+                    restart()
+                else:
+                    with self.assertRaises(RuntimeError):
+                        restart()
+            self.assertEqual(len(launches), int(before == "111"))
+
     def test_preview_refuses_unexpected_activity_or_user_before_dumping(self):
         read = self.api["read"]
         preview = self.focus.replace(".PlannerActivity", ".agent.AgentPreviewActivity")
