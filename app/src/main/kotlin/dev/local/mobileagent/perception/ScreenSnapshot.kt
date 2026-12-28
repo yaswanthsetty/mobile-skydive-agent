@@ -1,11 +1,12 @@
 package dev.local.mobileagent.perception
 
+import dev.local.mobileagent.core.TimeBlock
 import java.util.Collections
 
 const val OWNER = "dev.local.mobileagent"
 enum class Source { OWNED, COOPERATING }
-enum class Screen { TEST_PANEL, UNKNOWN }
-enum class NodeId(val label: String) { HIGHLIGHT("Highlight"), REFERENCE("Reference") }
+enum class Screen { TEST_PANEL, TIME_BLOCK, UNKNOWN }
+enum class NodeId(val label: String) { HIGHLIGHT("Highlight"), REFERENCE("Reference"), FIELDS("Fields"), DRAFT("Draft") }
 enum class Role { SWITCH, LABEL }
 enum class Protection { CLEAR, SECURE, SENSITIVE, UNKNOWN }
 
@@ -27,6 +28,7 @@ data class WindowState(val owner: String, val packageName: String, val foregroun
     val stopAvailable: Boolean)
 
 class ScreenSnapshot(val source: Source, val identity: Identity, val revision: SourceRevision,
-    val screen: Screen, val window: WindowState, nodes: List<ScreenNode>) {
+    val screen: Screen, val window: WindowState, nodes: List<ScreenNode>,
+    val fields: TimeBlock? = null, val draft: TimeBlock? = null) {
     val nodes: List<ScreenNode> = Collections.unmodifiableList(ArrayList(nodes))
 }

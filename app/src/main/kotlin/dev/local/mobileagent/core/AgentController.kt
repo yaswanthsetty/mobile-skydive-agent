@@ -86,10 +86,20 @@ class AgentController(
         s.consent = false
         s.granted = false
         val source = observe(s)
-        check(source.nodes.first().checked == false)
+        val schema = when (source.screen) {
+            Screen.TEST_PANEL -> {
+                check(request == UserRequest.ENABLE_HIGHLIGHT && source.nodes.first().checked == false)
+                TaskSchema.ONE_LOCAL_TOGGLE
+            }
+            Screen.TIME_BLOCK -> {
+                check(request == UserRequest.CREATE_DRAFT && source.draft == null)
+                TaskSchema.ONE_LOCAL_DRAFT
+            }
+            Screen.UNKNOWN -> error("Unknown source")
+        }
         val available = live(s)
-        val answer = planner.propose(request, source, TaskSchema.ONE_LOCAL_TOGGLE, available)
-        val action = checkNotNull(ProposalValidator.validate(request, answer))
+        val answer = planner.propose(request, source, schema, available)
+        val action = checkNotNull(ProposalValidator.validate(request, answer, source))
         check(ResultVerifier.matches(source, observe(s), false))
         val deadline = checkNotNull(ReviewDeadline.open(now))
         live(s)
@@ -123,7 +133,8 @@ class AgentController(
             check(session === s)
             when (effect) {
                 ActionOutcome.LOCAL -> live(s)
-                ActionOutcome.EXTERNAL_DISPATCHED -> finish(ActionResult.EXTERNAL_DISPATCHED)
+                ActionOutcome.EXTERNAL_DISPATCHED -> finish(if (ticket.proposal.action is Action.CreateDraft)
+                    ActionResult.UNVERIFIED else ActionResult.EXTERNAL_DISPATCHED)
                 ActionOutcome.UNCERTAIN -> finish(ActionResult.UNVERIFIED)
             }
         }

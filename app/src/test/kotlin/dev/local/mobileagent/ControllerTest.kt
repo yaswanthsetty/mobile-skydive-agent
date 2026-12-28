@@ -215,4 +215,5 @@ fun main() {
     }
     println("PASS $count local controller, proposal, approval and verification cases")
     checkRuntime()
+    checkDraft()
 }

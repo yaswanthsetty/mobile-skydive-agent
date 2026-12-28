@@ -4,8 +4,12 @@ import dev.local.mobileagent.actions.Action
 import dev.local.mobileagent.perception.*
 
 class RunIdentity internal constructor()
-class ActionProposal internal constructor(val action: Action.Click, val source: ScreenSnapshot) {
-    val disclosure = "Turn on Highlight · Local test panel\n$OWNER"
+class ActionProposal internal constructor(val action: Action, val source: ScreenSnapshot) {
+    val disclosure = when (action) {
+        is Action.CreateDraft -> action.block.disclosure
+        Action.Click(NodeId.HIGHLIGHT) -> "Turn on Highlight · Local test panel\n$OWNER"
+        else -> error("Unsupported operation")
+    }
 }
 class Ticket internal constructor(val run: RunIdentity, val proposal: ActionProposal)
 internal class ApprovalGate {

@@ -1,6 +1,21 @@
 # Mobile Agent progress
 
+## Current goal
+
+> Build a permission-safe Android mobile agent that completes one useful task on the device: create and verify a local time-block draft. Preserve the existing typed controller, source revision checks, consent, exact app grant, separate deadlines, Stop and fresh post-layout verification. Observe an approved source, generate a typed proposal, show the exact fields, require separate approval, execute one local action, read the result again and report VERIFIED_LOCAL, STOPPED or UNVERIFIED without retrying. Use replaceable model, voice, perception and runtime adapters, but keep validation, destinations, permissions and execution under local control. Iterate through focused host, SDK, instrumentation and emulator tests, then run the full offline build and manifest/DEX isolation checks. Do not add network access, capture, AccessibilityService, MediaProjection, overlays, arbitrary gestures or text entry unless separately authorized.
+
 ## Resume here · 2026-12-28
+
+**Host-tested.** From `3139f47`, the time-block change passed 41 new draft cases and 123 existing controller cases, runtime and synthetic voice checks, SDK 36 interface suites including draft labels and layout, 21 manifest and eight DEX rejection checks. The Android UI was in the working tree during this build. Six Python guard tests passed. Test APK compilation and verification establish no device outcome.
+
+| Acceptance | Status |
+| --- | --- |
+| Closed source, typed proposal and exact disclosure | Host-tested. Reject a changed purpose, date, duration, revision, destination or extra package. |
+| Consent and one approval, Stop and both deadlines | Host-tested. No write before approval or after expiry. Test both actual waits on Android. |
+| Empty to one exact read-only draft | Host-tested. Match the complete UTC interval, root, both labels, geometry and exactly one revision. Interrupted post-dispatch reads remain unverified. |
+| Android controls and receipt | Pending. Run the launcher with default and changed fields, tampering, protected content and interruption, then the switch regression on the authorized offline API 36 profile. |
+
+## Migration baseline · 2026-12-28
 
 **Host-tested.** Source revision `68f757c` passed the offline build and checks in the matrix below. The unsigned test artifact was built locally. Removed the temporary signing key, signed copies and instrumentation scratch directory after verification. No new package was installed, launched or deployed.
 
@@ -46,4 +61,4 @@
 | External outcomes | Not implemented | No external adapters registered. A synthetic dispatch or return cannot establish an external effect. |
 | Hardware and distribution | Remaining risk | No hardware compatibility, Play review, release signing or deployment evidence. |
 
-**Remaining risk.** Next independent verification requires explicit approval for a new disposable offline profile and the mobile-agent app and test runner. Confirm metadata and exact APK identities before starting any tests. Test the owned widget, Stop, refusal and read-back scenarios first. Treat callback simulation separately from actual system focus, process restoration and delivered obscuration flags.
+**Historical gap.** At migration, independent verification required explicit approval for a new disposable offline profile and the mobile-agent app and test runner. Confirm metadata and exact APK identities before starting any tests. Test the owned widget, Stop, refusal and read-back scenarios first. Treat callback simulation separately from actual system focus, process restoration and delivered obscuration flags.
