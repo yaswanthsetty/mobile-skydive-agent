@@ -27,9 +27,24 @@ class WindowChecks(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     verify("Window{123 " + bad + "}")
 
+    def test_retention_driver_does_not_press_stop_after_verification(self):
+        scenario = self.api["assistant_compare"]
+        presses, reads, sleeps = [], [], []
+        with patch.object(self.api["args"], "suite", "assistant-retention"), patch.dict(
+                scenario.__globals__, observed_window="original",
+                press=lambda *items, **kwargs: presses.append(items),
+                check_assistant=lambda *args: None, check_keypad=lambda *args: None,
+                read=lambda **kwargs: reads.append(kwargs)), patch.object(
+                self.api["time"], "monotonic", side_effect=[100, 140]), patch.object(
+                self.api["time"], "sleep", side_effect=sleeps.append), patch("builtins.print"):
+            scenario()
+        self.assertEqual(presses[-1], (self.api["ASSISTANT_APPROVE"],))
+        self.assertEqual(sleeps, [270])
+        self.assertEqual(reads, [{"expected_window": "original"}])
+
     def test_assistant_entry_rejects_retained_input_or_extra_approval(self):
         verify = self.api["check_keypad"]
-        expected = ["Task review", "Stop", "Enter whole grams and US dollars", "empty", "field"]
+        expected = ["Task review", "Stop", "Whole grams and USD · 5 min total", "empty", "field"]
         keys = list("123456789") + ["Erase", "0", "Next", "Lighter", "Cheaper"]
         nodes = [dict(text=s, enabled="true", checkable="false",
                       clickable="true" if s in keys + ["Stop"] else "false") for s in expected + keys]

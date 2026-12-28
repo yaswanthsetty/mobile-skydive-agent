@@ -26,7 +26,8 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "agent-trip-interrupt", "agent-split", "agent-labels",
                                       "agent-trip-grant-timeout", "agent-trip-grant-interrupt",
                                       "agent-trip-restart", "agent-trip-recreate", "agent-summary-recreate",
-                                      "assistant", "assistant-timeout", "assistant-interrupt", "assistant-compare"])
+                                      "assistant", "assistant-timeout", "assistant-interrupt", "assistant-compare",
+                                      "assistant-retention"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -1471,7 +1472,7 @@ ASSISTANT_DISCLOSURE = "Local draft in dev.local.assistant · 60 seconds · Noth
 ASSISTANT_VERIFIED = "Verified local draft · Nothing sent or scheduled"
 ASSISTANT_STOPPED = "Stopped · Choose both grants again"
 ASSISTANT_READY = "Synthetic data · Local draft only"
-CUSTOM_READY = "Your comparison · Local draft only"
+CUSTOM_READY = "Local draft · Clears 5 min after first input"
 OFFERS = "Laptop A · 1520 g · USD 750\nLaptop B · 1200 g · USD 900\nChoose the "
 QUESTION = "Can you review the outline?\nToday · 2027-05-14 · follow up tomorrow at 9:00 UTC"
 FOLLOW_UP = "\nFollow up · 15 May 2027 09:00 UTC"
@@ -1513,7 +1514,7 @@ def check_assistant(case, message):
                 "Unexpected assistant control state")
 
 
-def check_keypad(values, field, message="Enter whole grams and US dollars"):
+def check_keypad(values, field, message="Whole grams and USD · 5 min total"):
     labels = ["Task review", "Stop", message, values, field]
     keys = list("123456789") + ["Erase", "0", "Next", "Lighter", "Cheaper"]
     require([n["text"] for n in nodes] == labels + keys, "Unexpected assistant input or retained draft")
@@ -1539,6 +1540,7 @@ def assistant_compare():
     check_keypad(empty.replace("—", "Invalid", 1), first, "Check all four values and avoid a tie")
     enter("Stop")
     check_keypad(empty, first)
+    started = time.monotonic()
     enter("9", "5", "0", "Next")
     check_keypad("A · 950 g · USD —\nB · — g · USD —", "Laptop A price (USD)")
     enter("7", "0", "0", "Next")
@@ -1557,13 +1559,23 @@ def assistant_compare():
     check_assistant(case, ASSISTANT_DISCLOSURE)
     enter(ASSISTANT_APPROVE)
     check_assistant(case, ASSISTANT_VERIFIED)
+    if args.suite == "assistant-retention":
+        # Count from the first keypad batch. Restarting the timer on
+        # approval or removing it during verification must fail this check.
+        remaining = 310 - (time.monotonic() - started)
+        require(0 < remaining < 300, "Inconclusive retention test timing")
+        time.sleep(remaining)
+        read(expected_window=window)
+        check_keypad(empty, first)
+        print("PASS comparison cleared without input after verified draft")
+        return
     enter("Stop")
     check_keypad(empty, first)
     print("PASS numeric input, refusal of invalid and tied weights, exact cheaper draft and Stop")
 
 
 def assistant_ui():
-    if args.suite == "assistant-compare":
+    if args.suite in ("assistant-compare", "assistant-retention"):
         return assistant_compare()
     for i, case in enumerate(ASSISTANT_CASES):
         press(case[0])

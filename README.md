@@ -8,7 +8,9 @@ See [the progress record and acceptance backlog](docs/progress.md), [platform ch
 
 The [integrated assistant plan](docs/assistant-plan.md) starts with a separate offline APK, `dev.local.assistant`. Build it using `./build.ps1 -Assistant` with the [offline prerequisites](#build-and-test-offline). Its manifest has a launcher and one private review activity, no permissions and no package queries.
 
-Choose **Compare my two laptops** to enter each weight in grams (1–50,000) and each price in whole US dollars (1–100,000). Use **Next** to move through the four values. **Erase** removes one digit or clears an invalid value. Choose **Lighter** or **Cheaper**. Missing or invalid entries and ties in the selected measure block the proposal. Stop or focus loss clears custom input and drafts. No text keyboard, paste, storage or other app is involved.
+Choose **Compare my two laptops** to enter each weight in grams (1–50,000) and each price in whole US dollars (1–100,000). Use **Next** to move through the four values. **Erase** removes one digit or clears an invalid value. Choose **Lighter** or **Cheaper**. Missing or invalid entries and ties in the selected measure block the proposal. No text keyboard, paste, storage or other app is involved.
+
+Stop or focus loss clears custom input and drafts. A five-minute timer starts at the first keypad action. Editing and approval do not extend it. The timer also applies to the verified local draft. This is an in-memory UI limit and does not guarantee secure deletion. See [progress](docs/progress.md) for the scope of tests.
 
 Alternatively, choose one of six sample requests. Review the event time, compare two sample laptops, or choose a reply and a follow-up time from the examples. Grant consent for one draft and allow only Local Assistant. Choose **Review local draft** within 60 seconds of the first selection. Read the exact draft, then approve once within the next 60 seconds. Stop, Back, an intervening touch, an unsafe window or loss of focus cancels the review.
 
@@ -24,6 +26,7 @@ python ./tools/emulator-check.py --serial $serial --profile "$profile" assistant
 python ./tools/emulator-check.py --serial $serial --profile "$profile" assistant-timeout
 python ./tools/emulator-check.py --serial $serial --profile "$profile" assistant-interrupt
 python ./tools/emulator-check.py --serial $serial --profile "$profile" assistant-compare
+python ./tools/emulator-check.py --serial $serial --profile "$profile" assistant-retention
 ```
 
 ## Agent Preview

@@ -1,6 +1,8 @@
 package dev.local.assistant
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewTreeObserver
@@ -17,6 +19,9 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
     private var facts: Facts? = null
     private var custom = false
     private val entry = ComparisonEntry()
+    private val lifetime = ComparisonLifetime(SystemClock::elapsedRealtime)
+    // Review cleanup must not remove the timer for an already verified draft.
+    private val retention = Handler(Looper.getMainLooper())
     private lateinit var page: LinearLayout
     private lateinit var source: TextView
     private lateinit var operation: TextView
@@ -46,17 +51,19 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
         grants = RunGrants(CONSENT, ALLOW) { exposed(it) && exposed(stop) }
         review = action(REVIEW, ink) { begin() }
         result = label("", 17)
-        showSetup(if (custom) "Your comparison · Local draft only" else READY)
+        showSetup(if (custom) "Local draft · Clears 5 min after first input" else READY)
     }
 
     private fun showEntry() {
+        lifetime.clear()
+        retention.removeCallbacksAndMessages(null)
         entry.clear()
         facts = null
         if (::review.isInitialized) {
             resetControls()
             listOf(source, preview, result).forEach { it.text = "" }
         }
-        status.text = "Enter whole grams and US dollars"
+        status.text = ENTRY
         val totals = label(entry.summary, 17, true)
         val field = label(entry.active, 16, true)
         val pad = column()
@@ -68,7 +75,8 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
                         listOf(button, totals, field).all { exposed(it) && fullyVisible(it) } &&
                         button.text == name && totals.text == entry.summary && field.text == entry.active
                 }.getOrDefault(false)
-                if (!safe) return@setOnClickListener cancel()
+                if (!safe || !lifetime.onInput(retention::postDelayed, ::cancel))
+                    return@setOnClickListener cancel()
                 onKey()
                 totals.text = entry.summary
                 field.text = entry.active
@@ -81,12 +89,12 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
             })
         }
         fun digit(n: Int) = key(n.toString()) {
-            status.text = if (entry.digit(n)) "Enter whole grams and US dollars" else
+            status.text = if (entry.digit(n)) ENTRY else
                 "Invalid value · Use Erase"
         }
         for (n in listOf(1, 4, 7)) row(digit(n), digit(n + 1), digit(n + 2))
         row(key("Erase") { entry.erase() }, digit(0), key("Next") {
-            status.text = if (entry.next()) "Enter whole grams and US dollars" else "Enter a valid value first"
+            status.text = if (entry.next()) ENTRY else "Enter a valid value first"
         })
         fun choose(name: String, priority: Priority) = key(name) {
             val comparison = entry.comparison(priority)
@@ -153,6 +161,7 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
     }
 
     override fun matches(ticket: Ticket, stage: Stage): Boolean {
+        if (custom && !lifetime.live()) return false
         val draft = ticket.draft
         if (ticket.facts != facts || scroll.childCount != 1 || scroll.getChildAt(0) !== page) return false
         val controls = when (stage) {
@@ -230,6 +239,7 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
     }
 
     private companion object {
+        const val ENTRY = "Whole grams and USD · 5 min total"
         const val READY = "Synthetic data · Local draft only"
         const val CONSENT = "I consent to one local draft"
         const val ALLOW = "Allow only $AGENT_PACKAGE"
