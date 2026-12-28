@@ -25,7 +25,15 @@ class OwnedPanel(
         }
     }
 
-    override fun window() = inspectWindow()
+    override fun window(): WindowState {
+        val state = inspectWindow()
+        if (root.childCount != 2 || root.getChildAt(0) !== target || root.getChildAt(1) !== reference)
+            return state.copy(supported = false)
+        // Screen the entire panel before inspecting either label or toggle value.
+        if (target.isAccessibilityDataSensitive || reference.isAccessibilityDataSensitive)
+            return state.copy(protection = Protection.SENSITIVE)
+        return state
+    }
     private fun node(v: TextView, id: NodeId, token: Identity): ScreenNode {
         check(usable(v) && v.text == id.label)
         val box = Rect()
@@ -39,7 +47,6 @@ class OwnedPanel(
     override fun observe(): ScreenSnapshot {
         val state = window()
         check(dev.local.mobileagent.core.SafetyGate.allows(state))
-        check(root.childCount == 2 && root.getChildAt(0) === target && root.getChildAt(1) === reference)
         return ScreenSnapshot(Source.OWNED, source, SourceRevision(revision), Screen.TEST_PANEL, state,
             listOf(node(target, NodeId.HIGHLIGHT, control), node(reference, NodeId.REFERENCE, marker)))
     }

@@ -9,13 +9,14 @@ private class Speech : VoiceProvider {
     var local = true
     var releases = 0
     var stops = 0
+    var onRelease: () -> Unit = {}
     lateinit var deliver: (() -> VoiceResult) -> Unit
     override fun permission() = if (allowed) Permission.GRANTED else Permission.DENIED
     override fun offline(mode: VoiceMode) = local
     override fun recognize(mode: VoiceMode, deliver: (() -> VoiceResult) -> Unit) { this.deliver = deliver }
     override fun speak(prompt: Prompt) = error("No speech output expected")
     override fun interrupt() { stops++ }
-    override fun release() { releases++ }
+    override fun release() { releases++; onRelease() }
 }
 
 fun checkRuntime() {
@@ -60,6 +61,23 @@ fun checkRuntime() {
         fake.deliver(read)
         fake.deliver(read)
         check(reads == 1 && results == 1 && fake.stops == fake.releases && fake.releases == 6)
+        start()
+        fake.local = false
+        voice.poll()
+        fake.local = true
+        fake.deliver(read)
+        check(reads == 1 && results == 1)
+        start()
+        fake.onRelease = voice::stop
+        fake.deliver(read)
+        check(reads == 2 && results == 1)
+        fake.onRelease = { error("release failed") }
+        start()
+        fake.deliver(read)
+        check(reads == 3 && results == 1)
+        val stopped = fake.stops
+        start()
+        check(fake.stops == stopped && fake.releases == stopped)
     }
     println("PASS runtime modes, synthetic voice interruption, expiry, permission and release")
 }

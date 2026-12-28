@@ -17,6 +17,7 @@ class AgentController(
     private val approval = ApprovalGate()
     private var busy = false
     private var epoch = Any()
+    private var awaitingReturn: RunIdentity? = null
     val pending get() = approval.pending
     val active get() = session != null
     val reviewing get() = session?.review != null
@@ -24,6 +25,7 @@ class AgentController(
         private set
 
     private fun finish(value: ActionResult) {
+        awaitingReturn = if (value == ActionResult.EXTERNAL_DISPATCHED) session?.id else null
         epoch = Any()
         session = null
         approval.clear()
@@ -41,19 +43,23 @@ class AgentController(
         try { block() } catch (_: Exception) { stop() } finally { busy = false }
     }
 
-    private fun live(s: AgentSession) {
+    private fun live(s: AgentSession): Capabilities {
         check(session === s && (s.review ?: s.setup).live() && session === s)
         check(SafetyGate.allows(panel.window()) && session === s)
-        val mode = ResourceGovernor.decide(capabilities.read()).mode
+        val available = capabilities.read()
+        val mode = ResourceGovernor.decide(available).mode
         check(mode != RuntimeMode.DISABLED && session === s)
+        if (planner is ModelProvider) check(mode == RuntimeMode.FULL || mode == RuntimeMode.REDUCED)
         check((s.review ?: s.setup).live() && session === s)
+        return available
     }
 
     private fun observe(s: AgentSession): ScreenSnapshot {
         live(s)
         val observation = panel.observe()
         live(s)
-        check(SafetyGate.allows(observation))
+        check(observation !== s.lastObservation && SafetyGate.allows(observation))
+        s.lastObservation = observation
         return observation
     }
 
@@ -63,6 +69,7 @@ class AgentController(
         val s = session ?: AgentSession(checkNotNull(ReviewDeadline.open(now)))
         check(token === epoch)
         session = s
+        awaitingReturn = null
         result = null
         live(s)
         select(s)
@@ -80,10 +87,7 @@ class AgentController(
         s.granted = false
         val source = observe(s)
         check(source.nodes.first().checked == false)
-        val available = capabilities.read()
-        check(session === s && ResourceGovernor.decide(available).mode != RuntimeMode.DISABLED)
-        if (planner is ModelProvider) check(available.model &&
-            ResourceGovernor.decide(available).mode in setOf(RuntimeMode.FULL, RuntimeMode.REDUCED))
+        val available = live(s)
         val answer = planner.propose(request, source, TaskSchema.ONE_LOCAL_TOGGLE, available)
         val action = checkNotNull(ProposalValidator.validate(request, answer))
         check(ResultVerifier.matches(source, observe(s), false))
@@ -113,7 +117,7 @@ class AgentController(
             check(visible(ticket.proposal))
             check(ResultVerifier.matches(ticket.proposal.source, observe(s), false))
             check(visible(ticket.proposal))
-            live(s)
+            check(ResultVerifier.matches(ticket.proposal.source, observe(s), false))
             s.dispatched = ticket
             val effect = dispatcher.dispatch(ticket.proposal.action)
             check(session === s)
@@ -136,8 +140,8 @@ class AgentController(
         }
     }
 
-    fun returned() {
-        if (!active && result == ActionResult.EXTERNAL_DISPATCHED)
+    fun returned(run: RunIdentity) {
+        if (awaitingReturn === run && !active && result == ActionResult.EXTERNAL_DISPATCHED)
             finish(ActionResult.EXTERNAL_RESULT_UNVERIFIED)
     }
 }

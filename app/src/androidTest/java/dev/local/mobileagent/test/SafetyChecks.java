@@ -128,7 +128,13 @@ public final class SafetyChecks extends Instrumentation {
                     }
                     approve.performClick();
                     if (scenario == Case.AFTER_CLICK) one(a, "Reference").setText("Unexpected");
-                    if (scenario == Case.SUCCESS) check(!approve.isEnabled());
+                    if (scenario == Case.SUCCESS) {
+                        check(!approve.isEnabled() && clicks[0] == 1);
+                        // Still in the click callback's frame. Success requires a later layout read.
+                        visible(one(a, "Review · 60 seconds"));
+                        approve.performClick();
+                        check(clicks[0] == 1);
+                    }
                 });
             }
             SystemClock.sleep(350);

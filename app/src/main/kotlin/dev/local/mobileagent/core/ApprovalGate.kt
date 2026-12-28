@@ -30,4 +30,5 @@ internal class AgentSession(val setup: ReviewDeadline) {
     var granted = false
     var review: ReviewDeadline? = null
     var dispatched: Ticket? = null
+    var lastObservation: ScreenSnapshot? = null
 }

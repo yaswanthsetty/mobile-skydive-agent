@@ -6,7 +6,7 @@ import dev.local.mobileagent.perception.*
 import dev.local.mobileagent.reasoning.*
 import dev.local.mobileagent.runtime.*
 
-private class Fixture : OwnedSurfaceProvider {
+private class Fixture(planner: ProposalProvider? = null) : OwnedSurfaceProvider {
     var time = 10L
     var clockFault = false
     var version = 1L
@@ -27,13 +27,14 @@ private class Fixture : OwnedSurfaceProvider {
     }
     var answer: Proposal = Proposal.Step(Action.Click(NodeId.HIGHLIGHT))
     var caps = Capabilities(true)
-    val app = AgentController(this, ProposalProvider { _, _, _, _ -> answer },
+    var cached: ScreenSnapshot? = null
+    val app = AgentController(this, planner ?: ProposalProvider { _, _, _, _ -> answer },
         ActionDispatcher(ActionRegistry { clicks++; onClick() }), CapabilityProbe { caps },
         { if (clockFault) error("unavailable") else time })
     override fun window() = safe
     override fun observe(): ScreenSnapshot {
         reads++
-        val result = ScreenSnapshot(Source.OWNED, origin, SourceRevision(version), Screen.TEST_PANEL, safe, nodes)
+        val result = cached ?: ScreenSnapshot(Source.OWNED, origin, SourceRevision(version), Screen.TEST_PANEL, safe, nodes)
         onRead()
         return result
     }
@@ -144,7 +145,9 @@ fun main() {
     test("external return proves nothing") {
         onClick = { ActionOutcome.EXTERNAL_DISPATCHED }
         val t = arm(); approve(t); done(t, ActionResult.EXTERNAL_DISPATCHED, 1)
-        app.returned(); done(t, ActionResult.EXTERNAL_RESULT_UNVERIFIED, 1)
+        val fresh = arm(); approve(fresh)
+        app.returned(t.run); done(fresh, ActionResult.EXTERNAL_DISPATCHED, 2)
+        app.returned(fresh.run); done(fresh, ActionResult.EXTERNAL_RESULT_UNVERIFIED, 2)
     }
     for (action in listOf(Action.Click(NodeId.REFERENCE), Action.Read(NodeId.HIGHLIGHT), Action.Back,
         Action.Open(AdapterId.OWNED), Action.Scroll(Direction.FORWARD),
@@ -161,6 +164,54 @@ fun main() {
     test("immutable nodes") {
         val source = observe()
         check(runCatching { (source.nodes as MutableList).clear() }.isFailure)
+    }
+    test("reused snapshot") {
+        cached = observe()
+        grants(); prepare(); done(null)
+    }
+    test("change during final disclosure check") {
+        val t = arm()
+        var views = 0
+        app.approve(t) { if (++views == 2) version++; true }
+        done(t)
+    }
+    test("production planner and registry") {
+        with(Fixture(LocalProposalProvider)) {
+            val t = arm()
+            approve(t)
+            check(app.active && app.result == null && clicks == 1)
+            app.afterLayout(t)
+            done(t, ActionResult.VERIFIED_LOCAL, 1)
+        }
+    }
+    test("bounded clarification") {
+        with(Fixture(LocalProposalProvider)) {
+            grants(); app.prepare(UserRequest.UNSPECIFIED); done(null)
+        }
+    }
+    test("injected model cannot broaden the request or outlive capability loss") {
+        var calls = 0
+        var response: Proposal = Proposal.Step(Action.Open(AdapterId.OWNED))
+        val model = object : ModelProvider {
+            override fun propose(request: UserRequest, snapshot: ScreenSnapshot, schema: TaskSchema,
+                                 capabilities: Capabilities): Proposal {
+                calls++
+                return response
+            }
+        }
+        with(Fixture(model)) {
+            grants(); prepare(); done(null)
+            check(calls == 0 && reads == 0)
+            caps = caps.copy(memory = Memory.NORMAL, heat = Thermal.NORMAL, model = true)
+            grants(); prepare(); done(null)
+            check(calls == 1)
+            response = ProposalValidator.decode(mapOf("operation" to "enable_highlight", "package" to "other"))
+            grants(); prepare(); done(null)
+            response = ProposalValidator.decode(mapOf("operation" to "enable_highlight"))
+            val t = arm()
+            caps = caps.copy(model = false)
+            approve(t); done(t)
+        }
     }
     println("PASS $count local controller, proposal, approval and verification cases")
     checkRuntime()

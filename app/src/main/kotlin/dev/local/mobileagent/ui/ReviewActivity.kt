@@ -80,10 +80,11 @@ class ReviewActivity : SafetyActivity() {
         status.text = "Guided mode · Synthetic only"
         fun watch(run: RunIdentity) {
             if (controller.currentRun !== run) return
+            if (!intact() || (controller.reviewing &&
+                    (!visibleApproval(APPROVE) || !exposed(approve) || consent.isChecked || grant.isChecked ||
+                        status.text != REVIEW_STATUS || !approve.hasOnClickListeners()))) return cancel()
             controller.poll(run)
             if (!controller.active) return reset()
-            if (!intact() || (controller.reviewing &&
-                    (!visibleApproval(APPROVE) || !exposed(approve)))) return cancel()
             if (!handler.postDelayed({ watch(run) }, 250)) cancel()
         }
         fun selected(box: android.widget.CheckBox) {
@@ -106,7 +107,7 @@ class ReviewActivity : SafetyActivity() {
             val ticket = controller.pending ?: return@setOnClickListener cancel()
             consent.isChecked = false
             grant.isChecked = false
-            status.text = "Review · 60 seconds"
+            status.text = REVIEW_STATUS
             approve.text = APPROVE
             approve.visibility = View.VISIBLE
             approve.isEnabled = false
@@ -114,14 +115,16 @@ class ReviewActivity : SafetyActivity() {
                 if (controller.pending !== ticket) return@approveOnce
                 controller.approve(ticket) { proposal ->
                     intact() && !consent.isChecked && !grant.isChecked && details.text == proposal.disclosure &&
-                        status.text == "Review · 60 seconds" && visibleApproval(APPROVE) && exposed(approve) &&
+                        status.text == REVIEW_STATUS && visibleApproval(APPROVE) && exposed(approve) &&
                         approve.isClickable && approve.isEnabled && approve.hasOnClickListeners()
                 }
                 if (!controller.active) return@approveOnce reset()
                 approve.isEnabled = false
                 val listener = ReadBackFrame {
                     if (controller.currentRun === ticket.run) {
-                        if (intact() && visibleApproval(APPROVE) && exposed(approve)) controller.afterLayout(ticket)
+                        if (intact() && visibleApproval(APPROVE) && exposed(approve) && !approve.isEnabled &&
+                            !consent.isChecked && !grant.isChecked && status.text == REVIEW_STATUS)
+                            controller.afterLayout(ticket)
                         else controller.stop()
                         reset()
                     }
@@ -144,6 +147,7 @@ class ReviewActivity : SafetyActivity() {
         const val CONSENT = "I consent to one action"
         const val GRANT = "Allow only $OWNER"
         const val REVIEW = "Review action"
+        const val REVIEW_STATUS = "Review · 60 seconds"
         const val APPROVE = "Approve once · Turn on Highlight"
     }
 }

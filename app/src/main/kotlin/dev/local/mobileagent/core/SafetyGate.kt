@@ -20,7 +20,7 @@ object SafetyGate {
 
 object ResultVerifier {
     fun matches(before: ScreenSnapshot, after: ScreenSnapshot, changed: Boolean): Boolean {
-        if (!SafetyGate.allows(before) || !SafetyGate.allows(after) || before.nodes[0].checked != false ||
+        if (before === after || !SafetyGate.allows(before) || !SafetyGate.allows(after) || before.nodes[0].checked != false ||
             before.identity !== after.identity || before.window != after.window) return false
         val expected = before.revision.value + if (changed) 1 else 0
         return after.revision.value == expected && after.nodes[0] == before.nodes[0].copy(checked = changed) &&
