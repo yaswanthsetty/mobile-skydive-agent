@@ -4,7 +4,7 @@
 
 ## How the slice works
 
-**Implemented.** Open **Open test panel** and read the operation and destination. Select **I consent to one action** and **Allow only dev.local.mobileagent**. Choose **Review action**, then **Approve once · Turn on Highlight**. Setup and review have separate 60-second limits. Stop cancels the run and clears both grants. A manual change also cancels a pending review.
+**Implemented.** Choose **Open test panel** and read the operation and destination. Select **I consent to one action** and **Allow only dev.local.mobileagent**. Choose **Review action**, then **Approve once · Turn on Highlight**. Setup and review have separate 60-second limits. Stop cancels the run and clears both grants. A manual change also cancels a pending review.
 
 **Synthetic-only.** A successful read-back requires Highlight to switch from off to on, exactly one revision increment and an unchanged Reference label. A completed click cannot be undone by Stop. An uncertain result is never retried automatically.
 

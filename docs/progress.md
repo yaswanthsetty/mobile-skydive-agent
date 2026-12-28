@@ -2,6 +2,8 @@
 
 ## Resume here · 2026-12-28
 
+**Host-tested.** Source revision `68f757c` passed the offline build and checks in the matrix below. The unsigned test artifact was built locally. Removed the temporary signing key, signed copies and instrumentation scratch directory after verification. No new package was installed, launched or deployed.
+
 **Implemented.** The single app ID is `dev.local.mobileagent`. The ordinary build and `-MobileAgent` use the same allowlisted sources. There is no production adapter or release build.
 
 **Host-tested.** Before removing source sets, the four legacy variants passed against SDK 36 at `27cb4b1`, including 31 session, 32 planner, 110 preview, 85 Assistant and 29 two-source cases, 90 commands and the voice, disclosure and retention suites. The isolated pair passed packaging checks. The in-progress focus guard passed 42 historical Python tests and was committed separately as `354a10a`. No tracked edits were discarded.
@@ -29,17 +31,17 @@
 
 ## Post-pruning matrix
 
-**Implemented.** Extraction commit `2d0a0c1` preceded removal of 56 tracked legacy files. The replacement package is deliberately isolated. The legacy source sets and command suites are no longer supported.
+**Implemented.** Extraction commit `2d0a0c1` preceded removal of 56 tracked legacy files in `10ab74d`. The replacement package is deliberately isolated. The legacy source sets and command suites are no longer supported.
 
 | Area | Status | Evidence or gap |
 | --- | --- | --- |
 | Offline Android build | Host-tested | Windows, SDK Platform 36, Build Tools 36.0.0. The default build passed again after pruning, with the same 21 negative manifest and eight DEX checks. |
-| Local one-step controller | Host-tested | 118 cases after pruning. Includes failure, replay, exact change, callbacks, protected windows and setup versus review expiry. |
+| Local one-step controller | Host-tested | 123 cases. Includes the production local planner and registry on a synthetic provider, cached observations, changed target or revision, changed payload, single-use approval, stale callbacks, model capability loss, protected windows and separate deadlines. |
 | Platform interfaces | Host-tested | Back registration, stale events and release, one-shot pre-draw, SDK method signatures for visibility, lifecycle, clock, permission and lock checks. |
 | Owned widget tests | Implemented | 12 instrumentation scenarios compiled, test-only target and signatures verified. Focus callback is simulated. No device execution. |
-| Instrumentation-tested | Not implemented | No runtime pass for this package. Executing it requires an approved synthetic profile and both signed APKs. |
-| Emulator-tested | Not implemented | Four Python tests passed with mock metadata. No new-package emulator suite or installation. |
-| Provider and voice boundaries | Synthetic-only | Closed proposals and injected voice callbacks. No installed model, authenticated partner, speech engine or duplex evidence. |
+| Instrumentation-tested | Remaining risk | No runtime pass for this package. Executing it requires an approved synthetic profile and both signed APKs. |
+| Emulator-tested | Remaining risk | Four Python tests passed with mock metadata. No new-package emulator suite or installation. |
+| Provider and voice boundaries | Synthetic-only | Closed proposals and injected voice callbacks. Revoked offline support, Stop during release and release failure blocked delivery. No installed model, authenticated partner, speech engine or duplex evidence. |
 | Resource response | Synthetic-only | Four modes exercised with injected conditions. Android uses a fixed guided profile. Real telemetry and performance qualification remain open. |
 | External outcomes | Not implemented | No external adapters registered. A synthetic dispatch or return cannot establish an external effect. |
 | Hardware and distribution | Remaining risk | No hardware compatibility, Play review, release signing or deployment evidence. |
