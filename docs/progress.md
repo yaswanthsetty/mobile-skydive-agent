@@ -4,15 +4,17 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 | Phase | Verified scope | Evidence still needed |
 | --- | --- | --- |
-| 1 · Local actions | Time budgets, required stops, per-run grants, approved app dispatch, interruption and local read-back | Delivered obscuration flags and real Calendar or Maps outcomes |
-| 2 · Perception and voice | Owned widget tree, offline vocabulary tests and Android permission denial | Authorized offline speech, interruption and microphone teardown. No streaming provider configured |
+| 1 · Local actions | Time budgets, required stops, approved dispatch, isolated receiver delivery, local drafts and custom comparisons | Delivered obscuration flags and real Calendar or Maps outcomes |
+| 2 · Perception and voice | Owned widget tree, offline vocabulary and 90 synthetic request cases, Android permission denial | Live source safety, authorized offline speech, interruption and microphone teardown. No model or streaming provider configured |
 | 3 · Guide and safety | Guide rendering, Stop, manual override and Back reversal on Android 14 and 16 | Physical displays and independent overlay delivery |
-| 4 · Integrations | Scoped intents and read-only AppFunctions availability | Caller eligibility and a cooperating provider with verifiable outcomes |
+| 4 · Integrations | Scoped intents, read-only AppFunctions availability and a simulated minimal disclosure | Caller eligibility, independent outcome evidence, model and provider qualification |
 
 
 ## Resume here · 2026-12-28
 
-The [approved assistant plan](assistant-plan.md) defines the new increments and release criteria across the four existing phases. The assistant remains offline. The single authorized profile for Local Assistant and the comparison update has been removed.
+The [approved assistant plan](assistant-plan.md) defines the new increments and release criteria across the four existing phases. The assistant remains offline. All temporary profiles for the assistant and synthetic pair have been removed.
+
+**Targeted retention retest.** On `aebe719` (Assistant and driver unchanged since `c792520`), `assistant-retention` passed on a separately approved Google APIs x86_64 API 36 revision 7 emulator, 1080×2400, 420 dpi, portrait, user 0. Verified airplane mode, Wi-Fi and mobile data off, no IPv4 or default IPv6 route and installed APK hash. Only Local Assistant was installed for this test. The launcher flow refused invalid input and tied weights, verified Laptop B at 950 g and USD 600, then received no more input. At the check 310 seconds from the first valid keypad batch, the original window showed the empty keypad without draft, grants or approval. This measures visible clearing by the second read, not exact deletion time or memory erasure. No instrumentation or other suites ran on this profile. Rechecked offline state and APK identity, stopped the emulator and dedicated server and removed its profile, logs, signed test copy and temporary keys.
 
 **Synthetic handoff retest.** Built the isolated pair with `4b8f78a` handoff sources. The `c792520` driver exercised the pair on a separately approved, temporary API 36 Google APIs x86_64 revision 7 profile at 1080×2400, 420 dpi and locked portrait. Verified offline guest settings, no IPv4 or default IPv6 route, user 0 and both installed test-only APK identities. No ordinary apps, Assistant or instrumentation were installed. Results were visible launcher checks with synthetic data.
 
@@ -26,7 +28,7 @@ The [approved assistant plan](assistant-plan.md) defines the new increments and 
 
 Rechecked portrait, offline state and both APK identities. Shut down the test-pair profile and its dedicated server, then removed the disposable AVD, logs and pair outputs. Pre-existing files were left in place. These results do not reproduce an exception inside Android's launch call. That branch remains host-tested. No real Calendar, Maps or account was used. See [local model admission](scope.md#local-model-admission--2026-12-28) for the separate diagnostic data and dependency review required before any model integration.
 
-**Comparison lifetime (`c792520`).** The API 36 Assistant build passed with an absolute five-minute retention window from first keypad use. Host checks passed for activity without renewal, expiry, replacement, delayed callback, Stop, failed scheduling and backward time. Python passed 39 tests including the simulated wait after read-back. The actual `assistant-retention` UI test needs separate Local Assistant profile approval. This timer was added after the earlier emulator runs. It does not change the 60-second approval limit.
+**Comparison lifetime (`c792520`).** The API 36 Assistant build passed with an absolute five-minute retention window from first keypad use. Host checks passed for activity without renewal, expiry, replacement, delayed callback, Stop, failed scheduling and backward time. Python passed 39 tests including the simulated wait after read-back. The timer does not change the 60-second approval limit.
 
 **Handoff regression (`4b8f78a`).** Dayplan distinguishes refusal before dispatch from an uncertain launch attempt. A negative, backward or unavailable elapsed clock invalidates review. Host tests cover exceptions during staging and launch, Stop during launch and replay. All four unsigned API 36 builds passed sequentially with the installed toolchain, including 32 planner cases, 68 assistant cases, the 90 synthetic command checks, disclosure tests, SDK checks and manifest negative cases (18 ordinary, 19 Voice Preview, 20 Agent Preview, 21 Assistant). The isolated sender and receiver built and passed `-VerifyExisting`. The receiver field oracle accepted two exact drafts and rejected 36 invalid cases. Manifest mutations rejected 8 sender and 12 receiver cases.
 
@@ -360,6 +362,11 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 
 ## Phase 1 · Local planning and scoped actions
 
+- [x] Package Assistant with a distinct owner and no permissions. Verify three synthetic workflows through six exact local results on API 36. Reject invalid entries and a tied comparison, and clear manually entered values on Stop.
+- [x] Verify that a completed custom comparison clears on API 36 without further user input. Test the exact expiry boundary independently on the host.
+- [x] Distinguish a blocked handoff, a normal launch call and uncertainty during dispatch. Prove replay refusal with a fake gateway. Exercise the separate sender and receiver with an unavailable destination, interruption and revoked approvals.
+- [ ] Demonstrate each integrated workflow with a real local model, eligible live input, manual alternative, spoken clarification, approved action and independent read-back where supported. Record each missing capability separately.
+
 - [x] Repeat the two-screen approval, interruption and read-back checks on API 36. Reject the tested source change before dispatch. Report either altered destination field as unverified with no retry.
 - [x] In host simulations, revoke safety during the final read of each approved operation. Require an unverified result and no effect from a replayed frame, approval or expiry.
 - [x] On API 36, expire partial consent before summary review, refuse the later app grant alone and require two fresh selections. Confirm Stop prevents navigation after fresh setup.
@@ -414,6 +421,9 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 
 ## Phase 2 · Observation and voice
 
+- [x] Use a host-only command corpus covering exact English phrases, polite forms and unsafe suffixes. Reject stale or changed sources, altered suggestions and attempts to authorize actions.
+- [ ] Validate actual classifier quality on separate held-out requests. Qualify push-to-talk, conversational turns, interruption and offline speech output independently. Require measured latency, resource use and interruption evidence on approved hardware.
+
 - [x] Check the active listening session before reading partial or final speech payloads. Host tests count zero reads for premature, expired, unsafe, stopped and superseded results. A malformed callback fails closed. The preview rejects non-ASCII partials, including hidden separators. No live recognizer was exercised.
 
 - [x] Observe only a consented owned panel. Bound observation time, discard duplicates and stale events, clear transient state on Stop or surface loss. Guide checks current row state on manual events and every 300 ms. No recording or screen stream.
@@ -445,6 +455,9 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [x] Audit packaged permissions, components and visibility on every full build. Check app ID, visible label and per-element attributes. Reject changes to backup, cleartext traffic, export status, task handling, lock-screen display and Back configuration. Verify 18 negative cases for the ordinary APK and 19 for the microphone preview.
 
 ## Phase 4 · Optional integrations
+
+- [x] Keep the disclosure simulation offline. Check that only prices or only weights are offered, with the exact task code. Require fresh review, reject unrelated workflows and discard stale or invalid replies.
+- [ ] Review and approve a specific runtime, model and dependencies before installation. Establish a separate network boundary and explicit destination review before any optional cloud request. Preserve offline operation on denial.
 
 - [x] Evaluate a local constrained command route. Only preset stop names joined by “then” produce an editable plan. The launch review is separate.
 - [x] Add an on-demand local check for Android version, AppFunctions service presence and Dayplan’s own permission. Verify the public service and permission constants against Platform 36. Fail closed on unsupported versions, lookup failures or missing access.
