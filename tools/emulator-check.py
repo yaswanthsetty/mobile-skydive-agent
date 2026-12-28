@@ -121,6 +121,8 @@ def launch():
     # The interrupted review checks again immediately before sending Home.
     if args.suite == "agent-trip-interrupt":
         require(shell("wm user-rotation") == "lock 0", "Expected locked portrait fixture")
+    if agent:
+        require_agent_start()
     # Each independent suite needs a fresh Dayplan root. Launcher semantics
     # can instead restore a receiver left on top of a previous test's task.
     shell(LAUNCHER + " -S -f 0x14200000")
@@ -210,6 +212,8 @@ def instrumentation():
                "voice-results": "PASS 4 intercepted voice results"}[args.suite]
     command = [adb, "-s", args.serial, "shell", "am", "instrument", "-w", "-r",
                "-e", "suite", args.suite, component]
+    if agent:
+        require_agent_start()
     if lock_review:
         lines = review_interruption(command)
     else:
@@ -1228,11 +1232,31 @@ def check_preview_checklist(visible, opening, *, reviewing=False):
                 "Unexpected preview checklist control")
 
 
+FIXTURE_HOME = "com.google.android.apps.nexuslauncher"
+
+
+def require_home_activity(window):
+    require(" u0 " + FIXTURE_HOME + "/" in window and
+            window.split("/", 1)[1] in (".NexusLauncherActivity}", FIXTURE_HOME + ".NexusLauncherActivity}"),
+            "Unexpected launcher activity or user")
+
+
+def require_agent_start():
+    # A completed boot may still have an error dialog in front. Check
+    # metadata only, before either starting the runner or replacing a task.
+    require(shell("getprop ro.build.version.sdk") in ("34", "36") and
+            shell("getprop sys.boot_completed") == "1", "Unexpected or unready preview image")
+    window = focused_window(shell("dumpsys window | grep mCurrentFocus"), (FIXTURE_HOME, PKG))
+    if (" " + FIXTURE_HOME + "/") in window:
+        require_home_activity(window)
+    else:
+        require_preview_window(window, launcher=window.endswith(".agent.PreviewLauncher}"))
+
+
 def require_fixture_home():
     # Check only the stock fixture's focus metadata. No tree or input on Home.
     focus = shell("dumpsys window | grep mCurrentFocus")
-    home = focused_window(focus, ("com.google.android.apps.nexuslauncher",))
-    require(" u0 " in home, "Unexpected launcher user")
+    require_home_activity(focused_window(focus, (FIXTURE_HOME,)))
 
 
 def background_preview():
