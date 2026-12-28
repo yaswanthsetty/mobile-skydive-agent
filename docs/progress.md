@@ -26,3 +26,22 @@
 | docs/assistant-plan.md and demo instructions | Obsolete multi-demo roadmap | mobile-agent-architecture.md, scope.md and this matrix | Reviewed against build inputs |
 
 **Host-tested.** With old sources still present, the new isolated build passed 118 controller cases, runtime and simulated voice tests, SDK interfaces, 21 compiled-manifest mutations and eight DEX isolation mutations. Early tests caught a duplicate cancellation overwriting UNVERIFIED. The first runner build caught two old target references. Both were corrected and the affected checks rerun.
+
+## Post-pruning matrix
+
+**Implemented.** Extraction commit `2d0a0c1` preceded removal of 56 tracked legacy files. The replacement package is deliberately isolated. The legacy source sets and command suites are no longer supported.
+
+| Area | Status | Evidence or gap |
+| --- | --- | --- |
+| Offline Android build | Host-tested | Windows, SDK Platform 36, Build Tools 36.0.0. The default build passed again after pruning, with the same 21 negative manifest and eight DEX checks. |
+| Local one-step controller | Host-tested | 118 cases after pruning. Includes failure, replay, exact change, callbacks, protected windows and setup versus review expiry. |
+| Platform interfaces | Host-tested | Back registration, stale events and release, one-shot pre-draw, SDK method signatures for visibility, lifecycle, clock, permission and lock checks. |
+| Owned widget tests | Implemented | 12 instrumentation scenarios compiled, test-only target and signatures verified. Focus callback is simulated. No device execution. |
+| Instrumentation-tested | Not implemented | No runtime pass for this package. Executing it requires an approved synthetic profile and both signed APKs. |
+| Emulator-tested | Not implemented | Four Python tests passed with mock metadata. No new-package emulator suite or installation. |
+| Provider and voice boundaries | Synthetic-only | Closed proposals and injected voice callbacks. No installed model, authenticated partner, speech engine or duplex evidence. |
+| Resource response | Synthetic-only | Four modes exercised with injected conditions. Android uses a fixed guided profile. Real telemetry and performance qualification remain open. |
+| External outcomes | Not implemented | No external adapters registered. A synthetic dispatch or return cannot establish an external effect. |
+| Hardware and distribution | Remaining risk | No hardware compatibility, Play review, release signing or deployment evidence. |
+
+**Remaining risk.** Next independent verification requires explicit approval for a new disposable offline profile and the mobile-agent app and test runner. Confirm metadata and exact APK identities before starting any tests. Test the owned widget, Stop, refusal and read-back scenarios first. Treat callback simulation separately from actual system focus, process restoration and delivered obscuration flags.
