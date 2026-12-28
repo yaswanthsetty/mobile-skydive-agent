@@ -122,5 +122,46 @@ fun main() {
     test { onWrite = { session.stop() }; session.approve(start()); stopped(1) }
     test { val t = start(); onRead = { session.approve(t) }; session.approve(t); stopped() }
     test { val t = start(); session.begin(reply, true, setOf(AGENT_PACKAGE)); session.approve(t); stopped() }
+    fun enter(vararg amounts: Int): ComparisonEntry {
+        val input = ComparisonEntry()
+        amounts.forEachIndexed { index, value ->
+            if (index > 0) check(input.next())
+            for (d in value.toString()) check(input.digit(d.digitToInt()))
+        }
+        return input
+    }
+    for (priority in Priority.entries) test {
+        val input = enter(950, 700, 1200, 600)
+        source = checkNotNull(input.comparison(priority))
+        val t = start()
+        input.clear()
+        check(input.comparison(priority) == null)
+        session.approve(t)
+        session.verify(t)
+        check(body == if (priority == Priority.PRICE) "1 item · Laptop B · 1200 g · USD 600"
+            else "1 item · Laptop A · 950 g · USD 700")
+        check(session.outcome == Outcome.VERIFIED_LOCAL)
+    }
+    test {
+        val input = ComparisonEntry()
+        check(!input.next() && !input.digit(0) && !input.digit(1))
+        input.erase()
+        check(input.digit(1) && !input.digit(10) && !input.digit(-1))
+        check(input.comparison(Priority.WEIGHT) == null)
+    }
+    test {
+        val input = enter(50000, 100000, 1, 2)
+        check(input.next() && !input.digit(0) && !input.next())
+        check(input.comparison(Priority.PRICE) == null)
+        input.erase()
+        check(input.digit(5) && input.next() && !input.digit(1))
+        check(input.comparison(Priority.WEIGHT) == null)
+    }
+    test {
+        val input = enter(234, 150, 234, 151)
+        check(input.comparison(Priority.WEIGHT) == null && input.comparison(Priority.PRICE) != null)
+        input.erase()
+        check(input.digit(0) && input.comparison(Priority.PRICE) == null)
+    }
     println("$cases assistant tests passed")
 }

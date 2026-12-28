@@ -34,16 +34,23 @@ class AssistantActivity : GuardedActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val page = installPage("Local Assistant")
-        status.text = "Offline · Sample data only"
+        status.text = "Offline · Local drafts only"
         stop.setOnClickListener { finish() }
-        page.addView(label("Choose a task to review. Drafts stay here until you leave. No apps, accounts or AI services are connected.", 16))
+        val custom = action("Compare my two laptops", green) {}
+        custom.setOnClickListener {
+            if (runCatching { visibleChoice(custom, "Compare my two laptops") &&
+                    environmentFor(page).allowsAgent() && stop.contentDescription == null }.getOrDefault(false))
+                startActivity(Intent(this, ReviewActivity::class.java).putExtra("sample", "CUSTOM"))
+        }
+        page.addView(custom)
+        page.addView(label("Sample tasks · No connected apps or AI services", 16))
         val headings = listOf("Events", "Shopping", "Replies & reminders")
         Sample.entries.forEachIndexed { index, sample ->
             if (index % 2 == 0) page.addView(label(headings[index / 2], 17, true))
             val button = action(sample.title, green) {}
             button.setOnClickListener {
                 val ready = runCatching {
-                    visibleChoice(button, sample) && environmentFor(page).allowsAgent() &&
+                    visibleChoice(button, sample.title) && environmentFor(page).allowsAgent() &&
                         stop.contentDescription == null
                 }.getOrDefault(false)
                 if (ready) startActivity(Intent(this, ReviewActivity::class.java).putExtra("sample", sample.name))
@@ -52,7 +59,7 @@ class AssistantActivity : GuardedActivity() {
         }
     }
 
-    private fun visibleChoice(button: Button, sample: Sample) =
-        fullyVisible(button) && button.text == sample.title && button.contentDescription == null &&
+    private fun visibleChoice(button: Button, expected: String) =
+        fullyVisible(button) && button.text == expected && button.contentDescription == null &&
             button.importantForAccessibility != View.IMPORTANT_FOR_ACCESSIBILITY_NO
 }

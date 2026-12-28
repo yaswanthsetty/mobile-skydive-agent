@@ -8,7 +8,9 @@ See [the progress record and acceptance backlog](docs/progress.md), [platform ch
 
 The [integrated assistant plan](docs/assistant-plan.md) starts with a separate offline APK, `dev.local.assistant`. Build it using `./build.ps1 -Assistant` with the [offline prerequisites](#build-and-test-offline). Its manifest has a launcher and one private review activity, no permissions and no package queries.
 
-Choose one of six sample requests. Review the event time, compare two laptops by weight or price, or choose a reply and a follow-up time from the examples. Grant consent for one draft and allow only Local Assistant. Choose **Review local draft** within 60 seconds of the first selection. Read the exact draft, then approve once within the next 60 seconds. Stop, Back, an intervening touch, an unsafe window or loss of focus cancels the review.
+Choose **Compare my two laptops** to enter each weight in grams (1–50,000) and each price in whole US dollars (1–100,000). Use **Next** to move through the four values. **Erase** removes one digit or clears an invalid value. Choose **Lighter** or **Cheaper**. Missing or invalid entries and ties in the selected measure block the proposal. Stop or focus loss clears custom input and drafts. No text keyboard, paste, storage or other app is involved.
+
+Alternatively, choose one of six sample requests. Review the event time, compare two sample laptops, or choose a reply and a follow-up time from the examples. Grant consent for one draft and allow only Local Assistant. Choose **Review local draft** within 60 seconds of the first selection. Read the exact draft, then approve once within the next 60 seconds. Stop, Back, an intervening touch, an unsafe window or loss of focus cancels the review.
 
 **Verified local draft** means the app checked the actual result label after layout. Stop clears the result and grants. The sample inputs and proposed text remain visible for another review. Nothing is saved, sent, scheduled or purchased. This increment uses deterministic Kotlin rules. It has no connected AI model, microphone, capture, network, external handoff or access to other apps.
 
@@ -18,6 +20,8 @@ For separately authorized disposable API 36 emulator work, `./tools/sign-emulato
 python ./tools/test-emulator-check.py
 python ./tools/emulator-check.py --serial $serial --profile "$profile" assistant
 python ./tools/emulator-check.py --serial $serial --profile "$profile" assistant-timeout
+python ./tools/emulator-check.py --serial $serial --profile "$profile" assistant-interrupt
+python ./tools/emulator-check.py --serial $serial --profile "$profile" assistant-compare
 ```
 
 ## Agent Preview

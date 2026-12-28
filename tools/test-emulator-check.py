@@ -27,6 +27,20 @@ class WindowChecks(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     verify("Window{123 " + bad + "}")
 
+    def test_assistant_entry_rejects_retained_input_or_extra_approval(self):
+        verify = self.api["check_keypad"]
+        expected = ["Task review", "Stop", "Enter whole grams and US dollars", "empty", "field"]
+        keys = list("123456789") + ["Erase", "0", "Next", "Lighter", "Cheaper"]
+        nodes = [dict(text=s, enabled="true", checkable="false",
+                      clickable="true" if s in keys + ["Stop"] else "false") for s in expected + keys]
+        with patch.dict(verify.__globals__, nodes=nodes):
+            verify("empty", "field")
+            with patch.dict(nodes[3], text="previous input"), self.assertRaises(RuntimeError):
+                verify("empty", "field")
+            nodes.append(dict(text=self.api["ASSISTANT_APPROVE"]))
+            with self.assertRaises(RuntimeError):
+                verify("empty", "field")
+
     def test_assistant_status_alone_cannot_verify_a_draft(self):
         verify = self.api["check_assistant"]
         case = self.api["ASSISTANT_CASES"][1]

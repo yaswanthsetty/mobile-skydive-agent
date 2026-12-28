@@ -26,13 +26,13 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "agent-trip-interrupt", "agent-split", "agent-labels",
                                       "agent-trip-grant-timeout", "agent-trip-grant-interrupt",
                                       "agent-trip-restart", "agent-trip-recreate", "agent-summary-recreate",
-                                      "assistant", "assistant-timeout"])
+                                      "assistant", "assistant-timeout", "assistant-interrupt", "assistant-compare"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
 isolated = args.suite.startswith("fixture")
 agent = args.suite.startswith("agent")
-assistant = args.suite in ("assistant", "assistant-timeout")
+assistant = args.suite.startswith("assistant")
 lock_review = args.suite in ("sleep-review", "lock", "agent-lock", "agent-sleep-review")
 if lock_review and not args.account_free:
     parser.error("Review interruption requires an isolated --account-free fixture")
@@ -124,7 +124,7 @@ def launch():
     shell(LAUNCHER + " -S -f 0x14200000")
     read(preview_launcher=agent or assistant)
     if assistant:
-        find("Offline · Sample data only")
+        find("Offline · Local drafts only")
         return
     if agent:
         press("Enter preview")
@@ -1441,6 +1441,7 @@ ASSISTANT_DISCLOSURE = "Local draft in dev.local.assistant · 60 seconds · Noth
 ASSISTANT_VERIFIED = "Verified local draft · Nothing sent or scheduled"
 ASSISTANT_STOPPED = "Stopped · Choose both grants again"
 ASSISTANT_READY = "Synthetic data · Local draft only"
+CUSTOM_READY = "Your comparison · Local draft only"
 OFFERS = "Laptop A · 1520 g · USD 750\nLaptop B · 1200 g · USD 900\nChoose the "
 QUESTION = "Can you review the outline?\nToday · 2027-05-14 · follow up tomorrow at 9:00 UTC"
 FOLLOW_UP = "\nFollow up · 15 May 2027 09:00 UTC"
@@ -1469,7 +1470,7 @@ def check_assistant(case, message):
         expected.append(ASSISTANT_APPROVE)
         buttons.add(ASSISTANT_APPROVE)
     expected.extend(case[1:])
-    if message in (ASSISTANT_READY, ASSISTANT_STOPPED):
+    if message in (ASSISTANT_READY, ASSISTANT_STOPPED, CUSTOM_READY):
         expected.extend((ASSISTANT_CONSENT, ASSISTANT_GRANT, ASSISTANT_REVIEW))
         boxes.update((ASSISTANT_CONSENT, ASSISTANT_GRANT))
         buttons.add(ASSISTANT_REVIEW)
@@ -1482,7 +1483,58 @@ def check_assistant(case, message):
                 "Unexpected assistant control state")
 
 
+def check_keypad(values, field, message="Enter whole grams and US dollars"):
+    labels = ["Task review", "Stop", message, values, field]
+    keys = list("123456789") + ["Erase", "0", "Next", "Lighter", "Cheaper"]
+    require([n["text"] for n in nodes] == labels + keys, "Unexpected assistant input or retained draft")
+    for n in nodes:
+        require(n["enabled"] == "true" and n["checkable"] == "false" and
+                n["clickable"] == ("true" if n["text"] in keys + ["Stop"] else "false"),
+                "Unexpected keypad state")
+
+
+def assistant_compare():
+    press("Compare my two laptops")
+    window = observed_window
+    def enter(*actions):
+        press(*actions, delay=1)
+        require(observed_window == window, "Comparison window changed")
+
+    empty = "A · — g · USD —\nB · — g · USD —"
+    first = "Laptop A weight (g)"
+    check_keypad(empty, first)
+    enter("0")
+    check_keypad(empty.replace("—", "Invalid", 1), first, "Invalid value · Use Erase")
+    enter("Lighter")
+    check_keypad(empty.replace("—", "Invalid", 1), first, "Check all four values and avoid a tie")
+    enter("Stop")
+    check_keypad(empty, first)
+    enter("9", "5", "0", "Next")
+    check_keypad("A · 950 g · USD —\nB · — g · USD —", "Laptop A price (USD)")
+    enter("7", "0", "0", "Next")
+    check_keypad("A · 950 g · USD 700\nB · — g · USD —", "Laptop B weight (g)")
+    enter("9", "5", "0", "Next")
+    check_keypad("A · 950 g · USD 700\nB · 950 g · USD —", "Laptop B price (USD)")
+    enter("6", "0", "0", "Lighter")
+    check_keypad("A · 950 g · USD 700\nB · 950 g · USD 600", "Laptop B price (USD)",
+                 "Check all four values and avoid a tie")
+    enter("Cheaper")
+    case = ("custom", "Create one-item list",
+            "Laptop A · 950 g · USD 700\nLaptop B · 950 g · USD 600\nChoose the less expensive laptop",
+            "1 item · Laptop B · 950 g · USD 600")
+    check_assistant(case, CUSTOM_READY)
+    enter(ASSISTANT_CONSENT, ASSISTANT_GRANT, ASSISTANT_REVIEW)
+    check_assistant(case, ASSISTANT_DISCLOSURE)
+    enter(ASSISTANT_APPROVE)
+    check_assistant(case, ASSISTANT_VERIFIED)
+    enter("Stop")
+    check_keypad(empty, first)
+    print("PASS numeric input, refusal of invalid and tied weights, exact cheaper draft and Stop")
+
+
 def assistant_ui():
+    if args.suite == "assistant-compare":
+        return assistant_compare()
     for i, case in enumerate(ASSISTANT_CASES):
         press(case[0])
         window = observed_window
@@ -1493,6 +1545,19 @@ def assistant_ui():
 
         check_assistant(case, ASSISTANT_READY)
         grant = (ASSISTANT_CONSENT, ASSISTANT_GRANT, ASSISTANT_REVIEW)
+        if args.suite == "assistant-interrupt":
+            step(ASSISTANT_DISCLOSURE, *grant)
+            shell(guarded_input("input keyevent BACK"))
+            time.sleep(.9)
+            read(expected_window=window)
+            check_assistant(case, ASSISTANT_STOPPED)
+            step(ASSISTANT_STOPPED, ASSISTANT_REVIEW)
+            step(ASSISTANT_DISCLOSURE, *grant)
+            resume_preview_after_home()
+            check_assistant(case, ASSISTANT_STOPPED)
+            step(ASSISTANT_STOPPED, ASSISTANT_REVIEW)
+            print("PASS assistant Back and Home revoked approval and both grants")
+            return
         if args.suite == "assistant-timeout":
             step(ASSISTANT_DISCLOSURE, *grant)
             time.sleep(62)

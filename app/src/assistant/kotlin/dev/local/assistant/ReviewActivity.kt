@@ -14,7 +14,9 @@ import dev.local.packlist.TIME_LIMIT_MS
 
 class ReviewActivity : GuardedActivity(), LocalSurface {
     private val session = TaskSession(this, SystemClock::elapsedRealtime)
-    private lateinit var facts: Facts
+    private var facts: Facts? = null
+    private var custom = false
+    private val entry = ComparisonEntry()
     private lateinit var page: LinearLayout
     private lateinit var source: TextView
     private lateinit var operation: TextView
@@ -26,18 +28,76 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val sample = Sample.entries.singleOrNull { it.name == intent.getStringExtra("sample") }
-            ?: return finish()
-        facts = sample.facts()
-        val draft = LocalPlanner.propose(facts) ?: return finish()
+        setRecentsScreenshotEnabled(false)
+        val choice = intent.getStringExtra("sample")
         page = installPage("Task review")
+        custom = choice == "CUSTOM"
+        if (custom) return showEntry()
+        val sample = Sample.entries.singleOrNull { it.name == choice } ?: return finish()
+        prepare(sample.facts())
+    }
+
+    private fun prepare(input: Facts) {
+        val draft = LocalPlanner.propose(input) ?: return finish()
+        facts = input
         source = label(draft.source, 16)
         operation = label(draft.operation.label, 19, true)
         preview = label(draft.body, 16)
         grants = RunGrants(CONSENT, ALLOW) { exposed(it) && exposed(stop) }
         review = action(REVIEW, ink) { begin() }
         result = label("", 17)
-        showSetup(READY)
+        showSetup(if (custom) "Your comparison · Local draft only" else READY)
+    }
+
+    private fun showEntry() {
+        entry.clear()
+        facts = null
+        if (::review.isInitialized) {
+            resetControls()
+            listOf(source, preview, result).forEach { it.text = "" }
+        }
+        status.text = "Enter whole grams and US dollars"
+        val totals = label(entry.summary, 17, true)
+        val field = label(entry.active, 16, true)
+        val pad = column()
+        fun key(name: String, onKey: () -> Unit): Button {
+            val button = action(name, ink) {}
+            button.setOnClickListener {
+                val safe = runCatching {
+                    facts == null && environment().allowsAgent() && exposed(stop) &&
+                        listOf(button, totals, field).all { exposed(it) && fullyVisible(it) } &&
+                        button.text == name && totals.text == entry.summary && field.text == entry.active
+                }.getOrDefault(false)
+                if (!safe) return@setOnClickListener cancel()
+                onKey()
+                totals.text = entry.summary
+                field.text = entry.active
+            }
+            return button
+        }
+        fun row(vararg keys: Button) {
+            pad.addView(LinearLayout(this).apply {
+                keys.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
+            })
+        }
+        fun digit(n: Int) = key(n.toString()) {
+            status.text = if (entry.digit(n)) "Enter whole grams and US dollars" else
+                "Invalid value · Use Erase"
+        }
+        for (n in listOf(1, 4, 7)) row(digit(n), digit(n + 1), digit(n + 2))
+        row(key("Erase") { entry.erase() }, digit(0), key("Next") {
+            status.text = if (entry.next()) "Enter whole grams and US dollars" else "Enter a valid value first"
+        })
+        fun choose(name: String, priority: Priority) = key(name) {
+            val comparison = entry.comparison(priority)
+            if (comparison == null) status.text = "Check all four values and avoid a tie"
+            else {
+                entry.clear()
+                prepare(comparison)
+            }
+        }
+        row(choose("Lighter", Priority.WEIGHT), choose("Cheaper", Priority.PRICE))
+        show(totals, field, pad)
     }
 
     override fun running() = session.current != null
@@ -81,6 +141,12 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
     }
 
     override fun cancel() {
+        if (custom) {
+            session.stop()
+            showEntry()
+            if (session.outcome == Outcome.UNVERIFIED) status.text = UNCERTAIN
+            return
+        }
         if (!::review.isInitialized) return
         session.stop()
         showSetup(if (session.outcome == Outcome.UNVERIFIED) UNCERTAIN else STOPPED)
@@ -114,7 +180,7 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
     private fun begin() {
         if (running()) return cancel()
         val consent = grants.consume()
-        session.begin(facts, consent, if (consent) setOf(AGENT_PACKAGE) else emptySet())
+        session.begin(facts ?: return cancel(), consent, if (consent) setOf(AGENT_PACKAGE) else emptySet())
         val ticket = session.pending ?: return cancel()
         backStop.watch(true)
         show(operation, source, preview)
