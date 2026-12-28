@@ -42,6 +42,25 @@ class WindowChecks(unittest.TestCase):
         self.assertEqual(sleeps, [270])
         self.assertEqual(reads, [{"expected_window": "original"}])
 
+    def test_block_interrupt_requires_reentry_and_two_fresh_grants(self):
+        scenario = self.api["assistant_block"]
+        events = []
+        with patch.object(self.api["args"], "suite", "assistant-block-interrupt"), patch.dict(
+                scenario.__globals__, observed_window="original",
+                press=lambda *items, **kwargs: events.append(items),
+                check_assistant=lambda case, status: events.append(status),
+                check_keypad=lambda values, *args, **kwargs: events.append(values),
+                resume_preview_after_home=lambda: events.append("HOME")), patch("builtins.print"):
+            scenario()
+        empty = "Date · —\nUTC · — · — min"
+        grants = tuple(self.api["ASSISTANT_" + name] for name in ("CONSENT", "GRANT", "REVIEW"))
+        self.assertEqual(events.count(grants), 2)
+        self.assertEqual(events.count((self.api["ASSISTANT_APPROVE"],)), 1)
+        first = events.index("HOME")
+        self.assertEqual(events[first-1:first+3], [self.api["ASSISTANT_DISCLOSURE"], "HOME", empty,
+                                                (*"20280101", "Next")])
+        self.assertEqual(events[-3:], [self.api["ASSISTANT_VERIFIED"], "HOME", empty])
+
     def test_assistant_entry_rejects_retained_input_or_extra_approval(self):
         verify = self.api["check_keypad"]
         expected = ["Task review", "Stop", "Whole grams and USD · 5 min total", "empty", "field"]
@@ -55,6 +74,36 @@ class WindowChecks(unittest.TestCase):
             nodes.append(dict(text=self.api["ASSISTANT_APPROVE"]))
             with self.assertRaises(RuntimeError):
                 verify("empty", "field")
+
+    def test_time_block_rejects_changed_values_and_comparison_keys(self):
+        verify = self.api["check_keypad"]
+        prompt = "Time block · UTC · 5 min total"
+        expected = ["Task review", "Stop", prompt, "UTC · 0000", "Minutes (1–480)"]
+        keys = list("123456789") + ["Erase", "0", "Next", "Focus time", "Break"]
+        nodes = [dict(text=s, enabled="true", checkable="false",
+                      clickable="true" if s in keys + ["Stop"] else "false") for s in expected + keys]
+        with patch.dict(verify.__globals__, nodes=nodes):
+            def check():
+                verify(expected[3], expected[4], prompt, block=True)
+            check()
+            for index, bad in ((-1, "Cheaper"), (3, "UTC · 0001"), (4, "Hours")):
+                with patch.dict(nodes[index], text=bad), self.assertRaises(RuntimeError):
+                    check()
+
+    def test_assistant_expired_setup_requires_empty_grants(self):
+        verify = self.api["check_assistant"]
+        case = self.api["ASSISTANT_CASES"][0]
+        message = self.api["ASSISTANT_EXPIRED"]
+        labels = ["Task review", "Stop", message, *case[1:], self.api["ASSISTANT_CONSENT"],
+                  self.api["ASSISTANT_GRANT"], self.api["ASSISTANT_REVIEW"]]
+        nodes = [dict(text=s, enabled="true", checked="false",
+                      clickable="true" if s == "Stop" or s in labels[-3:] else "false",
+                      checkable="true" if s in labels[-3:-1] else "false") for s in labels]
+        with patch.dict(verify.__globals__, nodes=nodes):
+            verify(case, message)
+            for index in (-3, -2):
+                with patch.dict(nodes[index], checked="true"), self.assertRaises(RuntimeError):
+                    verify(case, message)
 
     def test_assistant_status_alone_cannot_verify_a_draft(self):
         verify = self.api["check_assistant"]

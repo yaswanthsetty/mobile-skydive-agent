@@ -2,7 +2,7 @@ package dev.local.assistant.core
 
 // An absolute retention bound, independent of both setup and approval.
 // A late callback from a prior entry is inert.
-class ComparisonLifetime(private val now: () -> Long) {
+class EntryLifetime(private val now: () -> Long) {
     private class Period(val start: Long) {
         var last = start
     }

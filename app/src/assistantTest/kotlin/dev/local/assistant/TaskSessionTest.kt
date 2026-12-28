@@ -7,7 +7,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-private val event = Facts.Event(Workshop.DESIGN, LocalDateTime.of(2027, 5, 14, 10, 0),
+private val event = Facts.Event(EventKind.DESIGN, LocalDateTime.of(2027, 5, 14, 10, 0),
     60, ZoneId.of("America/New_York"))
 private val shopping = Facts.Compare(Offer(Product.A, 1520, 750), Offer(Product.B, 1200, 900), Priority.WEIGHT)
 private val reply = Facts.Message(Response.YES, LocalDate.of(2028, 2, 28), 9)
@@ -208,6 +208,55 @@ fun main() {
         session.verify(fresh)
         check(writes == 1 && body == "1 item · Laptop A · 1520 g · USD 750")
         check(session.outcome == Outcome.VERIFIED_LOCAL)
+    }
+    fun TimeBlockEntry.type(text: String) = text.all { digit(it.digitToInt()) }
+    fun blockInput(date: String = "20280229", time: String = "2345", duration: String = "30") =
+        TimeBlockEntry().apply {
+            check(type(date) && next() && type(time) && next() && type(duration))
+        }
+    for (bad in listOf("20270229", "20280431", "20280001", "20280100", "19991231", "21000101", "2028121"))
+        test {
+            val input = TimeBlockEntry()
+            check(input.type(bad) && !input.next() && input.block(EventKind.FOCUS) == null)
+        }
+    for (bad in listOf("2400", "1260", "900", "")) test {
+        val input = TimeBlockEntry()
+        check(input.type("20280229") && input.next() && input.type(bad))
+        check(!input.next() && input.block(EventKind.BREAK) == null)
+    }
+    test {
+        val input = blockInput()
+        check(input.block(EventKind.DESIGN) == null)
+        source = checkNotNull(input.block(EventKind.FOCUS))
+        input.clear()
+        check(!input.next() && input.block(EventKind.FOCUS) == null)
+        val ticket = start()
+        check(ticket.draft.source == "Focus time\n29 Feb 2028 23:45 · 30 min · UTC")
+        session.approve(ticket)
+        session.verify(ticket)
+        check(body == "Focus time\n29 Feb 2028 23:45 – 01 Mar 2028 00:15\nUTC")
+        check(session.outcome == Outcome.VERIFIED_LOCAL)
+    }
+    test {
+        val input = blockInput("20000229", "0000", "480")
+        source = checkNotNull(input.block(EventKind.BREAK))
+        val ticket = start()
+        check(ticket.draft.body == "Break\n29 Feb 2000 00:00 – 29 Feb 2000 08:00\nUTC")
+        input.erase()
+        source = checkNotNull(input.block(EventKind.BREAK))
+        session.approve(ticket)
+        stopped()
+        check(input.digit(0) && !input.digit(1) && input.block(EventKind.BREAK) == null)
+        input.erase()
+        check(!input.digit(0) && !input.next())
+        input.erase()
+        check(input.digit(1) && input.next() && !input.digit(0))
+        check(input.block(EventKind.FOCUS) == null)
+    }
+    test {
+        check(blockInput(duration = "481").block(EventKind.FOCUS) == null)
+        check(blockInput("20991231").block(EventKind.FOCUS) == null)
+        check(blockInput(duration = "").block(EventKind.FOCUS) == null)
     }
     println("$cases assistant tests passed")
     checkRequests()

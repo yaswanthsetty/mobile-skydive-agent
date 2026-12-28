@@ -59,6 +59,8 @@ Before installing on a fresh profile, wait for boot to finish and check the gues
 
 ## Evidence and delivery
 
+Keep numeric time blocks and laptop comparisons inside the private Assistant review. Neither accepts text from other apps. Test `assistant-block` with an invalid date, leap day, UTC rollover and cleared fields. Run `assistant-block-interrupt` for Home before and after verification. Use `assistant-grant-timeout` to test partial consent separately from the armed review. The two entry modes share the non-renewable five-minute `EntryLifetime`. Preserve it across result verification and clear custom data on Stop.
+
 For reproducibility, record the source revision and any uncommitted test harness changes separately. Keep matching local signed app and runner copies until the last check completes. Recheck rotation after changing display size. A stopped or missing test session is not a pass.
 
 When editing the emulator driver, run the Python host suite first. Preserve checks on the full preview tree before filtering by text, confirm the same focused window across each read and accept only one exact instrumentation completion. Retest the affected launcher and instrumentation paths separately on an authorized profile. Record parser-only evidence separately from device behavior.

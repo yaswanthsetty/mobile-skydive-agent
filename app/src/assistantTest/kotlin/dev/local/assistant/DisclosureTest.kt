@@ -22,7 +22,7 @@ fun checkDisclosure() {
 
     val today = LocalDate.of(2027, 5, 14)
     for (bad in listOf(Facts.Message(Response.YES, today, 10),
-        Facts.Event(Workshop.DESIGN, today.atTime(10, 0), 30, ZoneOffset.UTC),
+        Facts.Event(EventKind.DESIGN, today.atTime(10, 0), 30, ZoneOffset.UTC),
         price.copy(first = b), price.copy(first = a.copy(grams = null)),
         price.copy(first = a.copy(dollars = 990)))) {
         check(gate.request(bad, safe, setOf(owner), true, true) == null)

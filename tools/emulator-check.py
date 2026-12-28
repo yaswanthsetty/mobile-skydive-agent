@@ -27,7 +27,8 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "agent-trip-grant-timeout", "agent-trip-grant-interrupt",
                                       "agent-trip-restart", "agent-trip-recreate", "agent-summary-recreate",
                                       "assistant", "assistant-timeout", "assistant-interrupt", "assistant-compare",
-                                      "assistant-retention"])
+                                      "assistant-retention", "assistant-block", "assistant-block-interrupt",
+                                      "assistant-grant-timeout"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
@@ -1471,6 +1472,7 @@ ASSISTANT_APPROVE = "Approve once · Create local draft"
 ASSISTANT_DISCLOSURE = "Local draft in dev.local.assistant · 60 seconds · Nothing sent or scheduled"
 ASSISTANT_VERIFIED = "Verified local draft · Nothing sent or scheduled"
 ASSISTANT_STOPPED = "Stopped · Choose both grants again"
+ASSISTANT_EXPIRED = "Setup expired or unsafe. Choose both grants again."
 ASSISTANT_READY = "Synthetic data · Local draft only"
 CUSTOM_READY = "Local draft · Clears 5 min after first input"
 OFFERS = "Laptop A · 1520 g · USD 750\nLaptop B · 1200 g · USD 900\nChoose the "
@@ -1501,7 +1503,7 @@ def check_assistant(case, message):
         expected.append(ASSISTANT_APPROVE)
         buttons.add(ASSISTANT_APPROVE)
     expected.extend(case[1:])
-    if message in (ASSISTANT_READY, ASSISTANT_STOPPED, CUSTOM_READY):
+    if message in (ASSISTANT_READY, ASSISTANT_STOPPED, ASSISTANT_EXPIRED, CUSTOM_READY):
         expected.extend((ASSISTANT_CONSENT, ASSISTANT_GRANT, ASSISTANT_REVIEW))
         boxes.update((ASSISTANT_CONSENT, ASSISTANT_GRANT))
         buttons.add(ASSISTANT_REVIEW)
@@ -1514,9 +1516,10 @@ def check_assistant(case, message):
                 "Unexpected assistant control state")
 
 
-def check_keypad(values, field, message="Whole grams and USD · 5 min total"):
+def check_keypad(values, field, message="Whole grams and USD · 5 min total", *, block=False):
     labels = ["Task review", "Stop", message, values, field]
-    keys = list("123456789") + ["Erase", "0", "Next", "Lighter", "Cheaper"]
+    keys = list("123456789") + ["Erase", "0", "Next"]
+    keys += ["Focus time", "Break"] if block else ["Lighter", "Cheaper"]
     require([n["text"] for n in nodes] == labels + keys, "Unexpected assistant input or retained draft")
     for n in nodes:
         require(n["enabled"] == "true" and n["checkable"] == "false" and
@@ -1574,7 +1577,72 @@ def assistant_compare():
     print("PASS numeric input, refusal of invalid and tied weights, exact cheaper draft and Stop")
 
 
+def assistant_block():
+    press("Plan a time block")
+    window = observed_window
+    prompt = "Time block · UTC · 5 min total"
+    date = "Date (YYYYMMDD)"
+    start = "UTC start (HHMM)"
+    duration = "Minutes (1–480)"
+
+    def step(*actions):
+        press(*actions, delay=1)
+        require(observed_window == window, "Time block window changed")
+
+    def keypad(day="—", clock="—", minutes="—", field=date, status=prompt):
+        check_keypad(f"Date · {day}\nUTC · {clock} · {minutes} min", field, status, block=True)
+
+    keypad()
+    if args.suite == "assistant-block-interrupt":
+        case = ("block", "Create event draft", "Break\n01 Jan 2028 00:00 · 15 min · UTC",
+                "Break\n01 Jan 2028 00:00 – 01 Jan 2028 00:15\nUTC")
+
+        def arm():
+            step(*"20280101", "Next")
+            keypad("20280101", field=start)
+            step(*"0000", "Next")
+            keypad("20280101", "0000", field=duration)
+            step("1", "5", "Break")
+            check_assistant(case, CUSTOM_READY)
+            step(ASSISTANT_CONSENT, ASSISTANT_GRANT, ASSISTANT_REVIEW)
+            check_assistant(case, ASSISTANT_DISCLOSURE)
+
+        arm()
+        resume_preview_after_home()
+        keypad()
+        arm()
+        step(ASSISTANT_APPROVE)
+        check_assistant(case, ASSISTANT_VERIFIED)
+        resume_preview_after_home()
+        keypad()
+        print("PASS Home cleared pending and verified Break drafts, fresh midnight review verified")
+        return
+    step(*"20270229", "Next")
+    keypad("20270229", status="Enter a valid value first")
+    step("Focus time")
+    keypad("20270229", status="Check date, UTC start and minutes")
+    step("Stop")
+    keypad()
+    step(*"20280229", "Next")
+    keypad("20280229", field=start)
+    step(*"2345", "Next")
+    keypad("20280229", "2345", field=duration)
+    step("3", "0", "Focus time")
+    case = ("block", "Create event draft", "Focus time\n29 Feb 2028 23:45 · 30 min · UTC",
+            "Focus time\n29 Feb 2028 23:45 – 01 Mar 2028 00:15\nUTC")
+    check_assistant(case, CUSTOM_READY)
+    step(ASSISTANT_CONSENT, ASSISTANT_GRANT, ASSISTANT_REVIEW)
+    check_assistant(case, ASSISTANT_DISCLOSURE)
+    step(ASSISTANT_APPROVE)
+    check_assistant(case, ASSISTANT_VERIFIED)
+    step("Stop")
+    keypad()
+    print("PASS invalid date refused, leap day and UTC rollover verified, Stop cleared time block")
+
+
 def assistant_ui():
+    if args.suite in ("assistant-block", "assistant-block-interrupt"):
+        return assistant_block()
     if args.suite in ("assistant-compare", "assistant-retention"):
         return assistant_compare()
     for i, case in enumerate(ASSISTANT_CASES):
@@ -1587,6 +1655,18 @@ def assistant_ui():
 
         check_assistant(case, ASSISTANT_READY)
         grant = (ASSISTANT_CONSENT, ASSISTANT_GRANT, ASSISTANT_REVIEW)
+        if args.suite == "assistant-grant-timeout":
+            press(ASSISTANT_CONSENT)
+            require(observed_window == window and find(ASSISTANT_CONSENT)["checked"] == "true" and
+                    find(ASSISTANT_GRANT)["checked"] == "false", "Missing partial consent")
+            time.sleep(62)
+            read(expected_window=window)
+            check_assistant(case, ASSISTANT_EXPIRED)
+            step(ASSISTANT_STOPPED, ASSISTANT_GRANT, ASSISTANT_REVIEW)
+            step(ASSISTANT_DISCLOSURE, *grant)
+            step(ASSISTANT_STOPPED, "Stop")
+            print("PASS assistant partial consent expired, app grant alone refused, fresh review canceled")
+            return
         if args.suite == "assistant-interrupt":
             step(ASSISTANT_DISCLOSURE, *grant)
             shell(guarded_input("input keyevent BACK"))

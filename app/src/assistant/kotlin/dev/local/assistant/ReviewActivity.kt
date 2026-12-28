@@ -17,9 +17,9 @@ import dev.local.packlist.TIME_LIMIT_MS
 class ReviewActivity : GuardedActivity(), LocalSurface {
     private val session = TaskSession(this, SystemClock::elapsedRealtime)
     private var facts: Facts? = null
-    private var custom = false
-    private val entry = ComparisonEntry()
-    private val lifetime = ComparisonLifetime(SystemClock::elapsedRealtime)
+    private lateinit var entry: KeypadEntry
+    private val custom get() = ::entry.isInitialized
+    private val lifetime = EntryLifetime(SystemClock::elapsedRealtime)
     // Review cleanup must not remove the timer for an already verified draft.
     private val retention = Handler(Looper.getMainLooper())
     private lateinit var page: LinearLayout
@@ -36,7 +36,10 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
         setRecentsScreenshotEnabled(false)
         val choice = intent.getStringExtra("sample")
         page = installPage("Task review")
-        custom = choice == "CUSTOM"
+        when (choice) {
+            "CUSTOM" -> entry = ComparisonEntry()
+            "BLOCK" -> entry = TimeBlockEntry()
+        }
         if (custom) return showEntry()
         val sample = Sample.entries.singleOrNull { it.name == choice } ?: return finish()
         prepare(sample.facts())
@@ -63,7 +66,7 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
             resetControls()
             listOf(source, preview, result).forEach { it.text = "" }
         }
-        status.text = ENTRY
+        status.text = entry.prompt
         val totals = label(entry.summary, 17, true)
         val field = label(entry.active, 16, true)
         val pad = column()
@@ -89,22 +92,30 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
             })
         }
         fun digit(n: Int) = key(n.toString()) {
-            status.text = if (entry.digit(n)) ENTRY else
+            status.text = if (entry.digit(n)) entry.prompt else
                 "Invalid value · Use Erase"
         }
         for (n in listOf(1, 4, 7)) row(digit(n), digit(n + 1), digit(n + 2))
-        row(key("Erase") { entry.erase() }, digit(0), key("Next") {
-            status.text = if (entry.next()) ENTRY else "Enter a valid value first"
+        row(key("Erase") { entry.erase(); status.text = entry.prompt }, digit(0), key("Next") {
+            status.text = if (entry.next()) entry.prompt else "Enter a valid value first"
         })
-        fun choose(name: String, priority: Priority) = key(name) {
-            val comparison = entry.comparison(priority)
-            if (comparison == null) status.text = "Check all four values and avoid a tie"
+        fun choose(name: String, proposal: () -> Facts?) = key(name) {
+            val input = proposal()
+            if (input == null) status.text = when (entry) {
+                is ComparisonEntry -> "Check all four values and avoid a tie"
+                is TimeBlockEntry -> "Check date, UTC start and minutes"
+            }
             else {
                 entry.clear()
-                prepare(comparison)
+                prepare(input)
             }
         }
-        row(choose("Lighter", Priority.WEIGHT), choose("Cheaper", Priority.PRICE))
+        when (val input = entry) {
+            is ComparisonEntry -> row(choose("Lighter") { input.comparison(Priority.WEIGHT) },
+                choose("Cheaper") { input.comparison(Priority.PRICE) })
+            is TimeBlockEntry -> row(choose("Focus time") { input.block(EventKind.FOCUS) },
+                choose("Break") { input.block(EventKind.BREAK) })
+        }
         show(totals, field, pad)
     }
 
@@ -239,7 +250,6 @@ class ReviewActivity : GuardedActivity(), LocalSurface {
     }
 
     private companion object {
-        const val ENTRY = "Whole grams and USD · 5 min total"
         const val READY = "Synthetic data · Local draft only"
         const val CONSENT = "I consent to one local draft"
         const val ALLOW = "Allow only $AGENT_PACKAGE"

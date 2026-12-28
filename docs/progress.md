@@ -12,6 +12,18 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-28
 
+**Time blocks (base `7fd99ad` plus the time-block changes).** Windows offline Assistant build passed with SDK Platform 36, Build Tools 36.0.0, 85 Assistant tests, 90 synthetic commands, existing host and SDK suites, DEX checks and 21 negative manifest cases. The keypad accepts a date, UTC start and duration. Only Focus time and Break can be proposed. Host cases include invalid dates, partial and overlong values, bounds, midnight, a changed duration before approval and an end outside 2000–2099. The comparison and time-block keypads use the same absolute five-minute lifetime.
+
+On a fresh approved Google APIs API 36 x86_64 revision 7 emulator, 1080×2400 at 420 dpi, the initial portrait read was free. Reapplied and confirmed portrait lock before installation. Verified user 0, airplane mode, Wi-Fi and mobile data disabled, no IPv4 or default IPv6 route and installed APK hash. Installed only the locally signed Assistant. These are visible launcher tests without instrumentation.
+
+- `assistant-block` refused 29 February 2027, then verified a 30-minute Focus time draft from 23:45 UTC on leap day 2028 to 00:15 UTC on 1 March. Stop cleared all fields.
+- `assistant-grant-timeout` observed partial consent, waited 62 seconds, verified both grants cleared and refused the app grant alone. Fresh consent and grant permitted review, then Stop canceled it.
+- `assistant-timeout` independently checked armed review expiry after 62 seconds and refusal without renewed grants.
+- `assistant-interrupt` verified Back and Home revoked the sample review. `assistant-compare` checked invalid input, tied weights, the exact cheaper draft and Stop. `assistant` verified all six sample drafts.
+- The added `assistant-block-interrupt` suite verified Home cleared both a pending and a verified midnight Break draft. Returning to the same window required reentry, fresh grants and approval. The initial driver passed 41 Python tests and the extended driver passed 42. The five-minute comparison wait was run on the earlier build only.
+
+Rechecked offline state and APK identity, stopped the dedicated emulator and server and verified removal of the profile and temporary signing material after a boot log lock released. Time blocks are session-only drafts. No calendar app, scheduling, real contact, account or model was involved. The device runs exercise elapsed deadlines, while rollback and clock failures remain host simulations.
+
 **Deadline hardening (base `a6e727c`).** Shared setup grants and Assistant reviews now reject an unavailable, negative or regressing clock, including a rollback still ahead of the start. Host tests cover refusal before dispatch, uncertainty during read-back, replay and simulated disclosure. Windows offline API 36 builds passed sequentially for Assistant, Agent Preview, Voice Preview and ordinary Dayplan with DEX and manifest checks (21, 20, 19 and 18 negative cases respectively), SDK checks, 26 session, 32 planner, voice, 105 agent and 71 assistant tests plus 90 synthetic commands and contract checks. The isolated pair built and passed `-VerifyExisting`, including 8 sender and 12 receiver negative manifest cases. No clock fault was injected on Android. The earlier retention evidence below predates this change.
 
 The [approved assistant plan](assistant-plan.md) defines the new increments and release criteria across the four existing phases. The assistant remains offline. All temporary profiles for the assistant and synthetic pair have been removed.
@@ -366,6 +378,7 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 
 - [x] Package Assistant with a distinct owner and no permissions. Verify three synthetic workflows through six exact local results on API 36. Reject invalid entries and a tied comparison, and clear manually entered values on Stop.
 - [x] Verify that a completed custom comparison clears on API 36 without further user input. Test the exact expiry boundary independently on the host.
+- [x] Enter a custom UTC time block, refuse an impossible date, verify both dates and times across midnight and clear on Stop. Check partial and armed review timeouts separately on API 36.
 - [x] Distinguish a blocked handoff, a normal launch call and uncertainty during dispatch. Prove replay refusal with a fake gateway. Exercise the separate sender and receiver with an unavailable destination, interruption and revoked approvals.
 - [ ] Demonstrate each integrated workflow with a real local model, eligible live input, manual alternative, spoken clarification, approved action and independent read-back where supported. Record each missing capability separately.
 

@@ -1,13 +1,14 @@
 package dev.local.assistant.core
 
 // A keypad keeps values in this activity. No keyboard, free-form text or saved state.
-class ComparisonEntry {
+class ComparisonEntry : KeypadEntry {
+    override val prompt = "Whole grams and USD · 5 min total"
     private val fields = IntArray(4)
     private var cursor = 0
     private val names = listOf("Laptop A weight (g)", "Laptop A price (USD)",
         "Laptop B weight (g)", "Laptop B price (USD)")
-    val active get() = names[cursor]
-    val summary: String get() {
+    override val active get() = names[cursor]
+    override val summary: String get() {
         fun value(i: Int) = when (val n = fields[i]) {
             -1 -> "Invalid"
             0 -> "—"
@@ -16,12 +17,12 @@ class ComparisonEntry {
         return "A · ${value(0)} g · USD ${value(1)}\nB · ${value(2)} g · USD ${value(3)}"
     }
 
-    fun clear() {
+    override fun clear() {
         fields.fill(0)
         cursor = 0
     }
 
-    fun digit(number: Int): Boolean {
+    override fun digit(number: Int): Boolean {
         val limit = if (cursor % 2 == 0) 50000 else 100000
         if (number !in 0..9 || fields[cursor] < 0) return false
         val next = fields[cursor] * 10 + number
@@ -34,9 +35,9 @@ class ComparisonEntry {
         return true
     }
 
-    fun erase() { fields[cursor] /= 10 }
+    override fun erase() { fields[cursor] /= 10 }
 
-    fun next(): Boolean {
+    override fun next(): Boolean {
         if (fields[cursor] <= 0) return false
         cursor = (cursor + 1) % fields.size
         return true

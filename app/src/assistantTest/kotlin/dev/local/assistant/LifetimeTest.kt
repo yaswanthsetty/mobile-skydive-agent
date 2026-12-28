@@ -1,10 +1,10 @@
 package dev.local.assistant
 
-import dev.local.assistant.core.ComparisonLifetime
+import dev.local.assistant.core.EntryLifetime
 
 fun checkLifetime() {
     var time = 1000L
-    val lifetime = ComparisonLifetime { time }
+    val lifetime = EntryLifetime { time }
     val callbacks = mutableListOf<Runnable>()
     var resets = 0
     fun input() = lifetime.onInput({ callback, delay ->
@@ -37,5 +37,5 @@ fun checkLifetime() {
     check(!lifetime.live())
     time = -1
     check(!input())
-    println("PASS absolute comparison lifetime, stale callbacks, Stop, scheduling and clock failure")
+    println("PASS absolute keypad lifetime, stale callbacks, Stop, scheduling and clock failure")
 }

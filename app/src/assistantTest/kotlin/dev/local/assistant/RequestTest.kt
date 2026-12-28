@@ -8,7 +8,7 @@ import java.time.ZoneId
 // Synthetic regression set, not an independent benchmark of any AI model.
 fun checkRequests() {
     val day = LocalDate.of(2028, 2, 28)
-    val event = Facts.Event(Workshop.DESIGN, day.atTime(15, 0), 60, ZoneId.of("UTC"))
+    val event = Facts.Event(EventKind.DESIGN, day.atTime(15, 0), 60, ZoneId.of("UTC"))
     val compare = Facts.Compare(Offer(Product.A, 900, 700), Offer(Product.B, 1200, 600), Priority.WEIGHT)
     val message = Facts.Message(Response.YES, day, 11)
     val safe = Environment("dev.local.assistant", true, true, false, true)

@@ -17,7 +17,7 @@ internal enum class Sample(val title: String) {
     fun facts(): Facts {
         val day = LocalDate.of(2027, 5, 14)
         return when (this) {
-            EVENT, LAB -> Facts.Event(if (this == EVENT) Workshop.DESIGN else Workshop.ROBOTICS,
+            EVENT, LAB -> Facts.Event(if (this == EVENT) EventKind.DESIGN else EventKind.ROBOTICS,
                 day.atTime(10, 0), if (this == EVENT) 60 else 90, ZoneId.of("America/New_York"))
             WEIGHT, PRICE -> Facts.Compare(Offer(Product.A, 1520, 750), Offer(Product.B, 1200, 900),
                 if (this == WEIGHT) Priority.WEIGHT else Priority.PRICE)
@@ -36,26 +36,24 @@ class AssistantActivity : GuardedActivity() {
         val page = installPage("Local Assistant")
         status.text = "Offline · Local drafts only"
         stop.setOnClickListener { finish() }
-        val custom = action("Compare my two laptops", green) {}
-        custom.setOnClickListener {
-            if (runCatching { visibleChoice(custom, "Compare my two laptops") &&
-                    environmentFor(page).allowsAgent() && stop.contentDescription == null }.getOrDefault(false))
-                startActivity(Intent(this, ReviewActivity::class.java).putExtra("sample", "CUSTOM"))
+        fun choice(title: String, mode: String) {
+            val button = action(title, green) {}
+            button.setOnClickListener {
+                val ready = runCatching {
+                    visibleChoice(button, title) && environmentFor(page).allowsAgent() &&
+                        stop.contentDescription == null
+                }.getOrDefault(false)
+                if (ready) startActivity(Intent(this, ReviewActivity::class.java).putExtra("sample", mode))
+            }
+            page.addView(button)
         }
-        page.addView(custom)
+        choice("Compare my two laptops", "CUSTOM")
+        choice("Plan a time block", "BLOCK")
         page.addView(label("Sample tasks · No connected apps or AI services", 16))
         val headings = listOf("Events", "Shopping", "Replies & reminders")
         Sample.entries.forEachIndexed { index, sample ->
             if (index % 2 == 0) page.addView(label(headings[index / 2], 17, true))
-            val button = action(sample.title, green) {}
-            button.setOnClickListener {
-                val ready = runCatching {
-                    visibleChoice(button, sample.title) && environmentFor(page).allowsAgent() &&
-                        stop.contentDescription == null
-                }.getOrDefault(false)
-                if (ready) startActivity(Intent(this, ReviewActivity::class.java).putExtra("sample", sample.name))
-            }
-            page.addView(button)
+            choice(sample.title, sample.name)
         }
     }
 
