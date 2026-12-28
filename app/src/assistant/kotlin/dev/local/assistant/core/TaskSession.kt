@@ -2,11 +2,11 @@ package dev.local.assistant.core
 
 import dev.local.packlist.AGENT_PACKAGE
 import dev.local.packlist.Environment
-import dev.local.packlist.TIME_LIMIT_MS
+import dev.local.packlist.ReviewDeadline
 
 enum class Outcome { STOPPED, UNVERIFIED, VERIFIED_LOCAL }
 
-class Ticket internal constructor(val facts: Facts, val draft: Draft, internal val opened: Long)
+class Ticket internal constructor(val facts: Facts, val draft: Draft, internal val deadline: ReviewDeadline)
 
 // The adapter must refuse any unsafe, clipped or ambiguous observation.
 // Every stage must read the actual controls, including the label on the approval.
@@ -51,7 +51,7 @@ class TaskSession(private val surface: LocalSurface, private val now: () -> Long
 
     private fun valid(ticket: Ticket, stage: Stage): Boolean {
         fun live() = surface.environment().allowsAgent() &&
-            now() - ticket.opened in 0 until TIME_LIMIT_MS && current === ticket
+            ticket.deadline.live() && current === ticket
         return live() && surface.matches(ticket, stage) && live()
     }
 
@@ -60,7 +60,7 @@ class TaskSession(private val surface: LocalSurface, private val now: () -> Long
         outcome = Outcome.STOPPED
         if (!consent || apps != setOf(AGENT_PACKAGE)) return@guarded
         val draft = LocalPlanner.propose(facts) ?: return@guarded
-        val ticket = Ticket(facts, draft, now())
+        val ticket = Ticket(facts, draft, ReviewDeadline.open(now) ?: return@guarded)
         current = ticket
         outcome = null
         if (!valid(ticket, Stage.SETUP)) stop()

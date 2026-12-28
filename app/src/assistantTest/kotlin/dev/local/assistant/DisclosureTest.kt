@@ -79,5 +79,14 @@ fun checkDisclosure() {
     val gone = pending()
     gate.stop()
     check(gate.complete(gone, price, safe, "A") == null)
+    val rollback = review()
+    now += 100
+    check(issue(rollback) == expected)
+    now--
+    check(gate.complete(rollback, price, safe, "A") == null)
+    now++
+    check(gate.complete(rollback, price, safe, "A") == null)
+    now = -1
+    check(gate.request(price, safe, setOf(owner), true, true) == null)
     println("PASS offline disclosure minimization, consent, cancellation and late or altered replies")
 }

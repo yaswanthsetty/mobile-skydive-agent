@@ -2,7 +2,7 @@ package dev.local.assistant.core
 
 import dev.local.packlist.AGENT_PACKAGE
 import dev.local.packlist.Environment
-import dev.local.packlist.TIME_LIMIT_MS
+import dev.local.packlist.ReviewDeadline
 
 // A planner result is never a ticket. Callers must still present the precise
 // source, get both grants and use TaskSession for every requested local action.
@@ -61,7 +61,7 @@ object RequestInterpreter {
 // Source objects are immutable. A fresh observation supersedes an older
 // instance even when all its visible values happen to be identical.
 class SuggestionGate(private val now: () -> Long) {
-    class Turn internal constructor(internal val source: Facts, internal val choice: Choice, internal val start: Long)
+    class Turn internal constructor(internal val source: Facts, internal val choice: Choice, internal val deadline: ReviewDeadline)
     private var current: Turn? = null
 
     fun stop() { current = null }
@@ -71,7 +71,7 @@ class SuggestionGate(private val now: () -> Long) {
         stop()
         if (!consent || apps != setOf(AGENT_PACKAGE) || !environment.allowsAgent()) return null
         val choice = RequestInterpreter.classify(request) ?: return null
-        return Turn(source, choice, now()).also { current = it }
+        return Turn(source, choice, ReviewDeadline.open(now) ?: return null).also { current = it }
     }
 
     fun local(turn: Turn, source: Facts, environment: Environment) =
@@ -81,7 +81,7 @@ class SuggestionGate(private val now: () -> Long) {
         if (current !== turn) return Suggestion.Refused
         stop()
         if (source !== turn.source || !environment.allowsAgent() ||
-            now() - turn.start !in 0 until TIME_LIMIT_MS || response != turn.choice.name)
+            !turn.deadline.live() || response != turn.choice.name)
             return Suggestion.Refused
         return RequestInterpreter.ground(turn.choice, source)
     }

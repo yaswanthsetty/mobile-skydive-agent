@@ -2,7 +2,7 @@ package dev.local.assistant.core
 
 import dev.local.packlist.AGENT_PACKAGE
 import dev.local.packlist.Environment
-import dev.local.packlist.TIME_LIMIT_MS
+import dev.local.packlist.ReviewDeadline
 
 // Offline contract only. There is no endpoint, transport or network client
 // in this build. The sole receiver in the host tests accepts just the body.
@@ -11,7 +11,7 @@ class ComparisonDisclosure(private val elapsed: () -> Long) {
         val preview = "Compare two offers · In-memory test receiver · No network endpoint\n$body"
     }
 
-    private class Attempt(val source: Facts.Compare, val review: Review, val opened: Long,
+    private class Attempt(val source: Facts.Compare, val review: Review, val deadline: ReviewDeadline,
                           val expected: Product, var issued: Boolean = false)
 
     private var active: Attempt? = null
@@ -32,13 +32,14 @@ class ComparisonDisclosure(private val elapsed: () -> Long) {
         val first = score(a) ?: return null
         val second = score(b) ?: return null
         val review = Review("""{"task":"$task","a":$first,"b":$second}""")
-        active = Attempt(source, review, elapsed(), if (first < second) Product.A else Product.B)
+        val deadline = ReviewDeadline.open(elapsed) ?: return null
+        active = Attempt(source, review, deadline, if (first < second) Product.A else Product.B)
         return review
     }
 
     private fun live(attempt: Attempt, source: Facts, environment: Environment): Boolean =
         environment.allowsAgent() && attempt.source === source &&
-            elapsed() - attempt.opened in 0 until TIME_LIMIT_MS && active === attempt
+            attempt.deadline.live() && active === attempt
 
     // A mismatched disclosure consumes this review. An old callback has no
     // authority over a newer review. Only the exact approved body is returned.

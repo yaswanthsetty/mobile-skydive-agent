@@ -36,6 +36,34 @@ fun main() {
 
     val consent = GrantWindow.Grant.CONSENT
     val app = GrantWindow.Grant.APP
+    test("negative, unavailable or regressing clock revokes setup permanently") {
+        var unavailable = false
+        val window = GrantWindow { if (unavailable) error("clock unavailable") else time }
+        time = -1
+        check(!window.select(app) && !window.active)
+        time = 100
+        check(window.select(consent))
+        time = 150
+        check(window.select(app))
+        time = 149
+        check(!window.live() && !window.active)
+        time = 151
+        check(!window.consume())
+        check(window.select(app))
+        unavailable = true
+        check(!window.select(consent) && !window.active)
+        check(!window.select(app) && !window.active)
+    }
+    test("deadline stays expired after a failed reading even near long limits") {
+        time = Long.MAX_VALUE - 5
+        val deadline = checkNotNull(ReviewDeadline.open { time })
+        time = Long.MAX_VALUE
+        check(deadline.live())
+        time = Long.MIN_VALUE
+        check(!deadline.live())
+        time = Long.MAX_VALUE
+        check(!deadline.live())
+    }
     test("setup needs two distinct selections and is single-use") {
         val window = GrantWindow { time }
         check(!window.consume())

@@ -33,6 +33,8 @@ These instructions apply throughout this repository. Keep this file current when
 
 ## Offline verification
 
+For setup grants across variants and Assistant approval, suggestion and disclosure checks, use the shared `ReviewDeadline` in `GrantWindow.kt`. Keep each deadline independent. Test a regression between two valid readings, even if both are ahead of the start time. A clock failure must revoke authority and a failure after dispatch must leave the outcome unverified.
+
 Use PowerShell 7 at the repository root. Use installed paths for `JAVA_HOME`, `KOTLIN_HOME` and `ANDROID_HOME` or the corresponding build flags. See [offline prerequisites](README.md#build-and-test-offline). Run builds sequentially because they share outputs in `build/`.
 
 ```powershell

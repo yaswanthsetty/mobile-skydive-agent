@@ -94,6 +94,10 @@ fun checkRequests() {
     val cancelled = start()
     gate.stop()
     check(gate.accept(cancelled, event, safe, "EVENT") === Suggestion.Refused)
+    now = -1
+    check(gate.begin("plan this event", event, safe, true, grant) == null)
+    val broken = SuggestionGate { error("No clock") }
+    check(broken.begin("plan this event", event, safe, true, grant) == null)
     check(RequestInterpreter.ground(Choice.YES, null) == Suggestion.Clarify.SOURCE)
     check(RequestInterpreter.ground(Choice.EVENT, message) == Suggestion.Clarify.SOURCE)
     check(RequestInterpreter.ground(Choice.YES, message.copy(hour = null)) == Suggestion.Clarify.VALUES)

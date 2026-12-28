@@ -45,7 +45,7 @@ try {
     Invoke-Checked $java @('-cp', "build/tests.jar;$stdlib", 'dev.local.packlist.agent.AgentSessionTestKt')
     # Compile the same guards against the assistant's isolated package identity.
     $assistantRoot = 'app/src/assistant/kotlin/dev/local'
-    $assistantCore = @("$main/Session.kt", "$assistantRoot/packlist/Owner.kt", "$assistantRoot/assistant/core")
+    $assistantCore = @("$main/Session.kt", "$main/GrantWindow.kt", "$assistantRoot/packlist/Owner.kt", "$assistantRoot/assistant/core")
     Compile-Kotlin ($assistantCore + 'app/src/assistantTest/kotlin') 'build/assistant-tests.jar' $stdlib
     Invoke-Checked $java @('-cp', "build/assistant-tests.jar;$stdlib", 'dev.local.assistant.TaskSessionTestKt')
     if ($TestOnly) { return }

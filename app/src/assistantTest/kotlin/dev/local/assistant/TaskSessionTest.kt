@@ -115,6 +115,27 @@ fun main() {
         check(session.pending === fresh && writes == 0)
     }
     test { val t = start(); time--; session.approve(t); stopped() }
+    test { time = -1; session.begin(event, true, setOf(AGENT_PACKAGE)); stopped() }
+    test {
+        val t = start()
+        time += 100
+        session.poll(t)
+        time--
+        session.approve(t)
+        time++
+        session.approve(t)
+        stopped()
+    }
+    test {
+        val t = start()
+        time += 100
+        session.approve(t)
+        time--
+        session.verify(t)
+        time++
+        session.verify(t)
+        stopped(1)
+    }
     test { val t = start(); time += 60000; session.poll(t); session.approve(t); stopped() }
     test { val t = start(); session.approve(t); body = "wrong"; session.verify(t); stopped(1) }
     test { val t = start(); session.approve(t); session.stop(); session.verify(t); stopped(1) }
