@@ -190,4 +190,5 @@ fun main() {
     }
     println("$cases assistant tests passed")
     checkRequests()
+    checkDisclosure()
 }
