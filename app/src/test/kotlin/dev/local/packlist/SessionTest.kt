@@ -250,6 +250,37 @@ fun main() {
         session.approveClear(old)
         check(clicks == 0 && reads == 1)
     }
+    test("clock failure prevents checklist inspection and dispatch") {
+        val broken = Session(this) { error("clock unavailable") }
+        broken.start(Goal.PACK, true, setOf(DEMO_PACKAGE))
+        check(broken.status is Status.Done && reads == 0)
+        time = -1
+        start()
+        stopped()
+        check(reads == 0)
+    }
+    for (goal in Goal.entries) test("rollback inside review stops $goal") {
+        if (goal == Goal.CLEAR) packed()
+        start(goal)
+        time += 20
+        onRead = { time-- }
+        val old = ticket()
+        if (goal == Goal.CLEAR) session.approveClear(old) else step()
+        stopped()
+        time++
+        session.tick(old)
+        check(clicks == 0)
+    }
+    test("rollback during click cannot produce another click or verification") {
+        start()
+        time += 100
+        effect = { time--; packed(); true }
+        val old = ticket()
+        step()
+        stopped()
+        session.tick(old)
+        check(clicks == 1 && reads == 2 && !(session.status as Status.Done).message.startsWith("Verified"))
+    }
     test("deadline applies to actions and approvals") {
         start()
         time += TIME_LIMIT_MS

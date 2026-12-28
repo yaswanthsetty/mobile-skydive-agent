@@ -10,6 +10,27 @@ fun main() {
     val language = listOf("en-US")
     fun begin() = checkNotNull(gate.begin(true, true))
     fun ready() = begin().also { check(gate.installed(it, language, emptyList())) }
+    val noClock = VoiceGate({ error("unavailable") }, { true })
+    check(noClock.begin(true, true) == null)
+    now = -1
+    check(gate.begin(true, true) == null)
+    for (partial in listOf(true, false)) {
+        now = 1
+        val turn = ready()
+        now += 20
+        check(gate.live(turn))
+        now--
+        var reads = 0
+        val payload = { reads++; listOf("coffee") }
+        if (partial) check(!gate.partial(turn, payload))
+        else check(gate.finish(turn, payload, { true }) == null)
+        check(gate.current == null && reads == 0)
+    }
+    now = 0
+    val rollback = ready()
+    now = 100
+    check(gate.finish(rollback, listOf("coffee")) { now--; true } == null)
+    now = 0
     check(gate.begin(false, true) == null && gate.begin(true, false) == null)
     safe = false
     check(gate.begin(true, true) == null)

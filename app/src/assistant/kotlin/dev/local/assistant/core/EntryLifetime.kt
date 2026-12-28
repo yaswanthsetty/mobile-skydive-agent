@@ -1,31 +1,24 @@
 package dev.local.assistant.core
 
+import dev.local.packlist.ReviewDeadline
+
 // An absolute retention bound, independent of both setup and approval.
 // A late callback from a prior entry is inert.
 class EntryLifetime(private val now: () -> Long) {
-    private class Period(val start: Long) {
-        var last = start
-    }
-    private var period: Period? = null
+    private var period: ReviewDeadline? = null
 
     fun clear() { period = null }
 
     fun live(): Boolean {
         val active = period ?: return false
-        val time = now()
-        if (time < active.last || time - active.start >= LIMIT_MS) {
-            clear()
-            return false
-        }
-        active.last = time
-        return true
+        if (active.live()) return period === active
+        if (period === active) clear()
+        return false
     }
 
     fun onInput(schedule: (Runnable, Long) -> Boolean, expire: () -> Unit): Boolean {
         if (period != null) return live()
-        val start = now()
-        if (start < 0) return false
-        val active = Period(start)
+        val active = ReviewDeadline.open(LIMIT_MS, now) ?: return false
         period = active
         val callback = Runnable {
             if (period === active) {
@@ -33,8 +26,9 @@ class EntryLifetime(private val now: () -> Long) {
                 expire()
             }
         }
-        if (!schedule(callback, LIMIT_MS)) {
-            clear()
+        val scheduled = try { schedule(callback, LIMIT_MS) } catch (_: Exception) { false }
+        if (!scheduled) {
+            if (period === active) clear()
             return false
         }
         return period === active

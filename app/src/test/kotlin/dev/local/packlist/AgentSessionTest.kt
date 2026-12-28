@@ -73,6 +73,28 @@ fun main() {
     }
     val stop = ActionResult.STOPPED
     val unknown = ActionResult.UNVERIFIED
+    test("negative clock refuses observation") {
+        time = -1
+        start()
+        check(session.result == stop && reads == 0)
+    }
+    for (summary in listOf(false, true)) {
+        test("clock rollback during approval, summary=$summary") {
+            val ticket = if (summary) { verifiedPass(); armSummary() } else arm()
+            time += 100
+            session.poll(ticket)
+            time--
+            finish(ticket, stop, if (summary) 1 else 0)
+            check(opens == 0)
+        }
+        test("clock rollback after dispatch, summary=$summary") {
+            val ticket = if (summary) { verifiedPass(); armSummary() } else arm()
+            time += 100
+            afterClick = { time-- }
+            finish(ticket, unknown, 1)
+            check(opens == if (summary) 1 else 0)
+        }
+    }
     test("no consent") {
         session.start(false, setOf(AGENT_PACKAGE))
         check(reads == 0 && session.result == stop)

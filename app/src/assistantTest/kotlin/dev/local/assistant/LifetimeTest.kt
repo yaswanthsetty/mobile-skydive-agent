@@ -30,6 +30,9 @@ fun checkLifetime() {
     check(resets == 1 && !lifetime.live())
     check(!lifetime.onInput({ _, _ -> false }) { error("Unexpected delivery") })
     check(!lifetime.live())
+    check(!lifetime.onInput({ _, _ -> error("scheduler unavailable") }) { error("unexpected expiry") })
+    val broken = EntryLifetime { error("clock unavailable") }
+    check(!broken.onInput({ _, _ -> true }) {} && !broken.live())
     check(input())
     time += 10
     check(lifetime.live())

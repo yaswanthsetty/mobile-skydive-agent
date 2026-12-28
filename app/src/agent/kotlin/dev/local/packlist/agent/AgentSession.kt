@@ -2,7 +2,7 @@ package dev.local.packlist.agent
 
 import dev.local.packlist.AGENT_PACKAGE
 import dev.local.packlist.Environment
-import dev.local.packlist.TIME_LIMIT_MS
+import dev.local.packlist.ReviewDeadline
 
 enum class Target(val label: String) { PASS("Day pass"), BAG("Travel bag") }
 data class Node(val target: Target, val identity: Any, val checked: Boolean, val usable: Boolean)
@@ -81,7 +81,7 @@ class SessionController(
     val pending get() = approval.pending
     private var active: Any? = null
     val running get() = active != null
-    private var started = 0L
+    private var deadline: ReviewDeadline? = null
     private var baseline: Screen? = null
     // In-memory evidence, never an approval. Manual edits invalidate it.
     private var verifiedChecklist: Screen? = null
@@ -93,6 +93,7 @@ class SessionController(
 
     private fun end(outcome: ActionResult) {
         active = null
+        deadline = null
         approval.clear()
         dispatched = null
         baseline = null
@@ -115,8 +116,8 @@ class SessionController(
     }
 
     private fun live(token: Any) {
-        check(active === token && now() - started in 0 until TIME_LIMIT_MS)
-        check(provider.environment().allowsAgent() && now() - started in 0 until TIME_LIMIT_MS && active === token)
+        check(active === token && deadline?.live() == true)
+        check(provider.environment().allowsAgent() && deadline?.live() == true && active === token)
     }
 
     private fun inspect(token: Any): Screen {
@@ -136,7 +137,9 @@ class SessionController(
         val token = Any()
         active = token
         result = null
-        started = now()
+        val window = checkNotNull(ReviewDeadline.open(now))
+        check(active === token)
+        deadline = window
         val tree = inspect(token)
         check(tree.page == Page.CHECKLIST)
         when (operation) {

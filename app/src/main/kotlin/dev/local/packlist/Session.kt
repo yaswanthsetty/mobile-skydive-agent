@@ -35,7 +35,7 @@ class Session(private val panel: Panel, private val now: () -> Long) {
     var status: Status = Status.Done("Ready")
         private set
 
-    private var deadline = 0L
+    private var deadline: ReviewDeadline? = null
     private var expected = emptyList<Row>()
     private var busy = false
 
@@ -45,7 +45,10 @@ class Session(private val panel: Panel, private val now: () -> Long) {
             return
         }
         guarded {
-            deadline = now() + TIME_LIMIT_MS
+            val before = status
+            val window = checkNotNull(ReviewDeadline.open(now))
+            check(status === before)
+            deadline = window
             expected = inspect()
             plan(goal)
         }
@@ -53,13 +56,15 @@ class Session(private val panel: Panel, private val now: () -> Long) {
 
     fun stop(message: String = "Stopped. You have control.") {
         status = Status.Done(message)
-        deadline = 0L
+        deadline = null
         expected = emptyList()
     }
 
     fun tick(ticket: Status.Pending) {
         if (busy || status !== ticket) return
-        if (now() >= deadline) return stop("Session expired.")
+        val live = deadline?.live() == true
+        if (status !== ticket) return
+        if (!live) return stop("Session expired.")
         when (ticket.goal) {
             Goal.PACK -> execute(ticket)
             Goal.CLEAR, Goal.GUIDE -> guarded { check(inspect() == expected) }
@@ -92,7 +97,9 @@ class Session(private val panel: Panel, private val now: () -> Long) {
     }
 
     private fun requireSafe() {
-        check(now() < deadline && panel.environment().allowsAgent() && now() < deadline)
+        val window = checkNotNull(deadline)
+        check(window.live() && deadline === window && panel.environment().allowsAgent() &&
+            deadline === window && window.live() && deadline === window)
     }
 
     private fun inspect(): List<Row> {

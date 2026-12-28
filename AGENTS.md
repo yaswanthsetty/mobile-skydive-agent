@@ -33,7 +33,7 @@ These instructions apply throughout this repository. Keep this file current when
 
 ## Offline verification
 
-For setup grants across variants and Assistant approval, suggestion and disclosure checks, use the shared `ReviewDeadline` in `GrantWindow.kt`. Keep each deadline independent. Test a regression between two valid readings, even if both are ahead of the start time. A clock failure must revoke authority and a failure after dispatch must leave the outcome unverified.
+Use the shared `ReviewDeadline` in `GrantWindow.kt` for setup, checklist and preview sessions, budget reviews, voice turns and Assistant checks. Preserve independent durations (12 seconds for voice, 60 seconds for review and five minutes for custom keypad data). Test a regression between two valid readings, even if both are ahead of the start time. A clock failure must revoke authority and a failure after dispatch must leave the outcome unverified.
 
 Use PowerShell 7 at the repository root. Use installed paths for `JAVA_HOME`, `KOTLIN_HOME` and `ANDROID_HOME` or the corresponding build flags. See [offline prerequisites](README.md#build-and-test-offline). Run builds sequentially because they share outputs in `build/`.
 
@@ -56,6 +56,8 @@ For approved emulator work, follow the [preview instructions](README.md#agent-pr
 Treat a missing focus result as a failed run. Check the foreground owner and guest readiness before a new attempt. Never click through a system error or a different app to make a fixture pass. Confirm portrait lock after boot as well as after a display reset, before starting `agent-trip-interrupt`.
 
 Before installing on a fresh profile, wait for boot to finish and check the guest data setting as well as airplane mode, Wi-Fi and both route tables. For preview tests require Android user 0 and the specific launcher or review activity before reading the UI tree. On return from Home require the original review window before inspection and confirm it still owns focus afterwards.
+
+Finish memory-intensive builds before booting an emulator. A completed boot property alone does not establish guest readiness. If radio setup fails or System UI is unresponsive, withhold installation and UI input. Check the expected launcher focus and all offline settings again after recovery.
 
 ## Evidence and delivery
 

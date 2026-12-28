@@ -42,7 +42,7 @@ class RecognitionCleanup {
 }
 
 class VoiceGate(private val now: () -> Long, private val safe: () -> Boolean) {
-    class Run internal constructor(internal val deadline: Long)
+    class Run internal constructor(internal val deadline: ReviewDeadline)
     var current: Run? = null
         private set
     private var ready = false
@@ -58,15 +58,16 @@ class VoiceGate(private val now: () -> Long, private val safe: () -> Boolean) {
         stop()
         if (!consent || !ownAppOnly) return null
         val attempt = generation
-        val run = Run(now() + 12_000L)
-        if (!permitted() || now() >= run.deadline || generation !== attempt) return null
+        val run = Run(ReviewDeadline.open(12_000L, now) ?: return null)
+        if (!permitted() || !run.deadline.live() || generation !== attempt) return null
         current = run
         return run
     }
 
     fun live(run: Run): Boolean {
         if (current !== run) return false
-        if (now() >= run.deadline || !permitted() || now() >= run.deadline) stop()
+        val valid = run.deadline.live() && permitted() && run.deadline.live()
+        if (!valid && current === run) stop()
         return current === run
     }
 
@@ -104,7 +105,7 @@ class VoiceGate(private val now: () -> Long, private val safe: () -> Boolean) {
             if (!listening) return null
             val result = read()?.singleOrNull()?.let(LocalCommands::stops) ?: return null
             if (generation !== attempt || !release() || generation !== attempt ||
-                now() >= run.deadline || !permitted() || now() >= run.deadline ||
+                !run.deadline.live() || !permitted() || !run.deadline.live() ||
                 generation !== attempt) null else result
         } catch (_: Exception) {
             null

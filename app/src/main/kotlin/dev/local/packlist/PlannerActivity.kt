@@ -250,7 +250,8 @@ class PlannerActivity : GuardedActivity() {
         reset(limitLabel)
         fitting = budget
         backStop.watch(true)
-        val deadline = SystemClock.elapsedRealtime() + TIME_LIMIT_MS
+        val deadline = ReviewDeadline.open(SystemClock::elapsedRealtime)
+            ?: return home("Review unavailable. Plan unchanged.")
         val kept = result.slots.map { it.task }
         val removed = tasks.filterNot { it in kept }.joinToString { it.title }
         val required = if (budget.requiredTitles.isEmpty()) "" else "\n\nRequired  " + budget.requiredTitles
@@ -259,7 +260,7 @@ class PlannerActivity : GuardedActivity() {
         page.addView(details)
         note("Only this local plan changes. Stop keeps the original.")
         val actionLabel = "Use shorter plan"
-        fun valid() = fitting === budget && safePanel() && SystemClock.elapsedRealtime() < deadline &&
+        fun valid() = fitting === budget && safePanel() && deadline.live() &&
             fullyVisible(status) && status.text == limitLabel &&
             visibleApproval(actionLabel) && fullyVisible(details) && details.text.toString() == preview
         fun watchBudget() {
@@ -278,7 +279,8 @@ class PlannerActivity : GuardedActivity() {
                 if (!valid()) return@postDelayed home("Review unavailable or expired. Plan unchanged.")
                 approve.isEnabled = true
                 approve.setOnClickListener {
-                    if (!approve.isEnabled || !valid() || budget.validate(candidate, currentPlan()) != result) {
+                    if (!approve.isEnabled || !valid() || budget.validate(candidate, currentPlan()) != result ||
+                        !valid()) {
                         cancel()
                         return@setOnClickListener
                     }
