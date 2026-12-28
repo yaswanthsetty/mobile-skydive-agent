@@ -262,4 +262,5 @@ fun main() {
     checkRequests()
     checkDisclosure()
     checkLifetime()
+    checkOfferReview()
 }

@@ -20,6 +20,8 @@ Alternatively, choose one of six sample requests. Review the event time, compare
 
 The [request interpreter](app/src/assistant/kotlin/dev/local/assistant/core/RequestInterpreter.kt) has a host-tested English grammar for one local proposal at a time. For example, “compare these laptops” needs a criterion and “choose the cheaper one” selects price. The [synthetic corpus](app/src/assistantTest/kotlin/dev/local/assistant/RequestTest.kt) checks the rules and a simulated response. These phrases have no live input path yet. An interpreted request never grants permission to act.
 
+[OfferReview](app/src/assistant/kotlin/dev/local/assistant/core/OfferReview.kt) tests how to compare two changing, separately approved sources. Its host fixtures supply typed prices and weights. Replacing either source cancels the review even when the numbers match. The visible keypad remains manual. No Android provider, screen reader or capture is connected.
+
 For separately authorized disposable API 36 emulator work, `./tools/sign-emulator.ps1 -Assistant` signs only this APK using a separate disposable key. After authorized installation, set `$serial` and `$profile` as described in [offline emulator checks](#offline-emulator-checks). Keep the signed APK for identity checks and run each suite separately.
 
 ```powershell

@@ -12,6 +12,10 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 ## Resume here · 2026-12-28
 
+**Two-source review (base `ad01f60` plus the source checks).** Assistant rebuilt offline on Windows against API 36 with the existing 85 Assistant tests, 90 command checks, SDK, DEX and 21 negative manifest checks. Another 29 host cases used synthetic Kotlin panels with the real local task controller. A revision change with identical values stopped the old ticket. After a different weight became available, fresh grants produced a new recommendation and the old approval did nothing. Unsafe panels, duplicate selections, malformed offers, elapsed deadlines and interrupted reads were refused. A source change during final verification left one write unverified. No emulator run covered this code.
+
+The two panels are a trust contract for future owned Android widgets. The adapter must provide stable identity, non-reused revisions, trustworthy eligibility before any read and a foreground poll or immediate invalidation on change. The 60-second window starts with the first panel. Without an Android adapter there is no live observation, automatic expiry callback or independent provenance evidence. The manual keypad does not use the panel contract.
+
 **Time blocks (base `7fd99ad` plus the time-block changes).** Windows offline Assistant build passed with SDK Platform 36, Build Tools 36.0.0, 85 Assistant tests, 90 synthetic commands, existing host and SDK suites, DEX checks and 21 negative manifest cases. The keypad accepts a date, UTC start and duration. Only Focus time and Break can be proposed. Host cases include invalid dates, partial and overlong values, bounds, midnight, a changed duration before approval and an end outside 2000–2099. The comparison and time-block keypads use the same absolute five-minute lifetime.
 
 On a fresh approved Google APIs API 36 x86_64 revision 7 emulator, 1080×2400 at 420 dpi, the initial portrait read was free. Reapplied and confirmed portrait lock before installation. Verified user 0, airplane mode, Wi-Fi and mobile data disabled, no IPv4 or default IPv6 route and installed APK hash. Installed only the locally signed Assistant. These are visible launcher tests without instrumentation.
@@ -435,6 +439,9 @@ The preview on the same API 34 profile passed 20 safety cases, 12 intercepted ha
 - [ ] Evaluate any future model adapter with the same tests plus provider-specific malformed and error responses. There is no model client. No model is authorized to execute a request or extend the allowlist. Live evaluation needs provider and data authorization.
 
 ## Phase 2 · Observation and voice
+
+- [x] Simulate separate grants for two owned offers. Invalidate the exact proposal on changes to either offer, including changes during read-back. Require a new selection and approval before a replacement can be used.
+- [ ] Connect an eligible owned UI source with trustworthy revisions. Verify both source identities, observation times and displayed fields on Android. Demonstrate visible Stop, immediate revocation and expiry with no further reads. Any external source requires separate authorization and identity checks.
 
 - [x] Use a host-only command corpus covering exact English phrases, polite forms and unsafe suffixes. Reject stale or changed sources, altered suggestions and attempts to authorize actions.
 - [ ] Validate actual classifier quality on separate held-out requests. Qualify push-to-talk, conversational turns, interruption and offline speech output independently. Require measured latency, resource use and interruption evidence on approved hardware.
