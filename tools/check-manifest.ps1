@@ -2,13 +2,20 @@ param(
     [Parameter(Mandatory)][string[]]$Tree,
     [ValidateSet(35, 36)][int]$CompileSdk = 36,
     [switch]$Voice,
-    [switch]$Agent
+    [switch]$Agent,
+    [switch]$Assistant
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if ($Agent -and $Voice) { throw 'Mixed previews are forbidden.' }
+if (($Agent -and $Voice) -or ($Assistant -and ($Agent -or $Voice))) { throw 'Mixed variants are forbidden.' }
+$packageId = 'dev.local.packlist'
 $label = if ($Agent) { 'Dayplan Agent Preview' } else { 'Dayplan' }
 $launcher = if ($Agent) { '.agent.PreviewLauncher' } else { '.PlannerActivity' }
+if ($Assistant) {
+    $label = 'Local Assistant'
+    $launcher = '.AssistantActivity'
+    $packageId = 'dev.local.assistant'
+}
 
 # Compare the compiled component, visibility and permission surface to a closed list.
 # Changing a source manifest alone must never silently expand the build's privileges.
@@ -30,6 +37,12 @@ function Assert-DayplanManifest([string[]]$Lines) {
         $expected = @('manifest', 'uses-sdk', 'application',
             'activity=.agent.AgentPreviewActivity', 'exported=false',
             'activity=.agent.PreviewLauncher', 'exported=true', 'intent-filter',
+            'action=android.intent.action.MAIN', 'category=android.intent.category.LAUNCHER')
+    }
+    if ($Assistant) {
+        $expected = @('manifest', 'uses-sdk', 'application',
+            'activity=.ReviewActivity', 'exported=false',
+            'activity=.AssistantActivity', 'exported=true', 'intent-filter',
             'action=android.intent.action.MAIN', 'category=android.intent.category.LAUNCHER')
     }
     # A matching activity list alone does not rule out task, lock-screen,
@@ -65,7 +78,7 @@ function Assert-DayplanManifest([string[]]$Lines) {
         }
     }
     if (($actual -join '|') -cne ($expected -join '|') -or
-        !($Lines -cmatch '^\s*A:\s+package="dev\.local\.packlist"') -or
+        !($Lines -cmatch ('^\s*A:\s+package="' + [regex]::Escape($packageId) + '"')) -or
         !($Lines -cmatch ('android:label\([^)]*\)="' + $label + '"')) -or
         !($Lines -cmatch 'android:enableOnBackInvokedCallback\([^)]*\)=true$') -or
         !($Lines -cmatch ('android:compileSdkVersion\([^)]*\)=' + $CompileSdk + '$')) -or
@@ -85,11 +98,19 @@ $mutations = @(
     @{ Match = 'android:exported(0x01010010)=false'; Value = 'android:exported(0x01010010)=true' }
     @{ Match = 'android:allowBackup(0x01010280)=false'; Value = 'android:allowBackup(0x01010280)=true' }
     @{ Match = 'android:usesCleartextTraffic(0x010104ec)=false'; Value = 'android:usesCleartextTraffic(0x010104ec)=true' }
-    @{ Match = 'package="dev.local.packlist"'; Value = 'package="dev.other.app"' }
+    @{ Match = ('package="' + $packageId + '"'); Value = 'package="dev.other.app"' }
     @{ Match = ('android:label(0x01010001)="' + $label + '"'); Value = 'android:label(0x01010001)=""' }
     @{ Match = 'android:enableOnBackInvokedCallback('; Value = 'missingCallback(' }
 )
-if ($Agent) {
+if ($Assistant) {
+    $mutations += @(
+        @{ Match = '.ReviewActivity'; Value = '.PlannerActivity' }
+        @{ Match = '.AssistantActivity'; Value = '.agent.PreviewLauncher' }
+        @{ Match = 'dev.local.assistant'; Value = 'dev.local.packlist' }
+        @{ Match = 'E: application '; Value = 'E: queries ' }
+        @{ Match = 'E: activity '; Value = 'E: service ' }
+    )
+} elseif ($Agent) {
     $mutations += @(
         @{ Match = '.agent.AgentPreviewActivity'; Value = '.MainActivity' }
         @{ Match = '.agent.PreviewLauncher'; Value = '.PlannerActivity' }

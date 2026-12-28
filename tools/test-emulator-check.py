@@ -17,6 +17,31 @@ class WindowChecks(unittest.TestCase):
         self.window = "Window{ab123 u0 dev.local.packlist/.PlannerActivity}"
         self.focus = "mCurrentFocus=" + self.window
 
+    def test_assistant_window_is_private_review_for_user_zero(self):
+        verify = self.api["require_preview_window"]
+        with patch.dict(verify.__globals__, assistant=True, PKG="dev.local.assistant"):
+            window = "Window{123 u0 dev.local.assistant/.ReviewActivity}"
+            verify(window)
+            for bad in ("u1 dev.local.assistant/.ReviewActivity", "u0 dev.local.assistant/.AssistantActivity",
+                        "u0 dev.local.packlist/.ReviewActivity"):
+                with self.assertRaises(RuntimeError):
+                    verify("Window{123 " + bad + "}")
+
+    def test_assistant_status_alone_cannot_verify_a_draft(self):
+        verify = self.api["check_assistant"]
+        case = self.api["ASSISTANT_CASES"][1]
+        message = self.api["ASSISTANT_VERIFIED"]
+        nodes = [dict(text=s, enabled="true", clickable="true" if s == "Stop" else "false",
+                      checkable="false", checked="false") for s in ["Task review", "Stop", message, *case[1:]]]
+        with patch.dict(verify.__globals__, nodes=nodes):
+            verify(case, message)
+            for key, bad in (("text", "Laptop A"), ("clickable", "true"), ("checked", "true")):
+                with patch.dict(nodes[-1], {key: bad}), self.assertRaises(RuntimeError):
+                    verify(case, message)
+            nodes.append(nodes[1])
+            with self.assertRaises(RuntimeError):
+                verify(case, message)
+
     def test_installed_test_runner_matches_one_signed_file(self):
         verify = self.api["check_apk"]
         app = "dev.local.packlist.test"

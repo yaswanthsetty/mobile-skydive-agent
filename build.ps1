@@ -2,6 +2,7 @@ param(
     [switch]$TestOnly,
     [switch]$VoicePreview,
     [switch]$AgentPreview,
+    [switch]$Assistant,
     [string]$Jdk = $env:JAVA_HOME,
     [string]$Kotlin = $env:KOTLIN_HOME,
     [string]$Sdk = $env:ANDROID_HOME,
@@ -10,7 +11,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if ($VoicePreview -and $AgentPreview) { throw 'Choose one preview only.' }
+if (($VoicePreview -and $AgentPreview) -or ($Assistant -and ($VoicePreview -or $AgentPreview))) {
+    throw 'Choose one variant only.'
+}
 
 function Invoke-Checked([string]$Program, [string[]]$Arguments) {
     & $Program @Arguments
@@ -56,6 +59,13 @@ try {
     $manifestPath = 'app/src/main/AndroidManifest.xml'
     $apk = 'build/packlist-unsigned.apk'
     $launcher = 'dev.local.packlist.PlannerActivity'
+    if ($Assistant) {
+        $sources = @("$main/Session.kt", "$main/GrantWindow.kt", "$main/BackStop.kt",
+            "$main/GuardedActivity.kt", 'app/src/assistant/kotlin')
+        $apk = 'build/assistant-unsigned.apk'
+        $manifestPath = 'app/src/assistant/AndroidManifest.xml'
+        $launcher = 'dev.local.assistant.AssistantActivity'
+    }
     if ($AgentPreview) {
         $sources = @("$main/Session.kt", "$main/GrantWindow.kt", "$main/BackStop.kt",
             "$main/GuardedActivity.kt", 'app/src/agent/kotlin')
@@ -79,12 +89,12 @@ try {
     $platform = 'app/src/platformTest/kotlin/dev/local/packlist'
     $checks = @("$platform/BackStopTest.kt")
     if ($AgentPreview) { $checks += "$platform/ReadBackFrameTest.kt" }
-    else { $checks += "$platform/ConnectionChecksTest.kt" }
+    elseif (!$Assistant) { $checks += "$platform/ConnectionChecksTest.kt" }
     Compile-Kotlin $checks 'build/platform-tests.jar' $platformClasses
     Invoke-Checked $java @('-cp', "build/platform-tests.jar;$platformClasses", 'dev.local.packlist.BackStopTestKt')
     if ($AgentPreview) {
         Invoke-Checked $java @('-cp', "build/platform-tests.jar;$platformClasses", 'dev.local.packlist.agent.ReadBackFrameTestKt')
-    } else {
+    } elseif (!$Assistant) {
         Invoke-Checked $java @('-cp', "build/platform-tests.jar;$platformClasses", 'dev.local.packlist.ConnectionChecksTestKt', "$CompileSdk")
     }
     Invoke-Checked $aapt @('link', '-I', $android, '--manifest', $manifestPath,
@@ -98,7 +108,7 @@ try {
     Invoke-Checked "$tools\zipalign.exe" @('-f', '4', 'build/base.apk', $apk)
     Invoke-Checked "$tools\zipalign.exe" @('-c', '4', $apk)
     $tree = Invoke-Checked $aapt @('dump', 'xmltree', $apk, '--file', 'AndroidManifest.xml')
-    & .\tools\check-manifest.ps1 -Tree $tree -Voice:$VoicePreview -Agent:$AgentPreview -CompileSdk $CompileSdk
+    & .\tools\check-manifest.ps1 -Tree $tree -Voice:$VoicePreview -Agent:$AgentPreview -Assistant:$Assistant -CompileSdk $CompileSdk
     $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $apk).Path)
     try {
         if (($archive.Entries.FullName -match '\.dex$') -join ',' -cne 'classes.dex') {
@@ -110,6 +120,16 @@ try {
             try {
                 $dex.CopyTo($memory)
                 $content = [Text.Encoding]::ASCII.GetString($memory.ToArray())
+                if ($Assistant) {
+                    foreach ($class in 'AssistantActivity','ReviewActivity','core/TaskSession','core/LocalPlanner') {
+                        if (!$content.Contains("Ldev/local/assistant/$class;")) { throw "Missing $class" }
+                    }
+                    if ($content -match 'Ldev/local/packlist/(PlannerActivity|VoiceActivity|MainActivity|IntentGateway|Handoff|Destination);|com\.google\.android\.|com\.samsung\.android\.|Landroid/(speech/|media/projection/|accessibilityservice/)') {
+                        throw 'Unexpected integration in offline assistant.'
+                    }
+                } elseif ($content -match 'dev[./]local[./]assistant[./]') {
+                    throw 'Assistant code leaked into another variant.'
+                }
                 if ($AgentPreview) {
                     foreach ($class in 'AgentPreviewActivity','PreviewLauncher','SessionController','ReadBackFrame') {
                         if (!$content.Contains("Ldev/local/packlist/agent/$class;")) { throw "Missing $class" }

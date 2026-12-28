@@ -4,6 +4,22 @@ An Android-first Kotlin prototype. Dayplan turns selected activities into an iti
 
 See [the progress record and acceptance backlog](docs/progress.md), [platform checks](docs/scope.md) and [working instructions for coding agents](AGENTS.md).
 
+## Local Assistant
+
+The [integrated assistant plan](docs/assistant-plan.md) starts with a separate offline APK, `dev.local.assistant`. Build it using `./build.ps1 -Assistant` with the [offline prerequisites](#build-and-test-offline). Its manifest has a launcher and one private review activity, no permissions and no package queries.
+
+Choose one of six sample requests. Review the event time, compare two laptops by weight or price, or choose a reply and a follow-up time from the examples. Grant consent for one draft and allow only Local Assistant. Choose **Review local draft** within 60 seconds of the first selection. Read the exact draft, then approve once within the next 60 seconds. Stop, Back, an intervening touch, an unsafe window or loss of focus cancels the review.
+
+**Verified local draft** means the app checked the actual result label after layout. Stop clears the result and grants. The sample inputs and proposed text remain visible for another review. Nothing is saved, sent, scheduled or purchased. This increment uses deterministic Kotlin rules. It has no connected AI model, microphone, capture, network, external handoff or access to other apps.
+
+For separately authorized disposable API 36 emulator work, `./tools/sign-emulator.ps1 -Assistant` signs only this APK using a separate disposable key. After authorized installation, set `$serial` and `$profile` as described in [offline emulator checks](#offline-emulator-checks). Keep the signed APK for identity checks and run each suite separately.
+
+```powershell
+python ./tools/test-emulator-check.py
+python ./tools/emulator-check.py --serial $serial --profile "$profile" assistant
+python ./tools/emulator-check.py --serial $serial --profile "$profile" assistant-timeout
+```
+
 ## Agent Preview
 
 This opt-in APK replaces the other test variants on the same disposable emulator. It has a separate launcher and a non-exported review screen. It cannot open Calendar or Maps, listen, capture the display, send data or automate another app. The [gap analysis](docs/scope.md#agent-preview-gap-analysis) compares the report, ordinary Dayplan, the preview and remaining work.

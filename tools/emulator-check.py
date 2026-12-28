@@ -25,22 +25,28 @@ parser.add_argument("suite", choices=["packing", "guide", "timeout", "plan", "ha
                                       "agent-compact", "agent-summary", "agent-trip", "agent-trip-timeout",
                                       "agent-trip-interrupt", "agent-split", "agent-labels",
                                       "agent-trip-grant-timeout", "agent-trip-grant-interrupt",
-                                      "agent-trip-restart", "agent-trip-recreate", "agent-summary-recreate"])
+                                      "agent-trip-restart", "agent-trip-recreate", "agent-summary-recreate",
+                                      "assistant", "assistant-timeout"])
 parser.add_argument("--account-free", action="store_true",
                     help="Confirm a disposable profile with no accounts for offline return tests")
 args = parser.parse_args()
 isolated = args.suite.startswith("fixture")
 agent = args.suite.startswith("agent")
+assistant = args.suite in ("assistant", "assistant-timeout")
 lock_review = args.suite in ("sleep-review", "lock", "agent-lock", "agent-sleep-review")
 if lock_review and not args.account_free:
     parser.error("Review interruption requires an isolated --account-free fixture")
 if isolated and not args.account_free:
     parser.error("Synthetic cross-app testing requires the isolated --account-free fixture")
 PKG = SENDER if isolated else "dev.local.packlist"
+if assistant:
+    PKG = "dev.local.assistant"
 LAUNCHER = ("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "
             f"-n {PKG}/dev.local.packlist.PlannerActivity")
 if agent:
     LAUNCHER = LAUNCHER.replace(".PlannerActivity", ".agent.PreviewLauncher")
+if assistant:
+    LAUNCHER = LAUNCHER.replace("dev.local.packlist.PlannerActivity", ".AssistantActivity")
 if args.suite.endswith("-return") and not args.account_free:
     parser.error("Return tests open the named app. Confirm an isolated fixture with --account-free")
 if args.suite == "outline" and not args.account_free:
@@ -84,8 +90,11 @@ def check_target():
     path = Path(run("emu", "avd", "path").splitlines()[0])
     require(path.resolve() == args.profile.resolve(), "Emulator identity changed")
     require(shell("getprop ro.boot.qemu") == "1", "Physical devices excluded")
-    if agent:
+    if agent or assistant:
         require(shell("am get-current-user") == "0", "Unexpected preview user")
+    if assistant:
+        require(shell("getprop ro.build.version.sdk") == "36" and shell("getprop sys.boot_completed") == "1",
+                "Expected a ready API 36 assistant fixture")
     require(shell("settings get global airplane_mode_on") == "1", "Require offline test session")
     require(shell("settings get global wifi_on") == "0", "Turn off guest Wi-Fi before testing")
     require(shell("settings get global mobile_data") == "0" and not shell("ip route"),
@@ -97,6 +106,8 @@ def check_target():
             "Refusing to run with microphone access")
     if agent:
         check_apk(PKG, "agent-preview-emulator.apk")
+    if assistant:
+        check_apk(PKG, "assistant-emulator.apk")
     if PKG == SENDER:
         for role, name in (("sender", SENDER), ("receiver", RECEIVER)):
             check_apk(name, f"fixture-{role}.apk", test_only=True)
@@ -111,7 +122,10 @@ def launch():
     # Each independent suite needs a fresh Dayplan root. Launcher semantics
     # can instead restore a receiver left on top of a previous test's task.
     shell(LAUNCHER + " -S -f 0x14200000")
-    read(preview_launcher=agent)
+    read(preview_launcher=agent or assistant)
+    if assistant:
+        find("Offline · Sample data only")
+        return
     if agent:
         press("Enter preview")
         find("Review one click")
@@ -252,6 +266,8 @@ def preview_labels(root, window):
 
 def require_preview_window(window, launcher=False):
     expected = (".agent.PreviewLauncher" if launcher else ".agent.AgentPreviewActivity") + "}"
+    if assistant:
+        expected = (".AssistantActivity" if launcher else ".ReviewActivity") + "}"
     require(window and " u0 " + PKG + "/" in window and
             window.split("/", 1)[1] in (expected, PKG + expected), "Unexpected preview activity or user")
 
@@ -269,7 +285,7 @@ def read(*, receiver=False, preview_launcher=False, expected_window=None):
             time.sleep(.35)
             continue
         window = focused_window(focus, (target,))
-        if agent:
+        if agent or assistant:
             # Package alone cannot distinguish the launcher from the owned
             # review. Reject a replacement before asking for any UI data.
             require_preview_window(window, preview_launcher)
@@ -277,7 +293,7 @@ def read(*, receiver=False, preview_launcher=False, expected_window=None):
         tree = run("exec-out", "uiautomator", "dump", "/dev/tty")
         if "<hierarchy" in tree and "</hierarchy>" in tree:
             root = ET.fromstring(tree[tree.index("<hierarchy"):tree.index("</hierarchy>")+12])
-            if agent:
+            if agent or assistant:
                 nodes[:] = preview_labels(root, window)
             else:
                 nodes[:] = [n.attrib for n in root.iter("node") if n.get("package") == target and n.get("text")]
@@ -301,7 +317,7 @@ def find(text):
 
 def tap(text):
     n = find(text)
-    if agent:
+    if agent or assistant:
         require(n["text"] == text, "Expected an exact preview control")
     require(n["enabled"] == "true" and n["clickable"] == "true", "Disabled control " + text)
     bounds = re.fullmatch(r"\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]", n.get("bounds", ""))
@@ -1417,12 +1433,98 @@ def agent_ui():
     print("PASS separate approval, cancellation, two summary fields, manual return and edit revocation")
 
 
+ASSISTANT_CONSENT = "I consent to one local draft"
+ASSISTANT_GRANT = "Allow only dev.local.assistant"
+ASSISTANT_REVIEW = "Review local draft"
+ASSISTANT_APPROVE = "Approve once · Create local draft"
+ASSISTANT_DISCLOSURE = "Local draft in dev.local.assistant · 60 seconds · Nothing sent or scheduled"
+ASSISTANT_VERIFIED = "Verified local draft · Nothing sent or scheduled"
+ASSISTANT_STOPPED = "Stopped · Choose both grants again"
+ASSISTANT_READY = "Synthetic data · Local draft only"
+OFFERS = "Laptop A · 1520 g · USD 750\nLaptop B · 1200 g · USD 900\nChoose the "
+QUESTION = "Can you review the outline?\nToday · 2027-05-14 · follow up tomorrow at 9:00 UTC"
+FOLLOW_UP = "\nFollow up · 15 May 2027 09:00 UTC"
+ASSISTANT_CASES = (
+    ("Plan a workshop", "Create event draft",
+     "Design workshop · Example Hall\n14 May 2027 10:00 · 60 min · America/New_York",
+     "Design workshop · Example Hall\n14 May 2027 10:00 – 14 May 2027 11:00\nAmerica/New_York"),
+    ("Compare by weight", "Create one-item list", OFFERS + "lighter laptop",
+     "1 item · Laptop B · 1200 g · USD 900"),
+    ("Reply yes", "Draft reply and reminder", QUESTION, "Yes, I can review the outline." + FOLLOW_UP),
+    ("Plan a lab visit", "Create event draft",
+     "Robotics lab · Sample Center\n14 May 2027 10:00 · 90 min · America/New_York",
+     "Robotics lab · Sample Center\n14 May 2027 10:00 – 14 May 2027 11:30\nAmerica/New_York"),
+    ("Compare by price", "Create one-item list", OFFERS + "less expensive laptop",
+     "1 item · Laptop A · 1520 g · USD 750"),
+    ("Ask for more time", "Draft reply and reminder", QUESTION,
+     "I need more time to review the outline." + FOLLOW_UP),
+)
+
+
+def check_assistant(case, message):
+    expected = ["Task review", "Stop", message]
+    buttons = {"Stop"}
+    boxes = set()
+    if message == ASSISTANT_DISCLOSURE:
+        expected.append(ASSISTANT_APPROVE)
+        buttons.add(ASSISTANT_APPROVE)
+    expected.extend(case[1:])
+    if message in (ASSISTANT_READY, ASSISTANT_STOPPED):
+        expected.extend((ASSISTANT_CONSENT, ASSISTANT_GRANT, ASSISTANT_REVIEW))
+        boxes.update((ASSISTANT_CONSENT, ASSISTANT_GRANT))
+        buttons.add(ASSISTANT_REVIEW)
+    require([n["text"] for n in nodes] == expected, "Unexpected assistant disclosures, controls or values")
+    for n in nodes:
+        label = n["text"]
+        require(n["enabled"] == "true" and n["checked"] == "false" and
+                n["checkable"] == ("true" if label in boxes else "false") and
+                n["clickable"] == ("true" if label in buttons | boxes else "false"),
+                "Unexpected assistant control state")
+
+
+def assistant_ui():
+    for i, case in enumerate(ASSISTANT_CASES):
+        press(case[0])
+        window = observed_window
+        def step(message, *actions):
+            press(*actions, delay=1.1)
+            require(observed_window == window, "Assistant window changed")
+            check_assistant(case, message)
+
+        check_assistant(case, ASSISTANT_READY)
+        grant = (ASSISTANT_CONSENT, ASSISTANT_GRANT, ASSISTANT_REVIEW)
+        if args.suite == "assistant-timeout":
+            step(ASSISTANT_DISCLOSURE, *grant)
+            time.sleep(62)
+            read(expected_window=window)
+            check_assistant(case, ASSISTANT_STOPPED)
+            step(ASSISTANT_STOPPED, ASSISTANT_REVIEW)
+            print("PASS assistant approval expired and grants cleared")
+            return
+        if i == 0:
+            step(ASSISTANT_STOPPED, ASSISTANT_REVIEW)
+            step(ASSISTANT_STOPPED, ASSISTANT_CONSENT, ASSISTANT_REVIEW)
+            step(ASSISTANT_DISCLOSURE, *grant)
+            step(ASSISTANT_STOPPED, "Stop")
+            step(ASSISTANT_STOPPED, ASSISTANT_REVIEW)
+        step(ASSISTANT_DISCLOSURE, *grant)
+        step(ASSISTANT_VERIFIED, ASSISTANT_APPROVE)
+        step(ASSISTANT_STOPPED, "Stop")
+        print("PASS assistant local draft", i + 1, flush=True)
+        shell(guarded_input("input keyevent BACK"))
+        time.sleep(.8)
+        read(preview_launcher=True)
+
+
 if __name__ == "__main__":
     if lock_review or args.suite in ("safety", "contracts", "voice-results", "split", "budget",
                                     "agent", "agent-compact", "agent-summary", "agent-split", "agent-labels"):
         instrumentation()
         raise SystemExit(0)
     launch()
+    if assistant:
+        assistant_ui()
+        raise SystemExit(0)
     if agent:
         agent_ui()
         raise SystemExit(0)

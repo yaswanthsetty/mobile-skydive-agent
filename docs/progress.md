@@ -14,9 +14,13 @@ No phase has passed device acceptance. The report is a source of product goals. 
 
 The [approved assistant plan](assistant-plan.md) defines the new increments and release criteria across the four existing phases. Start with synthetic local workflows. No new device, download, permission, account or transmission is authorized.
 
+**Assistant activity and packaging.** On core `9ecbb9e` plus this revision's UI and driver, all four unsigned variants passed sequential builds, JVM, SDK interface, packaged DEX and manifest checks. The assistant passed 21 negative manifest cases. All three mixed variant pairs failed as expected. Python passed 34 tests including incorrect result and wrong-window refusals.
+
+**Visible API 36 run.** With separate approval, installed only the signed Local Assistant on a new temporary offline Google APIs x86_64 revision 7 emulator, 1080×2400 at 420 dpi, locked portrait, user 0. The initial guest was still starting and the extra loopback proxy was unavailable. The emulator used restricted user networking. Waited for boot, verified airplane mode, Wi-Fi and mobile data off, no IPv4 or default IPv6 route and exact signed APK identity before testing. The `assistant` suite passed six local drafts, both event choices, both comparison priorities and both replies. It checked the source, proposal, approval, result, Stop, missing or partial consent and revocation. `assistant-timeout` passed a separate 62-second wait and refused immediate reuse. Launcher tests only, no instrumentation, model, speech or external action.
+
 **Baseline at `cc2e8df`.** Confirmed private main, clean local tree and 32 passing Python host tests. On Windows with installed Android Studio JBR and Kotlin, SDK platform 36 and Build Tools 36.0.0, the JVM suite and ordinary, Voice Preview and Agent Preview builds passed sequentially. Packaged manifest negative checks numbered 18, 19 and 20 respectively. These were host and packaging checks only.
 
-**Assistant core, milestone 1.** In the working revision based on `cc2e8df`, `build.ps1 -TestOnly` passed the existing JVM suites plus 62 assistant checks with a fake surface and clock. These include exact event, comparison and reply outputs, ambiguous times, incomplete facts, owner checks, reentrant Stop, replay and incorrect read-back. No model or external app is involved. Next, connect the same controller to the isolated activity, check all four packages and qualify real controls separately.
+**Assistant core, milestone 1.** In `9ecbb9e`, `build.ps1 -TestOnly` passed the existing JVM suites plus 62 assistant checks with a fake surface and clock. These include exact event, comparison and reply outputs, ambiguous times, incomplete facts, owner checks, reentrant Stop, replay and incorrect read-back. No model or external app is involved. Next, test numeric comparisons and interruptions on this profile under the subsequent update approval.
 
 ## Earlier handoff · 2026-12-27
 
