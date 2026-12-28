@@ -1,50 +1,15 @@
-param(
-    [Parameter(Mandatory)][string[]]$Tree,
-    [ValidateSet(35, 36)][int]$CompileSdk = 36,
-    [switch]$Voice,
-    [switch]$Agent,
-    [switch]$Assistant
-)
+param([Parameter(Mandatory)][string[]]$Tree, [int]$CompileSdk = 36)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if (($Agent -and $Voice) -or ($Assistant -and ($Agent -or $Voice))) { throw 'Mixed variants are forbidden.' }
-$packageId = 'dev.local.packlist'
-$label = if ($Agent) { 'Dayplan Agent Preview' } else { 'Dayplan' }
-$launcher = if ($Agent) { '.agent.PreviewLauncher' } else { '.PlannerActivity' }
-if ($Assistant) {
-    $label = 'Local Assistant'
-    $launcher = '.AssistantActivity'
-    $packageId = 'dev.local.assistant'
-}
+$packageId = 'dev.local.mobileagent'
+$label = 'Mobile Agent'
+$launcher = '.ui.AgentActivity'
 
-# Compare the compiled component, visibility and permission surface to a closed list.
-# Changing a source manifest alone must never silently expand the build's privileges.
-function Assert-DayplanManifest([string[]]$Lines) {
-    $expected = @('manifest', 'uses-sdk')
-    if ($Voice) { $expected += 'uses-permission=android.permission.RECORD_AUDIO' }
-    $expected += 'queries'
-    if ($Voice) { $expected += @('intent', 'action=android.speech.RecognitionService') }
-    $expected += @(
-        'package=com.google.android.apps.maps',
-        'package=com.google.android.calendar',
-        'package=com.samsung.android.calendar',
-        'application', 'activity=.MainActivity', 'exported=false',
-        'activity=.PlannerActivity', 'exported=true', 'intent-filter',
-        'action=android.intent.action.MAIN', 'category=android.intent.category.LAUNCHER'
-    )
-    if ($Voice) { $expected += @('activity=.VoiceActivity', 'exported=false') }
-    if ($Agent) {
-        $expected = @('manifest', 'uses-sdk', 'application',
-            'activity=.agent.AgentPreviewActivity', 'exported=false',
-            'activity=.agent.PreviewLauncher', 'exported=true', 'intent-filter',
-            'action=android.intent.action.MAIN', 'category=android.intent.category.LAUNCHER')
-    }
-    if ($Assistant) {
-        $expected = @('manifest', 'uses-sdk', 'application',
-            'activity=.ReviewActivity', 'exported=false',
-            'activity=.AssistantActivity', 'exported=true', 'intent-filter',
-            'action=android.intent.action.MAIN', 'category=android.intent.category.LAUNCHER')
-    }
+function Assert-AgentManifest([string[]]$Lines) {
+    $expected = @('manifest', 'uses-sdk', 'application',
+        'activity=.ui.ReviewActivity', 'exported=false',
+        'activity=.ui.AgentActivity', 'exported=true', 'intent-filter',
+        'action=android.intent.action.MAIN', 'category=android.intent.category.LAUNCHER')
     # A matching activity list alone does not rule out task, lock-screen,
     # process or visibility changes. Admit only reviewed attributes per element.
     $allowed = @{
@@ -90,7 +55,7 @@ function Assert-DayplanManifest([string[]]$Lines) {
     }
 }
 
-Assert-DayplanManifest $Tree
+Assert-AgentManifest $Tree
 $mutations = @(
     @{ Match = 'android:compileSdkVersion('; Value = 'missingCompileSdk(' }
     @{ Match = 'android:targetSdkVersion('; Value = 'missingTargetSdk(' }
@@ -102,38 +67,22 @@ $mutations = @(
     @{ Match = ('android:label(0x01010001)="' + $label + '"'); Value = 'android:label(0x01010001)=""' }
     @{ Match = 'android:enableOnBackInvokedCallback('; Value = 'missingCallback(' }
 )
-if ($Assistant) {
-    $mutations += @(
-        @{ Match = '.ReviewActivity'; Value = '.PlannerActivity' }
-        @{ Match = '.AssistantActivity'; Value = '.agent.PreviewLauncher' }
-        @{ Match = 'dev.local.assistant'; Value = 'dev.local.packlist' }
-        @{ Match = 'E: application '; Value = 'E: queries ' }
-        @{ Match = 'E: activity '; Value = 'E: service ' }
-    )
-} elseif ($Agent) {
-    $mutations += @(
-        @{ Match = '.agent.AgentPreviewActivity'; Value = '.MainActivity' }
-        @{ Match = '.agent.PreviewLauncher'; Value = '.PlannerActivity' }
-        @{ Match = 'E: application '; Value = 'E: queries ' }
-        @{ Match = 'E: activity '; Value = 'E: service ' }
-    )
-} else {
-    $mutations += @(
-        @{ Match = 'com.google.android.apps.maps'; Value = 'com.example.other' }
-        @{ Match = 'E: queries '; Value = 'E: provider ' }
-    )
-}
-if ($Voice) {
-    $mutations += @{ Match = 'android.permission.RECORD_AUDIO'; Value = 'android.permission.INTERNET' }
-}
+
+$mutations += @(
+    @{ Match = '.ui.ReviewActivity'; Value = '.ui.Unknown' }
+    @{ Match = '.ui.AgentActivity'; Value = '.ui.OtherActivity' }
+    @{ Match = 'E: application '; Value = 'E: queries ' }
+    @{ Match = 'E: activity '; Value = 'E: service ' }
+    @{ Match = 'android:exported(0x01010010)=true'; Value = 'android:exported(0x01010010)=false' }
+)
 foreach ($mutation in $mutations) {
     $altered = $Tree | ForEach-Object { $_.Replace($mutation.Match, $mutation.Value) }
     $rejected = $false
-    try { Assert-DayplanManifest $altered } catch { $rejected = $true }
+    try { Assert-AgentManifest $altered } catch { $rejected = $true }
     if (!$rejected) { throw "Guard missed a change to $($mutation.Match)" }
 }
 $rejected = $false
-try { Assert-DayplanManifest ($Tree + 'E: uses-permission (line=999)') } catch { $rejected = $true }
+try { Assert-AgentManifest ($Tree + 'E: uses-permission (line=999)') } catch { $rejected = $true }
 if (!$rejected) { throw 'Guard missed an additional permission.' }
 $unexpected = @('excludeFromRecents=true', 'showWhenLocked=true', 'allowTaskReparenting=true',
     'taskAffinity="another.task"', 'enableOnBackInvokedCallback=false', 'debuggable=true')
@@ -147,7 +96,7 @@ foreach ($attribute in $unexpected) {
         }
     }
     $rejected = $false
-    try { Assert-DayplanManifest $altered } catch { $rejected = $true }
+    try { Assert-AgentManifest $altered } catch { $rejected = $true }
     if (!$rejected) { throw "Guard missed an unexpected $attribute" }
 }
 Write-Output "Verified packaged manifest and $($mutations.Count + $unexpected.Count + 1) negative checks."
