@@ -474,6 +474,54 @@ class WindowChecks(unittest.TestCase):
                     if case in ("other user", "duplicate record", "wrong home", "target changed"):
                         self.assertNotIn("stop", calls)
 
+    def test_isolated_receiver_rejects_wrong_activity_before_reading(self):
+        read = self.api["read"]
+        recipient = self.api["RECEIVER"]
+        for who in ("u1 " + recipient + "/.DraftActivity", "u0 " + recipient + "/.SafetyDialog",
+                    "u0 " + recipient + "/.Other"):
+            focus = "mCurrentFocus=Window{abcd " + who + "}"
+            with patch.dict(read.__globals__, isolated=True, PKG=self.api["SENDER"], shell=lambda _: focus,
+                            run=lambda *_: self.fail("Unexpected fixture read")):
+                with self.assertRaisesRegex(RuntimeError, "fixture activity"):
+                    read(receiver=True)
+
+    def test_fixture_exit_owner_and_window_must_match(self):
+        import xml.etree.ElementTree as ET
+        verify = self.api["fixture_labels"]
+        recipient = self.api["RECEIVER"]
+        window = "Window{abc u0 " + recipient + "/.DraftActivity}"
+        root = ET.fromstring('<hierarchy><node package="' + recipient + '" text="Cancel draft" '
+                             'clickable="true" enabled="true" content-desc=""/></hierarchy>')
+        with patch.dict(verify.__globals__, shell=lambda _: "mCurrentFocus=" + window):
+            self.assertEqual(len(verify(root, window, recipient, False)), 1)
+            with self.assertRaises(RuntimeError):
+                verify(root, window.replace("abc", "def"), recipient, False)
+            for key, value in (("enabled", "false"), ("clickable", "false"), ("text", "Canceled"),
+                               ("content-desc", "Send"), ("package", "another.package")):
+                with patch.dict(root[0].attrib, {key: value}), self.assertRaises(RuntimeError):
+                    verify(root, window, recipient, False)
+
+    def test_fixture_read_accepts_only_the_expected_exit_and_stable_component(self):
+        read = self.api["read"]
+        sender, receiver = self.api["SENDER"], self.api["RECEIVER"]
+        for target, activity, exit_label in ((sender, "dev.local.packlist.PlannerActivity", "Stop"),
+                                             (receiver, ".SafetyDialog", "Close test dialog"),
+                                             (receiver, ".DraftActivity", "Cancel draft")):
+            window = "Window{ab1 u0 " + target + "/" + activity + "}"
+            tree = ('<hierarchy><node package="' + target + '" text="' + exit_label +
+                    '" enabled="true" clickable="true" content-desc=""/></hierarchy>')
+            with patch.object(self.api["args"], "suite", "fixture-dialog"), patch.dict(
+                    read.__globals__, isolated=True, PKG=sender, run=lambda *_: tree,
+                    shell=lambda _: "mCurrentFocus=" + window):
+                read(receiver=target == receiver, dialog=activity == ".SafetyDialog")
+                self.assertEqual(read.__globals__["observed_window"], window)
+                self.assertEqual(read.__globals__["nodes"][0]["text"], exit_label)
+                tree = tree.replace("</hierarchy>", '<node package="other"/></hierarchy>')
+                with self.assertRaises(RuntimeError):
+                    read(receiver=target == receiver, dialog=activity == ".SafetyDialog")
+                self.assertIsNone(read.__globals__["observed_window"])
+                self.assertFalse(read.__globals__["nodes"])
+
     def test_preview_refuses_unexpected_activity_or_user_before_dumping(self):
         read = self.api["read"]
         preview = self.focus.replace(".PlannerActivity", ".agent.AgentPreviewActivity")

@@ -43,7 +43,18 @@ class Handoff(
     private val wall: () -> Instant,
     private val zone: () -> ZoneId
 ) {
-    class Ticket internal constructor(val request: Request, val target: HandlerId, val expires: Long)
+    enum class Dispatch { BLOCKED, LAUNCH_RETURNED, UNCERTAIN }
+
+    internal class Window(private val opened: Long) {
+        private var last = opened
+        fun live(at: Long): Boolean {
+            if (opened < 0 || at < last || at - opened >= TIME_LIMIT_MS) return false
+            last = at
+            return true
+        }
+    }
+
+    class Ticket internal constructor(val request: Request, val target: HandlerId, internal val window: Window)
     var pending: Ticket? = null
         private set
     private var generation = Any()
@@ -53,27 +64,27 @@ class Handoff(
         pending = null
     }
 
-    private fun safe(request: Request, expires: Long): Boolean {
-        if (!gateway.environment().allowsAgent() || elapsed() >= expires) return false
+    private fun safe(request: Request, window: Window): Boolean {
+        if (!gateway.environment().allowsAgent() || !window.live(elapsed())) return false
         if (request is Request.Draft && (request.zone != zone() || request.begin <= wall())) return false
-        return elapsed() < expires
+        return window.live(elapsed())
     }
 
     fun prepare(request: Request, consent: Boolean, allowed: Set<String>): Ticket? {
         stop()
         if (!consent || allowed != setOf(request.app.pkg)) return null
         val attempt = generation
-        val expires = elapsed() + TIME_LIMIT_MS
         return try {
-            if (!safe(request, expires) || attempt !== generation) return null
+            val window = Window(elapsed())
+            if (!safe(request, window) || attempt !== generation) return null
             val id = gateway.resolve(request) ?: return null
             // This name is shown verbatim in the recipient preview. Refuse
             // control characters, bidi overrides and ambiguous identifiers.
             if (id.pkg != request.app.pkg || id.activity.length !in 1..255 ||
                 !id.activity.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*(?:[.][A-Za-z_$][A-Za-z0-9_$]*)*")) ||
                 id.signer.isBlank() || id.uid < 0 || id.updated <= 0 ||
-                !safe(request, expires) || attempt !== generation) return null
-            Ticket(request, id, expires).also { pending = it }
+                !safe(request, window) || attempt !== generation) return null
+            Ticket(request, id, window).also { pending = it }
         } catch (_: Exception) {
             null
         }
@@ -82,32 +93,36 @@ class Handoff(
     fun poll(ticket: Ticket) {
         if (pending !== ticket) return
         try {
-            if (!safe(ticket.request, ticket.expires)) stop()
+            if (!safe(ticket.request, ticket.window)) stop()
         } catch (_: Exception) {
             stop()
         }
     }
 
-    // True means only that the platform launch call returned normally.
-    fun approve(ticket: Ticket, displayed: Request, stillVisible: () -> Boolean): Boolean {
-        if (pending !== ticket) return false
+    fun dispatchOnce(ticket: Ticket, displayed: Request, stillVisible: () -> Boolean): Dispatch {
+        if (pending !== ticket) return Dispatch.BLOCKED
         // Consume before entering any adapter. Stop must still be able to
         // invalidate a lookup in progress, even when no ticket is pending.
         pending = null
         val attempt = generation
         return try {
-            if (ticket.request != displayed || !safe(displayed, ticket.expires) ||
+            if (ticket.request != displayed || !safe(displayed, ticket.window) ||
                 attempt !== generation || gateway.resolve(displayed) != ticket.target ||
-                !safe(displayed, ticket.expires) || attempt !== generation) return false
+                !safe(displayed, ticket.window) || attempt !== generation) return Dispatch.BLOCKED
             val dispatch = gateway.stage(displayed, ticket.target)
             // Final gate follows resolution AND intent construction. A callback
             // during either may have revoked authority or outlived the review.
             if (attempt !== generation || !stillVisible() || attempt !== generation ||
-                !safe(displayed, ticket.expires) || attempt !== generation) return false
-            dispatch()
-            true
+                !safe(displayed, ticket.window) || attempt !== generation) return Dispatch.BLOCKED
+            // From this point even an exception cannot prove non-delivery.
+            try {
+                dispatch()
+                if (attempt === generation) Dispatch.LAUNCH_RETURNED else Dispatch.UNCERTAIN
+            } catch (_: Exception) {
+                Dispatch.UNCERTAIN
+            }
         } catch (_: Exception) {
-            false
+            Dispatch.BLOCKED
         } finally {
             stop()
         }

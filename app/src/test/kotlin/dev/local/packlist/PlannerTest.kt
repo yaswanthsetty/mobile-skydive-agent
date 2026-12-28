@@ -40,8 +40,8 @@ private class Device : Gateway {
 
 // Successful synthetic reviews keep the exact preview visible unless a case
 // explicitly exercises a visibility change.
-private fun Handoff.approve(ticket: Handoff.Ticket, displayed: Request) =
-    approve(ticket, displayed) { true }
+private fun Handoff.approve(ticket: Handoff.Ticket, displayed: Request, visible: () -> Boolean = { true }) =
+    dispatchOnce(ticket, displayed, visible) == Handoff.Dispatch.LAUNCH_RETURNED
 
 private fun invalid(block: () -> Unit) {
     check(runCatching(block).exceptionOrNull() is IllegalArgumentException)
@@ -53,6 +53,34 @@ fun main() {
         Device().run()
         count++
         println("PASS  " + name)
+    }
+    test("stage failure is blocked, launch failure or interruption is uncertain and cannot retry") {
+        onStage = { error("staging failed") }
+        check(flow.dispatchOnce(prepare(), draft) { true } == Handoff.Dispatch.BLOCKED && launches == 0)
+        onStage = {}
+        for (interrupt in listOf<() -> Unit>({ error("launch failed") }, { flow.stop() })) {
+            onLaunch = interrupt
+            val ticket = prepare()
+            check(flow.dispatchOnce(ticket, draft) { true } == Handoff.Dispatch.UNCERTAIN)
+            check(flow.dispatchOnce(ticket, draft) { true } == Handoff.Dispatch.BLOCKED)
+            check(flow.pending == null)
+        }
+        check(launches == 2)
+    }
+    test("clock faults cannot extend or reopen a handoff review") {
+        val first = prepare()
+        elapsed += 500
+        flow.poll(first)
+        elapsed--
+        check(flow.dispatchOnce(first, draft) { true } == Handoff.Dispatch.BLOCKED)
+        val second = prepare()
+        onStage = { elapsed-- }
+        check(!flow.approve(second, draft))
+        elapsed = -1
+        check(flow.prepare(draft, true, setOf(draft.app.pkg)) == null)
+        val broken = Handoff(this, { error("clock unavailable") }, { wall }, { zone })
+        check(broken.prepare(draft, true, setOf(draft.app.pkg)) == null)
+        check(launches == 0)
     }
     test("final dispatch rejects cancellation or expiry while staging the intent") {
         val first = prepare()

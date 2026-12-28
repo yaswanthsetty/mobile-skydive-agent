@@ -90,7 +90,7 @@ def check_target():
     path = Path(run("emu", "avd", "path").splitlines()[0])
     require(path.resolve() == args.profile.resolve(), "Emulator identity changed")
     require(shell("getprop ro.boot.qemu") == "1", "Physical devices excluded")
-    if agent or assistant:
+    if agent or assistant or isolated:
         require(shell("am get-current-user") == "0", "Unexpected preview user")
     if assistant:
         require(shell("getprop ro.build.version.sdk") == "36" and shell("getprop sys.boot_completed") == "1",
@@ -272,11 +272,29 @@ def require_preview_window(window, launcher=False):
             window.split("/", 1)[1] in (expected, PKG + expected), "Unexpected preview activity or user")
 
 
-def read(*, receiver=False, preview_launcher=False, expected_window=None):
+def fixture_labels(root, window, target, dialog):
+    # Keep unlabeled nodes in the ownership check as well.
+    labels = []
+    for node in root.iter("node"):
+        require(node.get("package") == target, "Unexpected owner in fixture tree")
+        if node.get("text"):
+            labels.append(node.attrib)
+    after = focused_window(shell("dumpsys window | grep mCurrentFocus"), (target,))
+    require(after == window, "Fixture window changed during observation")
+    control = "Stop" if target == SENDER else ("Close test dialog" if dialog else "Cancel draft")
+    exits = [n for n in labels if n["text"] == control]
+    require(len(exits) == 1 and exits[0].get("enabled") == "true" and
+            exits[0].get("clickable") == "true" and exits[0].get("content-desc") == "",
+            "Missing or ambiguous fixture exit")
+    return labels
+
+
+def read(*, receiver=False, preview_launcher=False, expected_window=None, dialog=False):
     global observed_window
     observed_window = None
     nodes.clear()
     require(not receiver or PKG == SENDER, "Receiver checks require the isolated sender")
+    require(not dialog or (receiver and args.suite == "fixture-dialog"), "Unexpected fixture dialog")
     target = RECEIVER if receiver else PKG
     # No screenshots or saved UI dumps. Ignore unrelated windows.
     for _ in range(8):
@@ -285,6 +303,16 @@ def read(*, receiver=False, preview_launcher=False, expected_window=None):
             time.sleep(.35)
             continue
         window = focused_window(focus, (target,))
+        if isolated:
+            components = ("dev.local.packlist.PlannerActivity",)
+            if args.suite == "fixture-dialog":
+                components += ("dev.local.packlist.MainActivity",)
+            if receiver:
+                # A dialog must never satisfy a delivery check, despite its matching package.
+                activity = ".SafetyDialog" if dialog else ".DraftActivity"
+                components = (activity, RECEIVER + activity)
+            require(" u0 " in window and window.split("/", 1)[1][:-1] in components,
+                    "Unexpected fixture activity or user")
         if agent or assistant:
             # Package alone cannot distinguish the launcher from the owned
             # review. Reject a replacement before asking for any UI data.
@@ -295,6 +323,8 @@ def read(*, receiver=False, preview_launcher=False, expected_window=None):
             root = ET.fromstring(tree[tree.index("<hierarchy"):tree.index("</hierarchy>")+12])
             if agent or assistant:
                 nodes[:] = preview_labels(root, window)
+            elif isolated:
+                nodes[:] = fixture_labels(root, window, target, dialog)
             else:
                 nodes[:] = [n.attrib for n in root.iter("node") if n.get("package") == target and n.get("text")]
             if nodes:
@@ -537,7 +567,7 @@ def show_test_dialog():
     require(PKG == SENDER, "Isolated sender required")
     shell(guarded_input("am start -W -n " + RECEIVER + "/.SafetyDialog"))
     time.sleep(1)
-    read(receiver=True)
+    read(receiver=True, dialog=True)
     find("Dayplan safety test")
     find("Close test dialog")
 
@@ -608,7 +638,7 @@ def fixture_dialog():
     show_test_dialog()
     routing = water_contact(packing, bounds, dialog=True)
     time.sleep(.6)
-    read(receiver=True)
+    read(receiver=True, dialog=True)
     find("Dayplan safety test")
     press("Close test dialog")
     require(observed_window == packing and find("Water")["bounds"] == bounds, "Packing window changed")

@@ -398,9 +398,15 @@ class PlannerActivity : GuardedActivity() {
                     approve.isEnabled = true
                     approve.setOnClickListener {
                         fun visible() = approve.isEnabled && completePreview()
-                        if (visible() && handoff.approve(ticket, request, ::visible)) {
-                            home("Control passed to " + app.title + ". Outcome unverified.")
-                        } else home("Stopped. Could not verify this handoff.")
+                        val result = if (visible()) handoff.dispatchOnce(ticket, request, ::visible)
+                            else Handoff.Dispatch.BLOCKED
+                        home(when (result) {
+                            Handoff.Dispatch.BLOCKED -> "Stopped. Could not verify this handoff."
+                            Handoff.Dispatch.LAUNCH_RETURNED ->
+                                "Launch requested for " + app.title + ". Outcome unverified."
+                            Handoff.Dispatch.UNCERTAIN ->
+                                "Handoff unverified. Check " + app.title + " before trying again."
+                        })
                     }
                 }
             }, 700)
