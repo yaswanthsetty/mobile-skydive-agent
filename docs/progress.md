@@ -10,7 +10,15 @@ No phase has passed device acceptance. The report is a source of product goals. 
 | 4 · Integrations | Scoped intents and read-only AppFunctions availability | Caller eligibility and a cooperating provider with verifiable outcomes |
 
 
-## Resume here · 2026-12-27
+## Resume here · 2026-12-28
+
+The [approved assistant plan](assistant-plan.md) defines the new increments and release criteria across the four existing phases. Start with synthetic local workflows. No new device, download, permission, account or transmission is authorized.
+
+**Baseline at `cc2e8df`.** Confirmed private main, clean local tree and 32 passing Python host tests. On Windows with installed Android Studio JBR and Kotlin, SDK platform 36 and Build Tools 36.0.0, the JVM suite and ordinary, Voice Preview and Agent Preview builds passed sequentially. Packaged manifest negative checks numbered 18, 19 and 20 respectively. These were host and packaging checks only.
+
+**Assistant core, milestone 1.** In the working revision based on `cc2e8df`, `build.ps1 -TestOnly` passed the existing JVM suites plus 62 assistant checks with a fake surface and clock. These include exact event, comparison and reply outputs, ambiguous times, incomplete facts, owner checks, reentrant Stop, replay and incorrect read-back. No model or external app is involved. Next, connect the same controller to the isolated activity, check all four packages and qualify real controls separately.
+
+## Earlier handoff · 2026-12-27
 
 **Handoff.** Android 14 cold starts and task restoration passed on the approved preview and runner. The Stop fix (`5f1dc6c`), verified-summary restoration suite (`6951b01`) and negative read-back test (`b2e12b3`) were pushed to private main. There were no production code, permission or allowlist changes. The original display size and portrait lock were restored. The disposable emulator was stopped and its profile, signed copies, keys and logs removed.
 
