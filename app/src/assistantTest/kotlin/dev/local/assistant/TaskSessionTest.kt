@@ -163,5 +163,31 @@ fun main() {
         input.erase()
         check(input.digit(0) && input.comparison(Priority.PRICE) == null)
     }
+    test {
+        val gate = SuggestionGate { time }
+        val apps = setOf(AGENT_PACKAGE)
+        val turn = checkNotNull(gate.begin("choose the cheaper one", shopping, safe, true, apps))
+        val proposal = gate.local(turn, shopping, safe)
+        check(proposal is Suggestion.Proposed && proposal.draft.operation == Operation.LIST)
+        source = proposal.facts
+        session.begin(source, false, apps)
+        stopped()
+        session.begin(source, true, emptySet())
+        stopped()
+        val first = start()
+        check(first.draft == proposal.draft && writes == 0)
+        source = shopping
+        session.approve(first)
+        stopped()
+        source = proposal.facts
+        val fresh = start()
+        session.approve(first)
+        check(writes == 0)
+        session.approve(fresh)
+        session.verify(fresh)
+        check(writes == 1 && body == "1 item · Laptop A · 1520 g · USD 750")
+        check(session.outcome == Outcome.VERIFIED_LOCAL)
+    }
     println("$cases assistant tests passed")
+    checkRequests()
 }

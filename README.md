@@ -14,6 +14,8 @@ Alternatively, choose one of six sample requests. Review the event time, compare
 
 **Verified local draft** means the app checked the actual result label after layout. Stop clears the result and grants. The sample inputs and proposed text remain visible for another review. Nothing is saved, sent, scheduled or purchased. This increment uses deterministic Kotlin rules. It has no connected AI model, microphone, capture, network, external handoff or access to other apps.
 
+The [request interpreter](app/src/assistant/kotlin/dev/local/assistant/core/RequestInterpreter.kt) has a host-tested English grammar for one local proposal at a time. For example, “compare these laptops” needs a criterion and “choose the cheaper one” selects price. The [synthetic corpus](app/src/assistantTest/kotlin/dev/local/assistant/RequestTest.kt) checks the rules and a simulated response. These phrases have no live input path yet. An interpreted request never grants permission to act.
+
 For separately authorized disposable API 36 emulator work, `./tools/sign-emulator.ps1 -Assistant` signs only this APK using a separate disposable key. After authorized installation, set `$serial` and `$profile` as described in [offline emulator checks](#offline-emulator-checks). Keep the signed APK for identity checks and run each suite separately.
 
 ```powershell
